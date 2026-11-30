@@ -35,8 +35,8 @@ namespace GeometryBoxMaze.Editor
         private static void AutoBuildInitialAssetsAndSceneOnce()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-            if (SessionState.GetBool("GeometryBoxMaze_InitialBuildV5", false)) return;
-            SessionState.SetBool("GeometryBoxMaze_InitialBuildV5", true);
+            if (SessionState.GetBool("GeometryBoxMaze_InitialBuildV6", false)) return;
+            SessionState.SetBool("GeometryBoxMaze_InitialBuildV6", true);
 
             EnsureBuildSettingsScenes();
 
@@ -55,7 +55,7 @@ namespace GeometryBoxMaze.Editor
             {
                 GeometryMazeLevelCatalog existingCat = AssetDatabase.LoadAssetAtPath<GeometryMazeLevelCatalog>(CATALOG_PATH);
                 GeometryMazeLevelData lvl1 = existingCat != null ? existingCat.GetLevelByIndex(0) : null;
-                if (existingCat == null || existingCat.LevelCount < 8 || lvl1 == null || lvl1.walls == null || lvl1.walls.Count < 6)
+                if (existingCat == null || existingCat.LevelCount < 15 || lvl1 == null || lvl1.walls == null || lvl1.walls.Count < 6)
                 {
                     needsMazeUpgrade = true;
                 }
@@ -76,7 +76,9 @@ namespace GeometryBoxMaze.Editor
             {
                 if (previousScene.isDirty)
                 {
-                    Debug.LogWarning("[GeometryBoxMazeSetup] Active scene has unsaved changes; run 'Tools -> Geometry Box Maze -> 1. Build Scene & All Assets' to apply the upgrade.");
+                    GeometryBoxSpriteGenerator.GenerateAllSprites();
+                    EnsureCampaignLevelsAndCatalog();
+                    Debug.LogWarning("[GeometryBoxMazeSetup] Updated sprites & 15 levels; active scene has unsaved changes — run 'Tools -> Geometry Box Maze -> 1. Build Scene & All Assets' to rebuild scene.");
                     return;
                 }
                 bool shouldRestorePrevious = !string.IsNullOrEmpty(previousPath) && previousPath != SCENE_PATH;
@@ -290,7 +292,7 @@ namespace GeometryBoxMaze.Editor
                 EditorSceneManager.OpenScene(SCENE_PATH);
             }
 
-            Debug.Log($"[GeometryBoxMazeSetup] Created Geometry Box Tilt Maze scene at '{SCENE_PATH}' with 8 levels, twin-ball, magnets, compass pendulums & lid glare!");
+            Debug.Log($"[GeometryBoxMazeSetup] Created Geometry Box Tilt Maze scene at '{SCENE_PATH}' with 15 levels, checkered finish cups, red-rim pits & real marble physics!");
         }
 
         private static GeometryMazeBallController EnsureBallPrefab(Sprite ballSprite, Sprite glintSprite, Sprite shadowSprite, Sprite rippleSprite)
@@ -362,21 +364,21 @@ namespace GeometryBoxMaze.Editor
                 CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
                 {
                     levelNumber = 2,
-                    levelName = "Eraser & Speed",
-                    difficultyLabel = "EASY+",
-                    modeLabel = "6x8 BOOST",
-                    cols = 6,
+                    levelName = "Speed Ruler",
+                    difficultyLabel = "EASY",
+                    modeLabel = "5x8 BOOST",
+                    cols = 5,
                     rows = 8,
                     seed = 2048,
-                    holeCount = 2,
+                    holeCount = 1,
                     pinCount = 3,
                     includeEraserBumper = true,
                     includeSwitchGate = false,
                     includeMovingSlider = false,
                     includeSpinner = false,
                     includeSpeedStrip = true,
-                    threeStarTime = 24f,
-                    twoStarTime = 42f,
+                    threeStarTime = 22f,
+                    twoStarTime = 40f,
                     timeTrialLimit = 0f,
                     trayColor = new Color(0.78f, 0.96f, 0.89f, 1f),
                     outerFrameColor = new Color(0.12f, 0.56f, 0.42f, 1f),
@@ -387,20 +389,20 @@ namespace GeometryBoxMaze.Editor
                 {
                     levelNumber = 3,
                     levelName = "Switch & Glue",
-                    difficultyLabel = "MEDIUM",
-                    modeLabel = "6x9 SWITCH",
+                    difficultyLabel = "EASY+",
+                    modeLabel = "6x8 SWITCH",
                     cols = 6,
-                    rows = 9,
+                    rows = 8,
                     seed = 3317,
                     holeCount = 2,
                     pinCount = 3,
-                    includeEraserBumper = true,
+                    includeEraserBumper = false,
                     includeSwitchGate = true,
                     includeMovingSlider = false,
                     includeSpinner = false,
                     includeStickyStrip = true,
-                    threeStarTime = 28f,
-                    twoStarTime = 50f,
+                    threeStarTime = 26f,
+                    twoStarTime = 48f,
                     timeTrialLimit = 0f,
                     trayColor = new Color(0.84f, 0.88f, 0.92f, 1f),
                     outerFrameColor = new Color(0.26f, 0.32f, 0.40f, 1f),
@@ -410,22 +412,22 @@ namespace GeometryBoxMaze.Editor
                 CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
                 {
                     levelNumber = 4,
-                    levelName = "Slider Rush",
-                    difficultyLabel = "HARD",
-                    modeLabel = "7x10 TRIAL",
-                    cols = 7,
-                    rows = 10,
-                    seed = 4471,
+                    levelName = "Eraser Bounce",
+                    difficultyLabel = "MEDIUM",
+                    modeLabel = "6x9 ERASER",
+                    cols = 6,
+                    rows = 9,
+                    seed = 4192,
                     holeCount = 2,
                     pinCount = 3,
                     includeEraserBumper = true,
                     includeSwitchGate = false,
-                    includeMovingSlider = true,
+                    includeMovingSlider = false,
                     includeSpinner = false,
                     includeSpeedStrip = true,
-                    threeStarTime = 30f,
-                    twoStarTime = 48f,
-                    timeTrialLimit = 65f,
+                    threeStarTime = 28f,
+                    twoStarTime = 50f,
+                    timeTrialLimit = 0f,
                     trayColor = new Color(0.84f, 0.83f, 0.97f, 1f),
                     outerFrameColor = new Color(0.32f, 0.28f, 0.64f, 1f),
                     wallColor = new Color(0.96f, 0.96f, 1.0f, 1f),
@@ -434,20 +436,21 @@ namespace GeometryBoxMaze.Editor
                 CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
                 {
                     levelNumber = 5,
-                    levelName = "Master Box",
-                    difficultyLabel = "HARD+",
-                    modeLabel = "7x11 PRO",
-                    cols = 7,
-                    rows = 11,
-                    seed = 5593,
-                    holeCount = 3,
+                    levelName = "Slider Run",
+                    difficultyLabel = "MEDIUM",
+                    modeLabel = "6x9 SLIDER",
+                    cols = 6,
+                    rows = 9,
+                    seed = 5119,
+                    holeCount = 2,
                     pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = true,
-                    includeMovingSlider = false,
-                    includeSpinner = true,
-                    threeStarTime = 36f,
-                    twoStarTime = 62f,
+                    includeEraserBumper = false,
+                    includeSwitchGate = false,
+                    includeMovingSlider = true,
+                    includeSpinner = false,
+                    includeSpeedStrip = true,
+                    threeStarTime = 28f,
+                    twoStarTime = 52f,
                     timeTrialLimit = 0f,
                     trayColor = new Color(0.76f, 0.87f, 0.98f, 1f),
                     outerFrameColor = new Color(0.14f, 0.34f, 0.62f, 1f),
@@ -457,13 +460,13 @@ namespace GeometryBoxMaze.Editor
                 CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
                 {
                     levelNumber = 6,
-                    levelName = "Magnet & Glue",
-                    difficultyLabel = "EXPERT",
-                    modeLabel = "7x10 MAGNET",
-                    cols = 7,
+                    levelName = "Magnet Alley",
+                    difficultyLabel = "MEDIUM+",
+                    modeLabel = "6x10 MAGNET",
+                    cols = 6,
                     rows = 10,
                     seed = 6689,
-                    holeCount = 3,
+                    holeCount = 2,
                     pinCount = 3,
                     includeEraserBumper = true,
                     includeSwitchGate = false,
@@ -472,8 +475,8 @@ namespace GeometryBoxMaze.Editor
                     includeMagnet = true,
                     includeSpeedStrip = true,
                     includeStickyStrip = true,
-                    threeStarTime = 34f,
-                    twoStarTime = 58f,
+                    threeStarTime = 32f,
+                    twoStarTime = 56f,
                     timeTrialLimit = 0f,
                     trayColor = new Color(0.98f, 0.86f, 0.82f, 1f),
                     outerFrameColor = new Color(0.68f, 0.22f, 0.26f, 1f),
@@ -483,22 +486,46 @@ namespace GeometryBoxMaze.Editor
                 CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
                 {
                     levelNumber = 7,
-                    levelName = "Compass Gauntlet",
-                    difficultyLabel = "EXPERT+",
-                    modeLabel = "7x11 COMPASS",
+                    levelName = "Switch Vault",
+                    difficultyLabel = "HARD",
+                    modeLabel = "7x10 VAULT",
                     cols = 7,
-                    rows = 11,
-                    seed = 7741,
-                    holeCount = 3,
+                    rows = 10,
+                    seed = 7043,
+                    holeCount = 2,
                     pinCount = 3,
                     includeEraserBumper = true,
                     includeSwitchGate = true,
                     includeMovingSlider = false,
                     includeSpinner = false,
                     includeMagnet = true,
+                    threeStarTime = 34f,
+                    twoStarTime = 60f,
+                    timeTrialLimit = 0f,
+                    trayColor = new Color(0.80f, 0.94f, 0.95f, 1f),
+                    outerFrameColor = new Color(0.10f, 0.45f, 0.56f, 1f),
+                    wallColor = new Color(0.95f, 1.0f, 1.0f, 1f),
+                }),
+
+                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
+                {
+                    levelNumber = 8,
+                    levelName = "Compass Dodge",
+                    difficultyLabel = "HARD",
+                    modeLabel = "7x10 COMPASS",
+                    cols = 7,
+                    rows = 10,
+                    seed = 7741,
+                    holeCount = 2,
+                    pinCount = 3,
+                    includeEraserBumper = true,
+                    includeSwitchGate = false,
+                    includeMovingSlider = false,
+                    includeSpinner = false,
                     includePendulum = true,
-                    threeStarTime = 38f,
-                    twoStarTime = 64f,
+                    includeSpeedStrip = true,
+                    threeStarTime = 34f,
+                    twoStarTime = 60f,
                     timeTrialLimit = 0f,
                     trayColor = new Color(0.76f, 0.92f, 0.90f, 1f),
                     outerFrameColor = new Color(0.08f, 0.42f, 0.46f, 1f),
@@ -507,15 +534,164 @@ namespace GeometryBoxMaze.Editor
 
                 CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
                 {
-                    levelNumber = 8,
-                    levelName = "Twin Marble Finale",
+                    levelNumber = 9,
+                    levelName = "Spinner Arena",
+                    difficultyLabel = "HARD",
+                    modeLabel = "7x10 SPINNER",
+                    cols = 7,
+                    rows = 10,
+                    seed = 5593,
+                    holeCount = 2,
+                    pinCount = 3,
+                    includeEraserBumper = true,
+                    includeSwitchGate = true,
+                    includeMovingSlider = false,
+                    includeSpinner = true,
+                    includeStickyStrip = true,
+                    threeStarTime = 36f,
+                    twoStarTime = 64f,
+                    timeTrialLimit = 0f,
+                    trayColor = new Color(0.86f, 0.88f, 0.98f, 1f),
+                    outerFrameColor = new Color(0.24f, 0.30f, 0.62f, 1f),
+                    wallColor = new Color(0.96f, 0.97f, 1.0f, 1f),
+                }),
+
+                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
+                {
+                    levelNumber = 10,
+                    levelName = "Speed Rush Trial",
+                    difficultyLabel = "HARD+",
+                    modeLabel = "7x11 TRIAL",
+                    cols = 7,
+                    rows = 11,
+                    seed = 4471,
+                    holeCount = 2,
+                    pinCount = 3,
+                    includeEraserBumper = true,
+                    includeSwitchGate = false,
+                    includeMovingSlider = true,
+                    includeSpinner = false,
+                    includeSpeedStrip = true,
+                    threeStarTime = 34f,
+                    twoStarTime = 54f,
+                    timeTrialLimit = 75f,
+                    trayColor = new Color(0.84f, 0.83f, 0.97f, 1f),
+                    outerFrameColor = new Color(0.32f, 0.28f, 0.64f, 1f),
+                    wallColor = new Color(0.96f, 0.96f, 1.0f, 1f),
+                }),
+
+                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
+                {
+                    levelNumber = 11,
+                    levelName = "Pendulum Switch",
+                    difficultyLabel = "EXPERT",
+                    modeLabel = "7x11 PUZZLE",
+                    cols = 7,
+                    rows = 11,
+                    seed = 9103,
+                    holeCount = 3,
+                    pinCount = 4,
+                    includeEraserBumper = true,
+                    includeSwitchGate = true,
+                    includeMovingSlider = false,
+                    includeSpinner = false,
+                    includePendulum = true,
+                    includeStickyStrip = true,
+                    threeStarTime = 40f,
+                    twoStarTime = 68f,
+                    timeTrialLimit = 0f,
+                    trayColor = new Color(0.79f, 0.91f, 0.98f, 1f),
+                    outerFrameColor = new Color(0.16f, 0.42f, 0.72f, 1f),
+                    wallColor = new Color(0.96f, 0.98f, 1.0f, 1f),
+                }),
+
+                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
+                {
+                    levelNumber = 12,
+                    levelName = "Magnet Gauntlet",
+                    difficultyLabel = "EXPERT",
+                    modeLabel = "7x11 PRO",
+                    cols = 7,
+                    rows = 11,
+                    seed = 9427,
+                    holeCount = 3,
+                    pinCount = 4,
+                    includeEraserBumper = true,
+                    includeSwitchGate = false,
+                    includeMovingSlider = true,
+                    includeSpinner = true,
+                    includeMagnet = true,
+                    includeSpeedStrip = true,
+                    threeStarTime = 40f,
+                    twoStarTime = 68f,
+                    timeTrialLimit = 0f,
+                    trayColor = new Color(0.94f, 0.86f, 0.96f, 1f),
+                    outerFrameColor = new Color(0.46f, 0.18f, 0.54f, 1f),
+                    wallColor = new Color(0.99f, 0.96f, 1.0f, 1f),
+                }),
+
+                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
+                {
+                    levelNumber = 13,
+                    levelName = "Twin Marbles I",
                     difficultyLabel = "2-BALL",
-                    modeLabel = "7x11 TWIN",
+                    modeLabel = "6x9 TWIN",
+                    cols = 6,
+                    rows = 9,
+                    seed = 8311,
+                    holeCount = 2,
+                    pinCount = 3,
+                    includeEraserBumper = true,
+                    includeSwitchGate = false,
+                    includeMovingSlider = false,
+                    includeSpinner = false,
+                    includeSpeedStrip = true,
+                    includeSecondBall = true,
+                    threeStarTime = 36f,
+                    twoStarTime = 62f,
+                    timeTrialLimit = 0f,
+                    trayColor = new Color(0.98f, 0.93f, 0.80f, 1f),
+                    outerFrameColor = new Color(0.64f, 0.40f, 0.14f, 1f),
+                    wallColor = new Color(1.0f, 0.98f, 0.94f, 1f),
+                }),
+
+                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
+                {
+                    levelNumber = 14,
+                    levelName = "Twin Magnet Box",
+                    difficultyLabel = "2-BALL+",
+                    modeLabel = "7x10 TWIN",
+                    cols = 7,
+                    rows = 10,
+                    seed = 8657,
+                    holeCount = 2,
+                    pinCount = 4,
+                    includeEraserBumper = true,
+                    includeSwitchGate = false,
+                    includeMovingSlider = false,
+                    includeSpinner = false,
+                    includeMagnet = true,
+                    includeStickyStrip = true,
+                    includeSecondBall = true,
+                    threeStarTime = 40f,
+                    twoStarTime = 70f,
+                    timeTrialLimit = 0f,
+                    trayColor = new Color(0.84f, 0.96f, 0.88f, 1f),
+                    outerFrameColor = new Color(0.14f, 0.52f, 0.36f, 1f),
+                    wallColor = new Color(0.96f, 1.0f, 0.97f, 1f),
+                }),
+
+                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
+                {
+                    levelNumber = 15,
+                    levelName = "Twin Master Finale",
+                    difficultyLabel = "MASTER",
+                    modeLabel = "7x11 FINALE",
                     cols = 7,
                     rows = 11,
                     seed = 8897,
                     holeCount = 3,
-                    pinCount = 3,
+                    pinCount = 4,
                     includeEraserBumper = true,
                     includeSwitchGate = false,
                     includeMovingSlider = false,
@@ -525,8 +701,8 @@ namespace GeometryBoxMaze.Editor
                     includeSpeedStrip = true,
                     includeStickyStrip = true,
                     includeSecondBall = true,
-                    threeStarTime = 42f,
-                    twoStarTime = 72f,
+                    threeStarTime = 45f,
+                    twoStarTime = 78f,
                     timeTrialLimit = 0f,
                     trayColor = new Color(0.98f, 0.91f, 0.78f, 1f),
                     outerFrameColor = new Color(0.68f, 0.36f, 0.14f, 1f),
@@ -587,7 +763,7 @@ namespace GeometryBoxMaze.Editor
             GameObject menuCard = CreateUICard(mainMenu.transform, "MenuWindow", new Vector2(0f, 20f), new Vector2(900f, 1100f), cardSprite, new Color(0.11f, 0.16f, 0.26f, 0.96f));
             CreateUIText(menuCard.transform, "BadgeTop", "CHILDHOOD NOSTALGIA EDITION", new Vector2(0f, 470f), new Vector2(800f, 42f), 22f, new Color(0.45f, 0.88f, 1f), TextAlignmentOptions.Center, font);
             CreateUIText(menuCard.transform, "Title", "GEOMETRY BOX\nTILT MAZE", new Vector2(0f, 355f), new Vector2(820f, 175f), 64f, new Color(1f, 0.88f, 0.28f), TextAlignmentOptions.Center, font);
-            TMP_Text mainStarsTxt = CreateUIText(menuCard.transform, "TotalStarsText", "STARS COLLECTED: 0 / 24", new Vector2(0f, 224f), new Vector2(740f, 46f), 26f, new Color(0.88f, 0.94f, 1f), TextAlignmentOptions.Center, font);
+            TMP_Text mainStarsTxt = CreateUIText(menuCard.transform, "TotalStarsText", "STARS COLLECTED: 0 / 45", new Vector2(0f, 224f), new Vector2(740f, 46f), 26f, new Color(0.88f, 0.94f, 1f), TextAlignmentOptions.Center, font);
 
             Button mainPlayBtn = CreateUIButton(menuCard.transform, "PlayButton", "PLAY LEVELS", new Vector2(0f, 108f), new Vector2(580f, 108f), btnSprite, new Color(0.18f, 0.78f, 0.44f), Color.white, 36f, font);
             Button mainLevelsBtn = CreateUIButton(menuCard.transform, "LevelsButton", "SELECT TRAY", new Vector2(-148f, -14f), new Vector2(276f, 88f), btnSprite, new Color(0.22f, 0.56f, 0.90f), Color.white, 24f, font);
@@ -782,7 +958,7 @@ namespace GeometryBoxMaze.Editor
             out TMP_Text labelTxt)
         {
             GameObject box = CreateUICard(parent, name, pos, new Vector2(680f, 118f), cardSprite, new Color(0.08f, 0.12f, 0.20f, 0.95f));
-            labelTxt = CreateUIText(box.transform, "SensitivityLabel", "TILT SENSITIVITY: 1.4x", new Vector2(0f, 30f), new Vector2(620f, 36f), 22f, new Color(0.88f, 0.94f, 1f), TextAlignmentOptions.Center, font);
+            labelTxt = CreateUIText(box.transform, "SensitivityLabel", "TILT SENSITIVITY: 1.2x", new Vector2(0f, 30f), new Vector2(620f, 36f), 22f, new Color(0.88f, 0.94f, 1f), TextAlignmentOptions.Center, font);
 
             GameObject sObj = new GameObject("Slider");
             sObj.transform.SetParent(box.transform, false);
@@ -793,7 +969,7 @@ namespace GeometryBoxMaze.Editor
             Slider slider = sObj.AddComponent<Slider>();
             slider.minValue = 0.5f;
             slider.maxValue = 2.4f;
-            slider.value = 1.35f;
+            slider.value = 1.15f;
 
             Image bg = CreateUIImage(sObj.transform, "Track", Vector2.zero, new Vector2(560f, 22f), cardSprite, new Color(0.18f, 0.24f, 0.36f, 1f), false);
             if (cardSprite != null) bg.type = Image.Type.Sliced;

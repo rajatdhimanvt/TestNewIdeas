@@ -98,28 +98,32 @@ namespace GeometryBoxMaze.Editor
                         continue;
                     }
 
-                    // 3D sphere normal approximation for realistic chrome reflection
+                    // 3D sphere normal approximation for bright polished liquid-chrome steel ball bearing
                     float nz = Mathf.Sqrt(Mathf.Max(0f, 1f - d2));
                     Vector3 n = new Vector3(dx, dy, nz).normalized;
                     Vector3 lightDir = new Vector3(-0.48f, 0.58f, 0.65f).normalized;
                     float ndl = Mathf.Clamp01(Vector3.Dot(n, lightDir));
 
-                    // Studio horizon reflection band + specular gleam
-                    float envBand = Mathf.Lerp(0.42f, 0.92f, Mathf.SmoothStep(-0.45f, 0.55f, n.y));
-                    float fresnelRim = Mathf.Pow(1f - nz, 2.2f) * 0.28f;
+                    // Crisp high-key silver platinum studio gradient so marble pops sharply from dark pit holes
+                    float envBand = Mathf.Lerp(0.62f, 0.98f, Mathf.SmoothStep(-0.40f, 0.55f, n.y));
+                    float fresnelRim = Mathf.Pow(1f - nz, 2.0f) * 0.24f;
 
                     Vector3 viewDir = Vector3.forward;
                     Vector3 halfVec = (lightDir + viewDir).normalized;
-                    float spec = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(n, halfVec)), 36f) * 0.95f;
-                    float softSpec = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(n, halfVec)), 6f) * 0.25f;
+                    float spec = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(n, halfVec)), 28f) * 1.0f;
+                    float softSpec = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(n, halfVec)), 5f) * 0.30f;
 
-                    float lum = Mathf.Clamp01(envBand * 0.68f + ndl * 0.28f + softSpec + fresnelRim);
-                    // Subtle brushed-steel swirl band so visual rotation of the core is palpable
-                    float swirl = Mathf.Sin(dx * 5.2f + dy * 3.8f) * 0.045f + Mathf.Cos(dy * 7.5f) * 0.025f;
+                    float lum = Mathf.Clamp01(envBand * 0.72f + ndl * 0.26f + softSpec + fresnelRim);
+                    float swirl = Mathf.Sin(dx * 5.2f + dy * 3.8f) * 0.03f;
                     lum = Mathf.Clamp01(lum + swirl);
 
-                    Color baseCol = new Color(lum * 0.92f, lum * 0.96f, Mathf.Min(1f, lum * 1.04f), 1f);
-                    baseCol = Color.Lerp(baseCol, Color.white, Mathf.Clamp01(spec * 0.55f));
+                    Color baseCol = new Color(lum * 0.96f, lum * 0.98f, Mathf.Min(1f, lum * 1.04f), 1f);
+                    baseCol = Color.Lerp(baseCol, Color.white, Mathf.Clamp01(spec * 0.78f));
+                    // Subtle thin silver outline rim so ball edges read crisply on light trays too
+                    if (dist > r - 2.2f)
+                    {
+                        baseCol = Color.Lerp(baseCol, new Color(0.56f, 0.64f, 0.76f, 1f), 0.35f);
+                    }
                     baseCol.a = alpha;
                     tex.SetPixel(x, y, baseCol);
                 }
@@ -499,25 +503,33 @@ namespace GeometryBoxMaze.Editor
                     }
 
                     float t = dist / outerR;
+                    float ang = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
                     Color col;
-                    if (t < 0.72f)
+                    if (t < 0.66f)
                     {
-                        // Deep sunken pit interior
-                        float depth = Mathf.Lerp(0.02f, 0.09f, t / 0.72f);
-                        col = new Color(depth * 0.9f, depth * 0.95f, depth * 1.15f, alpha);
+                        // Deep sunken pitch-black void (zero metallic sheen so it never resembles the steel ball)
+                        float edgeRecess = Mathf.SmoothStep(0.45f, 0.66f, t);
+                        float directionalRim = Mathf.Clamp01((-dx + dy) / outerR * 0.35f + 0.5f);
+                        float depth = Mathf.Lerp(0.02f, 0.08f, edgeRecess * directionalRim);
+                        col = new Color(depth, depth * 0.85f, depth * 0.95f, alpha);
                     }
-                    else if (t < 0.88f)
+                    else if (t < 0.80f)
                     {
-                        // Beveled inner rim gradient (light catches bottom-right lip of a pit)
-                        float rimFactor = (t - 0.72f) / 0.16f;
-                        float directional = Mathf.Clamp01((-dx + dy) / outerR * 0.4f + 0.5f);
-                        float v = Mathf.Lerp(0.14f, 0.34f, rimFactor) * Mathf.Lerp(0.75f, 1.3f, directional);
-                        col = new Color(v * 0.82f, v * 0.90f, v * 1.05f, alpha);
+                        // Inner dark charcoal cutout lip
+                        col = new Color(0.16f, 0.08f, 0.10f, alpha);
+                    }
+                    else if (t < 0.94f)
+                    {
+                        // Distinct crimson-red hazard warning collar with 8 caution notches
+                        bool cautionNotch = Mathf.Repeat(ang + 360f, 45f) < 16f;
+                        col = cautionNotch
+                            ? new Color(0.95f, 0.30f, 0.22f, alpha)
+                            : new Color(0.66f, 0.12f, 0.14f, alpha);
                     }
                     else
                     {
-                        // Outer plastic ring shadow
-                        col = new Color(0.12f, 0.18f, 0.28f, alpha * 0.85f);
+                        // Subtle dark ring shadow against plastic tray floor
+                        col = new Color(0.20f, 0.06f, 0.08f, alpha * 0.85f);
                     }
                     tex.SetPixel(x, y, col);
                 }
@@ -536,7 +548,9 @@ namespace GeometryBoxMaze.Editor
             {
                 for (int x = 0; x < size; x++)
                 {
-                    float dist = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(half, half));
+                    float dx = x + 0.5f - half;
+                    float dy = y + 0.5f - half;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
                     float alpha = Mathf.Clamp01((outerR - dist) * 0.9f + 0.5f);
                     if (alpha <= 0.001f)
                     {
@@ -545,26 +559,33 @@ namespace GeometryBoxMaze.Editor
                     }
 
                     float t = dist / outerR;
+                    // Zebra-crossing / checkered racing finish grid inside the cup
+                    int cx = Mathf.FloorToInt(x / (size / 7f));
+                    int cy = Mathf.FloorToInt(y / (size / 7f));
+                    bool checkerWhite = ((cx + cy) & 1) == 0;
+                    Color zebra = checkerWhite ? new Color(0.98f, 0.99f, 1.0f, alpha) : new Color(0.08f, 0.11f, 0.14f, alpha);
+
                     Color col;
-                    if (t < 0.45f)
+                    if (t < 0.32f)
                     {
-                        // Rich emerald finish dimple
-                        col = new Color(0.10f, 0.78f, 0.45f, alpha);
+                        // Crisp emerald-tinted checkered finish bullseye core
+                        col = Color.Lerp(zebra, new Color(0.12f, 0.88f, 0.48f, alpha), 0.35f);
+                        col.a = alpha;
                     }
-                    else if (t < 0.65f)
+                    else if (t < 0.74f)
                     {
-                        // Crisp white ring divider
-                        col = new Color(0.95f, 1f, 0.96f, alpha);
+                        // Unmistakable Black & White Checkered Zebra Finish pattern!
+                        col = zebra;
                     }
                     else if (t < 0.88f)
                     {
-                        // Outer emerald gold-tinged ring
-                        col = new Color(0.16f, 0.88f, 0.52f, alpha);
+                        // Vivid emerald green goal ring framing the zebra checkers
+                        col = new Color(0.12f, 0.86f, 0.46f, alpha);
                     }
                     else
                     {
-                        // Metallic border lip
-                        col = new Color(1f, 0.86f, 0.28f, alpha);
+                        // Metallic Gold finish trophy rim
+                        col = new Color(1f, 0.85f, 0.24f, alpha);
                     }
                     tex.SetPixel(x, y, col);
                 }

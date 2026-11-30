@@ -249,6 +249,7 @@ namespace GeometryBoxMaze
             if (tiltInput != null)
             {
                 tiltInput.ResetInputState();
+                tiltInput.PrepareGameplayAutoCalibrationOnce();
             }
 
             if (boardBuilder != null)

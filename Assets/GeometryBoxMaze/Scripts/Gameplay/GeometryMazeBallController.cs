@@ -13,9 +13,10 @@ namespace GeometryBoxMaze
     public class GeometryMazeBallController : MonoBehaviour
     {
         [Header("Physics Tuning")]
-        [SerializeField] private float accelerationStrength = 46f;
-        [SerializeField] private float maxSpeed = 12.5f;
-        [SerializeField] private float linearDrag = 0.52f;
+        [SerializeField] private float accelerationStrength = 48f;
+        [SerializeField] private float maxSpeed = 18.5f;
+        [SerializeField] private float linearDrag = 1.15f;
+        [SerializeField] private float rollingResistance = 0.65f;
 
         [Header("Visuals")]
         [SerializeField] private Transform shadowTransform;
@@ -74,8 +75,8 @@ namespace GeometryBoxMaze
 
             steelPhysicsMat = new PhysicsMaterial2D("GeometryBoxSteelBallMat")
             {
-                bounciness = 0.44f,
-                friction = 0.004f
+                bounciness = 0.24f,
+                friction = 0.002f
             };
             circleCol.sharedMaterial = steelPhysicsMat;
 
@@ -299,6 +300,18 @@ namespace GeometryBoxMaze
                 rb.AddForce(totalForce, ForceMode2D.Force);
             }
 
+            // Realistic subtle tray surface rolling friction so tiny tilts creep gently & full rests settle cleanly
+            Vector2 vel = rb.linearVelocity;
+            float speed = vel.magnitude;
+            if (speed > 0.08f)
+            {
+                rb.AddForce(-(vel / speed) * (rollingResistance * frameDragMult), ForceMode2D.Force);
+            }
+            else if (totalForce.sqrMagnitude < 0.04f)
+            {
+                rb.linearVelocity = Vector2.zero;
+            }
+
             float capSpeed = maxSpeed * frameMaxSpeedMult;
             if (rb.linearVelocity.magnitude > capSpeed)
             {
@@ -314,17 +327,17 @@ namespace GeometryBoxMaze
         {
             if (isTransitioning) return;
 
-            Vector2 tilt = tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero;
-            Vector2 velNudge = rb != null ? Vector2.ClampMagnitude(rb.linearVelocity * 0.004f, 0.03f) : Vector2.zero;
+            Vector2 visTilt = Vector2.ClampMagnitude(tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero, 1.15f);
+            Vector2 velNudge = rb != null ? Vector2.ClampMagnitude(rb.linearVelocity * 0.003f, 0.03f) : Vector2.zero;
             if (shadowTransform != null)
             {
-                shadowTransform.localPosition = baseShadowOffset - tilt * 0.07f;
+                shadowTransform.localPosition = baseShadowOffset - visTilt * 0.06f;
             }
 
             if (glintTransform != null)
             {
                 // Shift overhead specular highlight with tilt & velocity so the marble feels light and agile
-                glintTransform.localPosition = tilt * 0.065f + velNudge;
+                glintTransform.localPosition = visTilt * 0.06f + velNudge;
             }
 
             if (isControlledActive && rb != null)

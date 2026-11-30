@@ -36,8 +36,8 @@ public static class BlockLevelSetupUtility
     private static void AutoInitializeBlockSystemOnce()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (SessionState.GetBool("BallMerge_BlockInitV8Checked", false)) return;
-        SessionState.SetBool("BallMerge_BlockInitV8Checked", true);
+        if (SessionState.GetBool("BallMerge_BlockInitV9Checked", false)) return;
+        SessionState.SetBool("BallMerge_BlockInitV9Checked", true);
 
         BlockLibrarySO existingLib = AssetDatabase.LoadAssetAtPath<BlockLibrarySO>(BLOCK_LIBRARY_PATH);
         bool needsUpgrade = existingLib == null
@@ -45,7 +45,7 @@ public static class BlockLevelSetupUtility
                             || existingLib.GetById("ice_frozen") == null
                             || existingLib.GetById("magnet_block") == null
                             || existingLib.GetById("portal_entry") == null
-                            || !File.Exists($"{LEVELS_FOLDER}/Level_09.asset")
+                            || !File.Exists($"{LEVELS_FOLDER}/Level_16.asset")
                             || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Chest_Closed.png")
                             || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Panel_GoldFrame.png");
 
@@ -104,7 +104,7 @@ public static class BlockLevelSetupUtility
         EnsureSampleLevelsAndDatabase(library);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[BlockLevelSetupUtility] Generated block sprites, BlockLibrary, 5 sample levels, and LevelDatabase!");
+        Debug.Log("[BlockLevelSetupUtility] Generated block sprites, BlockLibrary, 16 campaign levels, and LevelDatabase!");
     }
 
     [MenuItem("Tools/Ball Merge/5. Setup Block Testing Scene")]
@@ -523,6 +523,116 @@ public static class BlockLevelSetupUtility
             MakeBlock(bombCrate, new Vector2(0.15f, -2.55f), new Vector2(0.85f, 0.85f), 0f, hp: 1, shelf: false),
             MakeBlock(stoneBlock, new Vector2(-1.25f, -2.55f), new Vector2(0.90f, 0.90f), 0f, hp: 3, shelf: false),
             MakeBlock(normalCrate, new Vector2(1.35f, -2.55f), new Vector2(0.86f, 0.86f), 0f, hp: 2, shelf: false)
+        });
+
+        // Level 10: Pinball Avalanche (Bumper Pads + Moving Bridge + Twin Bombs)
+        var lvl10Mover = MakeBlock(movingPlatform, new Vector2(-0.85f, -0.05f), new Vector2(1.45f, 0.20f), 0f, hp: 0, shelf: false);
+        lvl10Mover.overrideMovement = true;
+        lvl10Mover.moveOffset = new Vector2(1.70f, 0f);
+        lvl10Mover.moveSpeed = 1.4f;
+
+        CreateSampleLevelIfMissing($"{LEVELS_FOLDER}/Level_10.asset", 10, "Pinball Avalanche", 28, 1450, classicKit, new List<LevelBlockPlacement>
+        {
+            MakeBlock(bumperPad, new Vector2(-1.55f, 1.05f), new Vector2(0.76f, 0.76f), 0f, hp: 0, shelf: false),
+            MakeBlock(bumperPad, new Vector2(1.55f, 1.05f), new Vector2(0.76f, 0.76f), 0f, hp: 0, shelf: false),
+            lvl10Mover,
+            MakeBlock(bombCrate, new Vector2(-0.75f, -1.25f), new Vector2(0.86f, 0.86f), 0f, hp: 1, shelf: true),
+            MakeBlock(bombCrate, new Vector2(0.75f, -1.25f), new Vector2(0.86f, 0.86f), 0f, hp: 1, shelf: true),
+            MakeBlock(stoneBlock, new Vector2(-1.55f, -2.65f), new Vector2(0.90f, 0.90f), 0f, hp: 3, shelf: false),
+            MakeBlock(normalCrate, new Vector2(0.0f, -2.65f), new Vector2(0.88f, 0.88f), 0f, hp: 2, shelf: false),
+            MakeBlock(stoneBlock, new Vector2(1.55f, -2.65f), new Vector2(0.90f, 0.90f), 0f, hp: 3, shelf: false)
+        });
+
+        // Level 11: Frozen Vault (Ice Funnels + Key Crate + Twin Locked Vaults)
+        CreateSampleLevelIfMissing($"{LEVELS_FOLDER}/Level_11.asset", 11, "Frozen Vault", 28, 1500, classicKit, new List<LevelBlockPlacement>
+        {
+            MakeBlock(iceBlock, new Vector2(-1.45f, 0.95f), new Vector2(0.92f, 0.86f), -18f, hp: 2, shelf: false),
+            MakeBlock(iceBlock, new Vector2(1.45f, 0.95f), new Vector2(0.92f, 0.86f), 18f, hp: 2, shelf: false),
+            MakeBlock(keyBlock, new Vector2(0.0f, 0.15f), new Vector2(0.88f, 0.88f), 0f, hp: 1, shelf: true),
+            MakeBlock(bonusCrate, new Vector2(0.0f, 1.30f), new Vector2(0.80f, 0.80f), 0f, hp: 2, shelf: false),
+            MakeBlock(lockedBlock, new Vector2(-1.25f, -1.55f), new Vector2(0.92f, 0.92f), 0f, hp: 3, shelf: true),
+            MakeBlock(lockedBlock, new Vector2(1.25f, -1.55f), new Vector2(0.92f, 0.92f), 0f, hp: 3, shelf: true),
+            MakeBlock(normalCrate, new Vector2(0.0f, -2.75f), new Vector2(0.90f, 0.90f), 0f, hp: 2, shelf: false)
+        });
+
+        // Level 12: Crossfire Portals (Warp past Fortress Shelf onto Iron + Bomb Core)
+        CreateSampleLevelIfMissing($"{LEVELS_FOLDER}/Level_12.asset", 12, "Crossfire Portals", 30, 1650, classicKit, new List<LevelBlockPlacement>
+        {
+            MakeBlock(portalEntry, new Vector2(-1.45f, 1.30f), new Vector2(0.84f, 0.84f), 0f, hp: 0, shelf: false),
+            MakeBlock(normalCrate, new Vector2(1.20f, 1.15f), new Vector2(0.88f, 0.88f), 0f, hp: 2, shelf: true),
+            MakeBlock(woodShelf, new Vector2(0.35f, -0.05f), new Vector2(3.85f, 0.22f), -8f, hp: 0, shelf: false),
+            MakeBlock(portalExit, new Vector2(0.15f, -0.85f), new Vector2(0.84f, 0.84f), 0f, hp: 0, shelf: false),
+            MakeBlock(bombCrate, new Vector2(0.0f, -2.45f), new Vector2(0.88f, 0.88f), 0f, hp: 1, shelf: false),
+            MakeBlock(ironBlock, new Vector2(-1.25f, -2.45f), new Vector2(0.94f, 0.94f), 0f, hp: 4, shelf: false),
+            MakeBlock(stoneBlock, new Vector2(1.25f, -2.45f), new Vector2(0.92f, 0.92f), 0f, hp: 3, shelf: false)
+        });
+
+        // Level 13: Magnet Tempest (Dual Magnets pulling drops into Ricochet Core)
+        CreateSampleLevelIfMissing($"{LEVELS_FOLDER}/Level_13.asset", 13, "Magnet Tempest", 30, 1750, classicKit, new List<LevelBlockPlacement>
+        {
+            MakeBlock(magnetBlock, new Vector2(-1.25f, 0.65f), new Vector2(0.76f, 0.76f), 0f, hp: 0, shelf: false),
+            MakeBlock(magnetBlock, new Vector2(1.25f, 0.65f), new Vector2(0.76f, 0.76f), 0f, hp: 0, shelf: false),
+            MakeBlock(bumperPad, new Vector2(0.0f, -0.25f), new Vector2(0.78f, 0.78f), 0f, hp: 0, shelf: false),
+            MakeBlock(bombCrate, new Vector2(0.0f, -1.65f), new Vector2(0.86f, 0.86f), 0f, hp: 1, shelf: true),
+            MakeBlock(stoneBlock, new Vector2(-1.40f, -2.55f), new Vector2(0.90f, 0.90f), 0f, hp: 3, shelf: false),
+            MakeBlock(ironBlock, new Vector2(0.0f, -2.75f), new Vector2(0.95f, 0.95f), 0f, hp: 4, shelf: false),
+            MakeBlock(stoneBlock, new Vector2(1.40f, -2.55f), new Vector2(0.90f, 0.90f), 0f, hp: 3, shelf: false)
+        });
+
+        // Level 14: Twin Elevator (Counter-moving Platforms + Key + Locked Bastion)
+        var lvl14LeftMover = MakeBlock(movingPlatform, new Vector2(-1.45f, 0.45f), new Vector2(1.30f, 0.18f), 0f, hp: 0, shelf: false);
+        lvl14LeftMover.overrideMovement = true;
+        lvl14LeftMover.moveOffset = new Vector2(1.50f, 0f);
+        lvl14LeftMover.moveSpeed = 1.45f;
+
+        var lvl14RightMover = MakeBlock(movingPlatform, new Vector2(1.45f, -0.85f), new Vector2(1.30f, 0.18f), 0f, hp: 0, shelf: false);
+        lvl14RightMover.overrideMovement = true;
+        lvl14RightMover.moveOffset = new Vector2(-1.50f, 0f);
+        lvl14RightMover.moveSpeed = 1.65f;
+
+        CreateSampleLevelIfMissing($"{LEVELS_FOLDER}/Level_14.asset", 14, "Twin Elevator", 32, 1900, classicKit, new List<LevelBlockPlacement>
+        {
+            lvl14LeftMover,
+            lvl14RightMover,
+            MakeBlock(keyBlock, new Vector2(0.0f, 1.25f), new Vector2(0.84f, 0.84f), 0f, hp: 1, shelf: true),
+            MakeBlock(bonusCrate, new Vector2(-1.55f, -0.25f), new Vector2(0.82f, 0.82f), 0f, hp: 2, shelf: true),
+            MakeBlock(lockedBlock, new Vector2(-1.10f, -2.55f), new Vector2(0.92f, 0.92f), 0f, hp: 3, shelf: false),
+            MakeBlock(ironBlock, new Vector2(0.0f, -2.55f), new Vector2(0.96f, 0.96f), 0f, hp: 5, shelf: false),
+            MakeBlock(lockedBlock, new Vector2(1.10f, -2.55f), new Vector2(0.92f, 0.92f), 0f, hp: 3, shelf: false)
+        });
+
+        // Level 15: Obsidian Citadel (Angled Funnels + Warp Entry + Double Iron Bastion)
+        CreateSampleLevelIfMissing($"{LEVELS_FOLDER}/Level_15.asset", 15, "Obsidian Citadel", 34, 2100, classicKit, new List<LevelBlockPlacement>
+        {
+            MakeBlock(woodShelf, new Vector2(-1.35f, 1.10f), new Vector2(1.55f, 0.18f), -20f, hp: 0, shelf: false),
+            MakeBlock(woodShelf, new Vector2(1.35f, 1.10f), new Vector2(1.55f, 0.18f), 20f, hp: 0, shelf: false),
+            MakeBlock(portalEntry, new Vector2(0.0f, 1.20f), new Vector2(0.82f, 0.82f), 0f, hp: 0, shelf: false),
+            MakeBlock(iceBlock, new Vector2(-1.35f, -0.35f), new Vector2(0.88f, 0.88f), 0f, hp: 3, shelf: true),
+            MakeBlock(iceBlock, new Vector2(1.35f, -0.35f), new Vector2(0.88f, 0.88f), 0f, hp: 3, shelf: true),
+            MakeBlock(portalExit, new Vector2(0.0f, -1.15f), new Vector2(0.82f, 0.82f), 0f, hp: 0, shelf: false),
+            MakeBlock(bombCrate, new Vector2(0.0f, -2.50f), new Vector2(0.88f, 0.88f), 0f, hp: 1, shelf: false),
+            MakeBlock(ironBlock, new Vector2(-1.25f, -2.55f), new Vector2(0.96f, 0.96f), 0f, hp: 5, shelf: false),
+            MakeBlock(ironBlock, new Vector2(1.25f, -2.55f), new Vector2(0.96f, 0.96f), 0f, hp: 5, shelf: false)
+        });
+
+        // Level 16: Grand Finale Arena (All Mechanics Showcase)
+        var lvl16Mover = MakeBlock(movingPlatform, new Vector2(-0.80f, 0.25f), new Vector2(1.35f, 0.18f), 0f, hp: 0, shelf: false);
+        lvl16Mover.overrideMovement = true;
+        lvl16Mover.moveOffset = new Vector2(1.60f, 0f);
+        lvl16Mover.moveSpeed = 1.55f;
+
+        CreateSampleLevelIfMissing($"{LEVELS_FOLDER}/Level_16.asset", 16, "Grand Finale Arena", 36, 2500, classicKit, new List<LevelBlockPlacement>
+        {
+            MakeBlock(keyBlock, new Vector2(-1.45f, 1.25f), new Vector2(0.82f, 0.82f), 0f, hp: 1, shelf: true),
+            MakeBlock(bonusCrate, new Vector2(1.45f, 1.25f), new Vector2(0.82f, 0.82f), 0f, hp: 2, shelf: true),
+            MakeBlock(magnetBlock, new Vector2(0.0f, 0.95f), new Vector2(0.75f, 0.75f), 0f, hp: 0, shelf: false),
+            lvl16Mover,
+            MakeBlock(bumperPad, new Vector2(-1.60f, -0.75f), new Vector2(0.74f, 0.74f), 0f, hp: 0, shelf: false),
+            MakeBlock(bumperPad, new Vector2(1.60f, -0.75f), new Vector2(0.74f, 0.74f), 0f, hp: 0, shelf: false),
+            MakeBlock(lockedBlock, new Vector2(-1.25f, -1.75f), new Vector2(0.90f, 0.90f), 0f, hp: 3, shelf: true),
+            MakeBlock(bombCrate, new Vector2(0.0f, -1.75f), new Vector2(0.86f, 0.86f), 0f, hp: 1, shelf: true),
+            MakeBlock(lockedBlock, new Vector2(1.25f, -1.75f), new Vector2(0.90f, 0.90f), 0f, hp: 3, shelf: true),
+            MakeBlock(ironBlock, new Vector2(0.0f, -2.85f), new Vector2(1.00f, 1.00f), 0f, hp: 6, shelf: false)
         });
 
         return SyncAllLevelsToDatabase();

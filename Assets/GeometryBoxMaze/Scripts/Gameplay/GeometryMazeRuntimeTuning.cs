@@ -10,6 +10,9 @@ namespace GeometryBoxMaze
     /// </summary>
     public static class GeometryMazeRuntimeTuning
     {
+        private const string PREF_TUNE_VERSION = "GeometryMaze_TuneVersion";
+        private const int CURRENT_TUNE_VERSION = 3;
+
         private const string PREF_SENSITIVITY = "GeometryMaze_TiltSensitivity";
         private const string PREF_ACCEL = "GeometryMaze_TuneAccel";
         private const string PREF_MAX_SPEED = "GeometryMaze_TuneMaxSpeed";
@@ -23,19 +26,20 @@ namespace GeometryBoxMaze
         private const string PREF_SMOOTHING = "GeometryMaze_TuneSmoothing";
         private const string PREF_RESPONSE_EXP = "GeometryMaze_TuneResponseExp";
 
-        public const float DEFAULT_ACCEL = 46f;
-        public const float DEFAULT_MAX_SPEED = 12.5f;
-        public const float DEFAULT_DRAG = 0.52f;
+        // Proportional Real-Gravity Defaults: slow delicate micro-tilt roll + explosive steep-tilt rush
+        public const float DEFAULT_ACCEL = 48f;
+        public const float DEFAULT_MAX_SPEED = 18.5f;
+        public const float DEFAULT_DRAG = 1.15f;
         public const float DEFAULT_MASS = 1.0f;
-        public const float DEFAULT_BOUNCE = 0.44f;
-        public const float DEFAULT_WALL_FRICTION = 0.004f;
+        public const float DEFAULT_BOUNCE = 0.24f;
+        public const float DEFAULT_WALL_FRICTION = 0.002f;
         public const float DEFAULT_BALL_SIZE = 1.0f;
 
-        public const float DEFAULT_SENSITIVITY = 1.35f;
-        public const float DEFAULT_MAX_TILT_DEG = 15f;
-        public const float DEFAULT_DEAD_ZONE = 0.015f;
-        public const float DEFAULT_SMOOTHING = 24f;
-        public const float DEFAULT_RESPONSE_EXP = 0.78f;
+        public const float DEFAULT_SENSITIVITY = 1.15f;
+        public const float DEFAULT_MAX_TILT_DEG = 38f;
+        public const float DEFAULT_DEAD_ZONE = 0.022f;
+        public const float DEFAULT_SMOOTHING = 20f;
+        public const float DEFAULT_RESPONSE_EXP = 1.42f;
 
         private static bool loaded;
         private static float acceleration = DEFAULT_ACCEL;
@@ -59,8 +63,15 @@ namespace GeometryBoxMaze
             if (loaded) return;
             loaded = true;
 
-            acceleration = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_ACCEL, DEFAULT_ACCEL), 15f, 95f);
-            maxSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_MAX_SPEED, DEFAULT_MAX_SPEED), 4f, 24f);
+            if (PlayerPrefs.GetInt(PREF_TUNE_VERSION, 0) < CURRENT_TUNE_VERSION)
+            {
+                PlayerPrefs.SetInt(PREF_TUNE_VERSION, CURRENT_TUNE_VERSION);
+                ApplyLightSteelPreset();
+                return;
+            }
+
+            acceleration = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_ACCEL, DEFAULT_ACCEL), 10f, 95f);
+            maxSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_MAX_SPEED, DEFAULT_MAX_SPEED), 4f, 26f);
             linearDrag = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_DRAG, DEFAULT_DRAG), 0f, 3.5f);
             mass = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_MASS, DEFAULT_MASS), 0.25f, 3.5f);
             bounciness = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_BOUNCE, DEFAULT_BOUNCE), 0f, 0.95f);
@@ -68,22 +79,22 @@ namespace GeometryBoxMaze
             ballSizeMult = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_BALL_SIZE, DEFAULT_BALL_SIZE), 0.7f, 1.35f);
 
             tiltSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_SENSITIVITY, DEFAULT_SENSITIVITY), 0.5f, 2.5f);
-            maxTiltDegrees = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_MAX_TILT_DEG, DEFAULT_MAX_TILT_DEG), 6f, 35f);
+            maxTiltDegrees = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_MAX_TILT_DEG, DEFAULT_MAX_TILT_DEG), 8f, 55f);
             deadZone = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_DEAD_ZONE, DEFAULT_DEAD_ZONE), 0f, 0.08f);
             smoothingSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_SMOOTHING, DEFAULT_SMOOTHING), 6f, 45f);
-            responseExponent = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_RESPONSE_EXP, DEFAULT_RESPONSE_EXP), 0.5f, 1.4f);
+            responseExponent = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_RESPONSE_EXP, DEFAULT_RESPONSE_EXP), 0.5f, 1.85f);
         }
 
         public static float Acceleration
         {
             get { EnsureLoaded(); return acceleration; }
-            set => SetValue(ref acceleration, Mathf.Clamp(value, 15f, 95f), PREF_ACCEL);
+            set => SetValue(ref acceleration, Mathf.Clamp(value, 10f, 95f), PREF_ACCEL);
         }
 
         public static float MaxSpeed
         {
             get { EnsureLoaded(); return maxSpeed; }
-            set => SetValue(ref maxSpeed, Mathf.Clamp(value, 4f, 24f), PREF_MAX_SPEED);
+            set => SetValue(ref maxSpeed, Mathf.Clamp(value, 4f, 26f), PREF_MAX_SPEED);
         }
 
         public static float LinearDrag
@@ -125,7 +136,7 @@ namespace GeometryBoxMaze
         public static float MaxTiltDegrees
         {
             get { EnsureLoaded(); return maxTiltDegrees; }
-            set => SetValue(ref maxTiltDegrees, Mathf.Clamp(value, 6f, 35f), PREF_MAX_TILT_DEG);
+            set => SetValue(ref maxTiltDegrees, Mathf.Clamp(value, 8f, 55f), PREF_MAX_TILT_DEG);
         }
 
         public static float DeadZone
@@ -143,7 +154,7 @@ namespace GeometryBoxMaze
         public static float ResponseExponent
         {
             get { EnsureLoaded(); return responseExponent; }
-            set => SetValue(ref responseExponent, Mathf.Clamp(value, 0.5f, 1.4f), PREF_RESPONSE_EXP);
+            set => SetValue(ref responseExponent, Mathf.Clamp(value, 0.5f, 1.85f), PREF_RESPONSE_EXP);
         }
 
         public static void ApplyLightSteelPreset()
@@ -166,35 +177,35 @@ namespace GeometryBoxMaze
         public static void ApplyFeatherFastPreset()
         {
             ApplyBatch(
-                accel: 62f,
-                maxSpd: 16.5f,
-                drag: 0.30f,
-                ballMass: 0.70f,
-                bounce: 0.56f,
-                friction: 0.002f,
+                accel: 64f,
+                maxSpd: 22.0f,
+                drag: 0.72f,
+                ballMass: 0.75f,
+                bounce: 0.36f,
+                friction: 0.001f,
                 sizeMult: 1.0f,
-                sens: 1.55f,
-                maxTilt: 12f,
-                dz: 0.012f,
-                smooth: 28f,
-                exp: 0.70f);
+                sens: 1.38f,
+                maxTilt: 26f,
+                dz: 0.015f,
+                smooth: 26f,
+                exp: 1.15f);
         }
 
         public static void ApplyHeavyClassicPreset()
         {
             ApplyBatch(
-                accel: 38f,
-                maxSpd: 10.5f,
-                drag: 0.85f,
-                ballMass: 1.65f,
-                bounce: 0.32f,
-                friction: 0.008f,
+                accel: 34f,
+                maxSpd: 14.5f,
+                drag: 1.35f,
+                ballMass: 1.60f,
+                bounce: 0.16f,
+                friction: 0.005f,
                 sizeMult: 1.0f,
-                sens: 1.20f,
-                maxTilt: 19f,
-                dz: 0.018f,
-                smooth: 20f,
-                exp: 0.92f);
+                sens: 1.0f,
+                maxTilt: 44f,
+                dz: 0.025f,
+                smooth: 16f,
+                exp: 1.55f);
         }
 
         public static void ResetToDefaults()

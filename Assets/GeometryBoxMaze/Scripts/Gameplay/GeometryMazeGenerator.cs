@@ -56,8 +56,8 @@ namespace GeometryBoxMaze
             Vector2 traySize = new Vector2(7.6f, 11.6f);
             float cellW = traySize.x / cols;
             float cellH = traySize.y / rows;
-            float wallThick = cols >= 7 ? 0.16f : 0.20f;
-            float ballRadius = cols >= 7 ? 0.23f : (cols >= 6 ? 0.25f : 0.28f);
+            float wallThick = cols >= 7 ? 0.16f : 0.19f;
+            float ballRadius = cols >= 7 ? 0.21f : (cols >= 6 ? 0.23f : 0.25f);
 
             asset.levelNumber = cfg.levelNumber;
             asset.levelName = string.IsNullOrEmpty(cfg.levelName) ? $"Labyrinth #{cfg.seed % 1000}" : cfg.levelName;
@@ -278,7 +278,7 @@ namespace GeometryBoxMaze
             int maxHoles = Mathf.Clamp(cfg.holeCount, 0, 5);
             if (maxHoles > 0)
             {
-                float holeR = Mathf.Clamp(Mathf.Min(cellW, cellH) * 0.25f, 0.24f, 0.34f);
+                float holeR = Mathf.Clamp(Mathf.Min(cellW, cellH) * 0.22f, 0.22f, 0.29f);
                 List<Vector2Int> holePool = BuildOrderedHoleCandidates(cols, rows, vWalls, hWalls, distMap, reservedCells);
                 for (int i = 0; i < holePool.Count && asset.holes.Count < maxHoles; i++)
                 {

@@ -139,7 +139,7 @@ namespace GeometryBoxMaze
             CreateText(drawerRoot.transform, "HeaderTitle", "LIVE BALL & TILT TUNING",
                 new Vector2(-285f, 246f), new Vector2(350f, 44f), 23f, new Color(1f, 0.90f, 0.34f), TextAlignmentOptions.Left, font);
 
-            Button lightBtn = CreateButton(drawerRoot.transform, "PresetLight", "LIGHT",
+            Button lightBtn = CreateButton(drawerRoot.transform, "PresetLight", "REAL",
                 new Vector2(-20f, 246f), new Vector2(106f, 46f), buttonSprite, new Color(0.20f, 0.56f, 0.88f, 1f), 18f, font, out _);
             lightBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); GeometryMazeRuntimeTuning.ApplyLightSteelPreset(); });
 
@@ -196,11 +196,11 @@ namespace GeometryBoxMaze
             scroll.content = cRt;
 
             // Ball Physics Properties
-            AddTuningRow(content.transform, "Acceleration (Force)", 15f, 95f, 2f,
+            AddTuningRow(content.transform, "Acceleration (Force)", 10f, 95f, 2f,
                 () => GeometryMazeRuntimeTuning.Acceleration, v => GeometryMazeRuntimeTuning.Acceleration = v, v => $"{v:F0}",
                 cardSprite, buttonSprite, circleSprite, font);
 
-            AddTuningRow(content.transform, "Max Roll Speed", 4f, 24f, 0.5f,
+            AddTuningRow(content.transform, "Max Roll Speed", 4f, 26f, 0.5f,
                 () => GeometryMazeRuntimeTuning.MaxSpeed, v => GeometryMazeRuntimeTuning.MaxSpeed = v, v => $"{v:F1}",
                 cardSprite, buttonSprite, circleSprite, font);
 
@@ -229,7 +229,7 @@ namespace GeometryBoxMaze
                 () => GeometryMazeRuntimeTuning.TiltSensitivity, v => GeometryMazeRuntimeTuning.TiltSensitivity = v, v => $"{v:F2}x",
                 cardSprite, buttonSprite, circleSprite, font);
 
-            AddTuningRow(content.transform, "Max Tilt Angle", 6f, 35f, 1f,
+            AddTuningRow(content.transform, "Max Tilt Angle", 8f, 55f, 1f,
                 () => GeometryMazeRuntimeTuning.MaxTiltDegrees, v => GeometryMazeRuntimeTuning.MaxTiltDegrees = v, v => $"{v:F0} deg",
                 cardSprite, buttonSprite, circleSprite, font);
 
@@ -241,7 +241,7 @@ namespace GeometryBoxMaze
                 () => GeometryMazeRuntimeTuning.SmoothingSpeed, v => GeometryMazeRuntimeTuning.SmoothingSpeed = v, v => $"{v:F0}",
                 cardSprite, buttonSprite, circleSprite, font);
 
-            AddTuningRow(content.transform, "Start Curve (Exp)", 0.50f, 1.40f, 0.04f,
+            AddTuningRow(content.transform, "Start Curve (Exp)", 0.50f, 1.85f, 0.04f,
                 () => GeometryMazeRuntimeTuning.ResponseExponent, v => GeometryMazeRuntimeTuning.ResponseExponent = v, v => $"{v:F2}",
                 cardSprite, buttonSprite, circleSprite, font);
 

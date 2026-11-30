@@ -12,17 +12,19 @@ namespace GeometryBoxMaze
     public class GeometryMazeTiltInput : MonoBehaviour
     {
         private const string PREF_SENSITIVITY = "GeometryMaze_TiltSensitivity";
-        private const float DEFAULT_SENSITIVITY = 1.35f;
+        private const float DEFAULT_SENSITIVITY = 1.12f;
 
         [Header("Tilt Tuning")]
-        [SerializeField] private float maxTiltDegrees = 15f;
-        [SerializeField] private float deadZone = 0.015f;
-        [SerializeField] private float smoothingSpeed = 24f;
-        [SerializeField] private float responseExponent = 0.78f;
+        [SerializeField] private float maxTiltDegrees = 38f;
+        [SerializeField] private float deadZone = 0.022f;
+        [SerializeField] private float smoothingSpeed = 20f;
+        [SerializeField] private float responseExponent = 1.42f;
         [SerializeField] private float keyboardRampSpeed = 7.5f;
 
         private Vector3 neutralAccel = new Vector3(0f, -0.45f, -0.89f); // ~27 deg comfortable handheld angle
         private bool hasInitialNeutralSample;
+        private bool allowAutoNeutralCapture;
+        private bool hasCalibratedInGameplay;
         private Vector2 filteredTilt;
         private Vector2 keyboardTilt;
         private Vector2 dragTilt;
@@ -121,6 +123,7 @@ namespace GeometryBoxMaze
             {
                 neutralAccel = raw.normalized;
                 hasInitialNeutralSample = true;
+                hasCalibratedInGameplay = true;
             }
             else
             {
@@ -129,6 +132,15 @@ namespace GeometryBoxMaze
             filteredTilt = Vector2.zero;
             keyboardTilt = Vector2.zero;
             dragTilt = Vector2.zero;
+        }
+
+        public void PrepareGameplayAutoCalibrationOnce()
+        {
+            allowAutoNeutralCapture = true;
+            if (!hasCalibratedInGameplay)
+            {
+                hasInitialNeutralSample = false;
+            }
         }
 
         public void ResetInputState()
@@ -156,11 +168,12 @@ namespace GeometryBoxMaze
                 LastRawAcceleration = accel;
                 IsUsingMobileSensor = true;
 
-                // Auto-calibrate once to the player's holding angle on the very first stable 1G sample
-                if (!hasInitialNeutralSample && accel.sqrMagnitude > 0.35f)
+                // Auto-calibrate once to the player's actual playing pose when gameplay begins (not Main Menu portrait grip!)
+                if (allowAutoNeutralCapture && !hasInitialNeutralSample && accel.sqrMagnitude > 0.35f)
                 {
                     neutralAccel = accel.normalized;
                     hasInitialNeutralSample = true;
+                    hasCalibratedInGameplay = true;
                 }
 
                 rawTilt = ComputeRelativeTilt(accel.normalized);
@@ -174,7 +187,7 @@ namespace GeometryBoxMaze
                 Vector2 combinedSim = simKeyboard + simDrag;
                 if (combinedSim.sqrMagnitude > 1f) combinedSim.Normalize();
                 rawTilt = IsUsingMobileSensor
-                    ? Vector2.ClampMagnitude(rawTilt + combinedSim, 1f)
+                    ? Vector2.ClampMagnitude(rawTilt + combinedSim, 1.75f)
                     : combinedSim;
             }
 
@@ -185,12 +198,12 @@ namespace GeometryBoxMaze
             }
             else
             {
-                // Light ease-out wrist curve so tiny tilts overcome inertia effortlessly
-                float remapped = Mathf.Pow(Mathf.Max(0f, mag - deadZone) / Mathf.Max(0.1f, 1f - deadZone), Mathf.Clamp(responseExponent, 0.5f, 1.4f));
+                // Progressive real-gravity power curve: gentle low-angle control, fast steep-tilt rush
+                float remapped = Mathf.Pow(Mathf.Max(0f, mag - deadZone) / Mathf.Max(0.1f, 1f - deadZone), Mathf.Clamp(responseExponent, 0.5f, 1.85f));
                 rawTilt = (rawTilt / mag) * remapped;
             }
 
-            Vector2 targetTilt = Vector2.ClampMagnitude(rawTilt * sensitivity, 1.45f);
+            Vector2 targetTilt = Vector2.ClampMagnitude(rawTilt * sensitivity, 1.85f);
             filteredTilt = Vector2.Lerp(filteredTilt, targetTilt, 1f - Mathf.Exp(-smoothingSpeed * Time.unscaledDeltaTime));
         }
 
@@ -253,9 +266,11 @@ namespace GeometryBoxMaze
                 }
             }
 
-            float nx = Mathf.Clamp(angleXDeg / Mathf.Max(5f, maxTiltDegrees), -1.4f, 1.4f);
-            float ny = Mathf.Clamp(angleYDeg / Mathf.Max(5f, maxTiltDegrees), -1.4f, 1.4f);
-            return new Vector2(nx, ny);
+            float maxDeg = Mathf.Clamp(maxTiltDegrees, 8f, 65f);
+            float sinRef = Mathf.Max(0.14f, Mathf.Sin(maxDeg * Mathf.Deg2Rad));
+            float nx = Mathf.Sin(Mathf.Clamp(angleXDeg, -85f, 85f) * Mathf.Deg2Rad) / sinRef;
+            float ny = Mathf.Sin(Mathf.Clamp(angleYDeg, -85f, 85f) * Mathf.Deg2Rad) / sinRef;
+            return Vector2.ClampMagnitude(new Vector2(nx, ny), 1.65f);
         }
 
         private Vector2 ReadKeyboardSimulation()

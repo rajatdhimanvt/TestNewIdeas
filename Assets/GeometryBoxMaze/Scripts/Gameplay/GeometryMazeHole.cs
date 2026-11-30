@@ -40,17 +40,17 @@ namespace GeometryBoxMaze
             Vector2 toHole = (Vector2)(transform.position - ball.transform.position);
             float dist = toHole.magnitude;
 
-            // Subtle rim dip: realistic pull only when marble genuinely reaches inner pit rim
-            if (dist < holeWorldRadius * 0.80f && dist > 0.001f)
+            // Subtle natural rim dip: only gently pulls when ball genuinely tips over the inner lip
+            if (dist < holeWorldRadius * 0.66f && dist > 0.001f)
             {
                 Rigidbody2D ballRb = ball.GetComponent<Rigidbody2D>();
                 if (ballRb != null)
                 {
-                    ballRb.AddForce(toHole.normalized * 6.5f, ForceMode2D.Force);
+                    ballRb.AddForce(toHole.normalized * 3.2f, ForceMode2D.Force);
                 }
             }
 
-            if (dist <= holeWorldRadius * 0.50f)
+            if (dist <= holeWorldRadius * 0.42f)
             {
                 triggered = true;
                 onBallCaptured?.Invoke(ball, transform.position);
