@@ -36,8 +36,8 @@ public static class BlockLevelSetupUtility
     private static void AutoInitializeBlockSystemOnce()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (SessionState.GetBool("BallMerge_BlockInitV7Checked", false)) return;
-        SessionState.SetBool("BallMerge_BlockInitV7Checked", true);
+        if (SessionState.GetBool("BallMerge_BlockInitV8Checked", false)) return;
+        SessionState.SetBool("BallMerge_BlockInitV8Checked", true);
 
         BlockLibrarySO existingLib = AssetDatabase.LoadAssetAtPath<BlockLibrarySO>(BLOCK_LIBRARY_PATH);
         bool needsUpgrade = existingLib == null
@@ -46,12 +46,22 @@ public static class BlockLevelSetupUtility
                             || existingLib.GetById("magnet_block") == null
                             || existingLib.GetById("portal_entry") == null
                             || !File.Exists($"{LEVELS_FOLDER}/Level_09.asset")
-                            || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Chest_Closed.png");
+                            || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Chest_Closed.png")
+                            || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Panel_GoldFrame.png");
+
+        BallDataSO sampleBall = AssetDatabase.LoadAssetAtPath<BallDataSO>("Assets/Game/Data/Kits/classic_kit/BallData_Tier_0_Cherry.asset");
+        bool needsSpriteDataRefresh = sampleBall == null || sampleBall.ballSprite == null;
 
         if (needsUpgrade)
         {
             BallMergeAssetCreator.GenerateDefaultAssets();
             GenerateAllBlockAssetsAndSampleLevels();
+        }
+        else if (needsSpriteDataRefresh)
+        {
+            BallMergeAssetCreator.GenerateDefaultAssets();
+            EnsureBlockLibraryAndDefinitions();
+            AssetDatabase.SaveAssets();
         }
 
         if (!File.Exists(BallMergeAssetCreator.LILITA_FONT_ASSET_PATH))
@@ -954,6 +964,25 @@ public static class BlockLevelSetupUtility
     private static bool NeedsGameTestUIPolish()
     {
         if (!File.Exists(BallMergeAssetCreator.LILITA_FONT_ASSET_PATH)) return true;
+
+        BallDataSO sampleBall = AssetDatabase.LoadAssetAtPath<BallDataSO>("Assets/Game/Data/Kits/classic_kit/BallData_Tier_0_Cherry.asset");
+        if (sampleBall == null || sampleBall.ballSprite == null) return true;
+
+        SplashScreenPanel splash = UnityEngine.Object.FindAnyObjectByType<SplashScreenPanel>(FindObjectsInactive.Include);
+        if (splash != null)
+        {
+            SerializedObject splashSo = new SerializedObject(splash);
+            SerializedProperty fillProp = splashSo.FindProperty("progressFillImage");
+            if (fillProp != null && fillProp.objectReferenceValue == null) return true;
+        }
+
+        LevelMapController mapCtrl = UnityEngine.Object.FindAnyObjectByType<LevelMapController>(FindObjectsInactive.Include);
+        if (mapCtrl != null)
+        {
+            SerializedObject mapSo = new SerializedObject(mapCtrl);
+            SerializedProperty nodeProp = mapSo.FindProperty("completedNodeSprite");
+            if (nodeProp != null && nodeProp.objectReferenceValue == null) return true;
+        }
 
         SettingsPanel sp = UnityEngine.Object.FindAnyObjectByType<SettingsPanel>(FindObjectsInactive.Include);
         if (sp != null)

@@ -1,11 +1,12 @@
 using System.Collections;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Panel managing Daily Login Streak Rewards and physics-animated Lucky Spin Wheel.
-/// Features rotational deceleration easing curves, sound triggers, and coin payouts.
+/// Panel managing Daily Login Streak Rewards (7-Day Visual Strip) and physics-animated Lucky Spin Wheel.
+/// Aligns winning prize slices with the 6-slice wheel artwork and awards coin payouts.
 /// </summary>
 public class DailyRewardPanel : UIBasePanel
 {
@@ -13,15 +14,13 @@ public class DailyRewardPanel : UIBasePanel
     {
         public string label;
         public int coinReward;
-        public float startAngle;
-        public float endAngle;
+        public float wheelCenterCW; // Clockwise angle from top (12 o'clock) on SpinWheel_6Slice
 
-        public SpinSegment(string lbl, int coins, float startA, float endA)
+        public SpinSegment(string lbl, int coins, float cwAngle)
         {
             label = lbl;
             coinReward = coins;
-            startAngle = startA;
-            endAngle = endA;
+            wheelCenterCW = cwAngle;
         }
     }
 
@@ -31,27 +30,44 @@ public class DailyRewardPanel : UIBasePanel
     [SerializeField] private TMP_Text spinButtonText;
     [SerializeField] private TMP_Text statusText;
 
-    [Header("Daily Streak Header")]
+    [Header("Daily Streak Header & 7-Day Cards")]
     [SerializeField] private TMP_Text streakDayText;
     [SerializeField] private Button claimStreakButton;
     [SerializeField] private TMP_Text claimStreakText;
+    [SerializeField] private Image[] dayCardBackgrounds;
+    [SerializeField] private GameObject[] dayClaimedChecks;
+    [SerializeField] private GameObject[] dayActiveHighlights;
+    [SerializeField] private TMP_Text[] dayRewardTexts;
 
     [Header("Navigation")]
     [SerializeField] private Button closeButton;
 
     private bool isSpinning = false;
 
+    // Matches SpinWheel_6Slice.png clockwise from top:
+    // 0: Purple (100), 60: Cyan (150), 120: Green (200), 180: Coral (50), 240: Orange (500), 300: Gold Stars (1,000!)
     private readonly SpinSegment[] segments = new SpinSegment[]
     {
-        new SpinSegment("50 COINS", 50, 0f, 60f),
-        new SpinSegment("100 COINS", 100, 60f, 120f),
-        new SpinSegment("200 COINS", 200, 120f, 180f),
-        new SpinSegment("500 COINS", 500, 180f, 240f),
-        new SpinSegment("1,000 JACKPOT!", 1000, 240f, 300f),
-        new SpinSegment("150 COINS", 150, 300f, 360f)
+        new SpinSegment("100 COINS", 100, 0f),
+        new SpinSegment("150 COINS", 150, 60f),
+        new SpinSegment("200 COINS", 200, 120f),
+        new SpinSegment("50 COINS", 50, 180f),
+        new SpinSegment("500 COINS", 500, 240f),
+        new SpinSegment("1,000 JACKPOT!", 1000, 300f)
     };
 
-    private readonly int[] dailyStreakCoins = new int[] { 50, 100, 150, 200, 300, 500, 1000 };
+    private readonly int[] dailyStreakCoins = new int[] { 50, 50, 50, 200, 300, 600, 1000 };
+
+    private static readonly Color[] dayCardPalette = new Color[]
+    {
+        new Color(0.24f, 0.54f, 0.88f, 1f),
+        new Color(0.32f, 0.44f, 0.80f, 1f),
+        new Color(0.18f, 0.64f, 0.56f, 1f),
+        new Color(1.00f, 0.72f, 0.16f, 1f),
+        new Color(0.92f, 0.34f, 0.36f, 1f),
+        new Color(0.68f, 0.28f, 0.90f, 1f),
+        new Color(1.00f, 0.78f, 0.14f, 1f)
+    };
 
     public override void Init(UIManager manager)
     {
@@ -83,17 +99,18 @@ public class DailyRewardPanel : UIBasePanel
     {
         if (!PlayerDataManager.HasInstance) return;
 
-        // 1. Daily Login Streak State
         int currentStreak = PlayerDataManager.Instance.GetDailyStreak();
         int nextStreakDay = (currentStreak % 7) + 1;
         int dayCoins = dailyStreakCoins[nextStreakDay - 1];
+        bool canClaimStreak = PlayerDataManager.Instance.CanClaimDailyReward();
 
         if (streakDayText != null)
         {
-            streakDayText.text = $"DAY {nextStreakDay} REWARD: +{dayCoins} COINS";
+            streakDayText.text = canClaimStreak
+                ? $"DAY {nextStreakDay} REWARD: +{dayCoins:N0} COINS"
+                : $"STREAK DAY {currentStreak} CLAIMED!";
         }
 
-        bool canClaimStreak = PlayerDataManager.Instance.CanClaimDailyReward();
         if (claimStreakButton != null)
         {
             claimStreakButton.interactable = canClaimStreak;
@@ -104,18 +121,60 @@ public class DailyRewardPanel : UIBasePanel
             claimStreakText.text = canClaimStreak ? "CLAIM REWARD" : "CLAIMED TODAY";
         }
 
-        // 2. Spin Wheel State
+        RefreshSevenDayCards(currentStreak, nextStreakDay, canClaimStreak);
+
         bool canFreeSpin = PlayerDataManager.Instance.CanFreeSpin();
         if (spinButtonText != null)
         {
-            spinButtonText.text = canFreeSpin ? "FREE SPIN!" : "SPIN (100 COINS)";
+            spinButtonText.text = canFreeSpin ? "FREE SPIN!" : "SPIN (100)";
         }
 
         if (statusText != null)
         {
-            statusText.text = canFreeSpin 
-                ? "Your Daily Free Spin is Ready!" 
-                : "Spin again for 100 Coins!";
+            statusText.text = canFreeSpin
+                ? "Daily Free Spin & Login Reward Ready!"
+                : "Extra Spins Available for 100 Coins!";
+        }
+    }
+
+    private void RefreshSevenDayCards(int currentStreak, int nextStreakDay, bool canClaimToday)
+    {
+        int completedCount = canClaimToday ? (nextStreakDay - 1) : ((currentStreak - 1) % 7 + 1);
+        if (currentStreak <= 0 && canClaimToday) completedCount = 0;
+
+        for (int i = 0; i < 7; i++)
+        {
+            bool isClaimed = i < completedCount;
+            bool isActiveToday = canClaimToday && (i == nextStreakDay - 1);
+
+            if (dayRewardTexts != null && i < dayRewardTexts.Length && dayRewardTexts[i] != null)
+            {
+                dayRewardTexts[i].text = dailyStreakCoins[i].ToString("N0");
+            }
+
+            if (dayClaimedChecks != null && i < dayClaimedChecks.Length && dayClaimedChecks[i] != null)
+            {
+                dayClaimedChecks[i].SetActive(isClaimed);
+            }
+
+            if (dayActiveHighlights != null && i < dayActiveHighlights.Length && dayActiveHighlights[i] != null)
+            {
+                dayActiveHighlights[i].SetActive(isActiveToday);
+                dayActiveHighlights[i].transform.DOKill();
+                if (isActiveToday)
+                {
+                    dayActiveHighlights[i].transform.localScale = Vector3.one;
+                    dayActiveHighlights[i].transform.DOScale(1.04f, 0.55f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(gameObject);
+                }
+            }
+
+            if (dayCardBackgrounds != null && i < dayCardBackgrounds.Length && dayCardBackgrounds[i] != null)
+            {
+                Color baseCol = dayCardPalette[i];
+                dayCardBackgrounds[i].color = isClaimed
+                    ? new Color(baseCol.r * 0.62f, baseCol.g * 0.68f, baseCol.b * 0.72f, 0.92f)
+                    : baseCol;
+            }
         }
     }
 
@@ -134,7 +193,7 @@ public class DailyRewardPanel : UIBasePanel
 
             if (uiManager != null)
             {
-                uiManager.ShowPopup("Streak Claimed!", $"Claimed Day {nextStreakDay} login reward: {coins} Coins!");
+                uiManager.ShowPopup("Streak Claimed!", $"Claimed Day {nextStreakDay} login reward: +{coins:N0} Coins!");
             }
         }
     }
@@ -147,7 +206,6 @@ public class DailyRewardPanel : UIBasePanel
 
         if (!canFreeSpin)
         {
-            // Check if player has 100 coins for extra spin
             if (!PlayerDataManager.Instance.DeductCoins(100))
             {
                 if (uiManager != null)
@@ -170,26 +228,25 @@ public class DailyRewardPanel : UIBasePanel
         isSpinning = true;
         if (spinButton != null) spinButton.interactable = false;
 
-        // Pick random winning segment
         int selectedIndex = Random.Range(0, segments.Length);
         SpinSegment winningSegment = segments[selectedIndex];
 
-        // Target angle logic (5 full spins + segment angle)
-        float segmentCenterAngle = (winningSegment.startAngle + winningSegment.endAngle) / 2f;
-        float totalRotation = (360f * 5f) + (360f - segmentCenterAngle);
+        float startAngle = wheelTransform != null ? wheelTransform.eulerAngles.z : 0f;
+        float startMod = Mathf.Repeat(startAngle, 360f);
+        float targetMod = Mathf.Repeat(winningSegment.wheelCenterCW, 360f);
+        float deltaMod = Mathf.Repeat(targetMod - startMod, 360f);
+        float jitter = Random.Range(-14f, 14f);
+        float totalRotation = (360f * 5f) + deltaMod + jitter;
 
         float duration = 4.0f;
         float elapsed = 0f;
-        float startAngle = wheelTransform != null ? wheelTransform.eulerAngles.z : 0f;
 
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
-
-            // Deceleration Cubic Ease-Out
             float easeOut = 1.0f - Mathf.Pow(1.0f - t, 3);
-            float currentAngle = Mathf.Lerp(startAngle, startAngle + totalRotation, easeOut);
+            float currentAngle = startAngle + (totalRotation * easeOut);
 
             if (wheelTransform != null)
             {
@@ -204,7 +261,6 @@ public class DailyRewardPanel : UIBasePanel
             wheelTransform.rotation = Quaternion.Euler(0, 0, startAngle + totalRotation);
         }
 
-        // Award Coin Prize
         PlayerDataManager.Instance.AddCoins(winningSegment.coinReward);
         GameEvents.OnPlaySFX?.Invoke("ChestOpen");
 

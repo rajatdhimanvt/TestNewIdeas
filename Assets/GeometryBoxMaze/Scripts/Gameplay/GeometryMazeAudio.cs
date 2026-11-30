@@ -14,6 +14,7 @@ namespace GeometryBoxMaze
         private static GeometryMazeAudio instance;
 
         private AudioSource sfxSource;
+        private AudioSource rollLoopSource;
         private AudioClip wallTapClip;
         private AudioClip holeFallClip;
         private AudioClip goalWinClip;
@@ -22,11 +23,18 @@ namespace GeometryBoxMaze
         private AudioClip pinClip;
         private AudioClip switchClip;
         private AudioClip bounceClip;
+        private AudioClip speedBoostClip;
+        private AudioClip pendulumClangClip;
+        private AudioClip rollingLoopClip;
 
         public static bool IsMuted
         {
             get => PlayerPrefs.GetInt(PREF_MUTED, 0) == 1;
-            set => PlayerPrefs.SetInt(PREF_MUTED, value ? 1 : 0);
+            set
+            {
+                PlayerPrefs.SetInt(PREF_MUTED, value ? 1 : 0);
+                if (value) StopRollingLoop();
+            }
         }
 
         private void Awake()
@@ -37,6 +45,12 @@ namespace GeometryBoxMaze
             sfxSource.playOnAwake = false;
             sfxSource.spatialBlend = 0f;
 
+            rollLoopSource = gameObject.AddComponent<AudioSource>();
+            rollLoopSource.playOnAwake = false;
+            rollLoopSource.loop = true;
+            rollLoopSource.spatialBlend = 0f;
+            rollLoopSource.volume = 0f;
+
             wallTapClip = BuildToneClip("GbmTap", 0.055f, 340f, 170f, 0.35f, false);
             holeFallClip = BuildToneClip("GbmHoleFall", 0.36f, 440f, 110f, 0.45f, false);
             goalWinClip = BuildArpeggioClip("GbmGoalWin", new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.085f, 0.42f);
@@ -45,11 +59,61 @@ namespace GeometryBoxMaze
             pinClip = BuildArpeggioClip("GbmPin", new[] { 987.77f, 1318.5f }, 0.06f, 0.34f);
             switchClip = BuildArpeggioClip("GbmSwitch", new[] { 440f, 659.25f, 880f }, 0.06f, 0.32f);
             bounceClip = BuildToneClip("GbmBounce", 0.14f, 220f, 490f, 0.38f, true);
+            speedBoostClip = BuildToneClip("GbmSpeedBoost", 0.16f, 340f, 860f, 0.30f, true);
+            pendulumClangClip = BuildToneClip("GbmPendulumClang", 0.14f, 880f, 610f, 0.32f, false);
+            rollingLoopClip = BuildRollingLoopClip("GbmRollLoop", 1.2f);
+            rollLoopSource.clip = rollingLoopClip;
+        }
+
+        private void OnDisable()
+        {
+            StopRollingLoop();
         }
 
         private void OnDestroy()
         {
+            StopRollingLoop();
             if (instance == this) instance = null;
+        }
+
+        /// <summary>
+        /// Updates continuous marble-on-plastic rolling audio from normalized ball speed [0..1].
+        /// Smoothly fades out when slow, paused, muted, or inactive.
+        /// </summary>
+        public static void UpdateRollingLoop(float normalizedSpeed)
+        {
+            if (instance == null || instance.rollLoopSource == null || instance.rollingLoopClip == null) return;
+
+            if (IsMuted || Time.timeScale <= 0.01f || normalizedSpeed < 0.06f)
+            {
+                instance.rollLoopSource.volume = Mathf.MoveTowards(instance.rollLoopSource.volume, 0f, Time.unscaledDeltaTime * 3.2f);
+                if (instance.rollLoopSource.volume <= 0.002f && instance.rollLoopSource.isPlaying)
+                {
+                    instance.rollLoopSource.Pause();
+                }
+                return;
+            }
+
+            if (!instance.rollLoopSource.isPlaying)
+            {
+                instance.rollLoopSource.Play();
+            }
+
+            float clamped = Mathf.Clamp01(normalizedSpeed);
+            float targetVol = Mathf.Lerp(0.025f, 0.23f, clamped * clamped);
+            float targetPitch = Mathf.Lerp(0.74f, 1.42f, clamped);
+            instance.rollLoopSource.volume = Mathf.MoveTowards(instance.rollLoopSource.volume, targetVol, Time.unscaledDeltaTime * 4.5f);
+            instance.rollLoopSource.pitch = Mathf.Lerp(instance.rollLoopSource.pitch, targetPitch, Time.unscaledDeltaTime * 10f);
+        }
+
+        public static void StopRollingLoop()
+        {
+            if (instance == null || instance.rollLoopSource == null) return;
+            instance.rollLoopSource.volume = 0f;
+            if (instance.rollLoopSource.isPlaying)
+            {
+                instance.rollLoopSource.Pause();
+            }
         }
 
         public static void PlayWallTap(float normalizedImpact)
@@ -108,6 +172,20 @@ namespace GeometryBoxMaze
             instance.sfxSource.PlayOneShot(instance.bounceClip, 0.85f);
         }
 
+        public static void PlaySpeedBoost()
+        {
+            if (instance == null || IsMuted || instance.speedBoostClip == null) return;
+            instance.sfxSource.pitch = 1f;
+            instance.sfxSource.PlayOneShot(instance.speedBoostClip, 0.65f);
+        }
+
+        public static void PlayPendulumClang()
+        {
+            if (instance == null || IsMuted || instance.pendulumClangClip == null) return;
+            instance.sfxSource.pitch = Random.Range(0.95f, 1.08f);
+            instance.sfxSource.PlayOneShot(instance.pendulumClangClip, 0.72f);
+        }
+
         private static AudioClip BuildToneClip(string name, float duration, float startFreq, float endFreq, float gain, bool sineOnly)
         {
             const int sampleRate = 22050;
@@ -151,6 +229,46 @@ namespace GeometryBoxMaze
             }
 
             AudioClip clip = AudioClip.Create(name, total, 1, sampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        private static AudioClip BuildRollingLoopClip(string name, float duration)
+        {
+            const int sampleRate = 22050;
+            int count = Mathf.CeilToInt(sampleRate * duration);
+            float[] samples = new float[count];
+            float smoothNoise = 0f;
+            uint seed = 0x51A7F9B3u;
+
+            // Harmonic plastic tray frequencies guaranteed to align seamlessly across the loop window
+            float fBase1 = Mathf.Round(68f * duration) / duration;
+            float fBase2 = Mathf.Round(114f * duration) / duration;
+            float fMicro = Mathf.Round(265f * duration) / duration;
+
+            for (int i = 0; i < count; i++)
+            {
+                float tSec = i / (float)sampleRate;
+                seed = seed * 1664525u + 1013904223u;
+                float white = ((seed >> 16) / 32768f) - 1f;
+                smoothNoise = Mathf.Lerp(smoothNoise, white, 0.14f);
+
+                float rumble = Mathf.Sin(2f * Mathf.PI * fBase1 * tSec) * 0.45f
+                             + Mathf.Sin(2f * Mathf.PI * fBase2 * tSec) * 0.30f;
+                float texture = (smoothNoise * 0.55f + Mathf.Sin(2f * Mathf.PI * fMicro * tSec) * 0.15f);
+                samples[i] = Mathf.Clamp((rumble + texture) * 0.22f, -0.8f, 0.8f);
+            }
+
+            // Crossfade loop ends over 400 samples to guarantee zero click artifacts
+            int fade = Mathf.Min(400, count / 8);
+            for (int i = 0; i < fade; i++)
+            {
+                float u = i / (float)fade;
+                float blended = Mathf.Lerp(samples[count - fade + i], samples[i], u);
+                samples[i] = blended;
+            }
+
+            AudioClip clip = AudioClip.Create(name, count, 1, sampleRate, false);
             clip.SetData(samples, 0);
             return clip;
         }

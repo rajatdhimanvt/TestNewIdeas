@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Kite
   radius: 0.7
   ballColor: {r: 1, g: 0.5, b: 0.2, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: a012ef0ee2ba1304d9d69745a0e28d2b, type: 3}
   scoreValue: 8
   mass: 1.4
   bounciness: 0.2

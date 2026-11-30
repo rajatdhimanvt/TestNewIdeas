@@ -26,6 +26,9 @@ MonoBehaviour:
   startPosition: {x: -3.04, y: -4.971429}
   goalPosition: {x: -1.52, y: 3.3142858}
   ballRadius: 0.28
+  hasSecondBall: 0
+  secondStartPosition: {x: 2.4, y: -4.6}
+  secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
   - position: {x: -2.28, y: -4.971429}
     size: {x: 0.2, y: 1.8571429}
@@ -85,3 +88,6 @@ MonoBehaviour:
   - {x: -1.52, y: -4.971429}
   eraserBumpers: []
   switchGates: []
+  magnets: []
+  pendulums: []
+  surfaceZones: []

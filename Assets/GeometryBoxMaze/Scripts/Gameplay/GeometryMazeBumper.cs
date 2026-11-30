@@ -52,6 +52,7 @@ namespace GeometryBoxMaze
             }
 
             GeometryMazeAudio.PlayEraserBounce();
+            GeometryMazeHaptics.TriggerMediumImpact();
             if (bounceAnim != null) StopCoroutine(bounceAnim);
             bounceAnim = StartCoroutine(SquashRoutine());
         }

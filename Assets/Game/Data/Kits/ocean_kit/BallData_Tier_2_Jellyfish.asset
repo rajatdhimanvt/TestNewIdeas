@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Jellyfish
   radius: 0.7
   ballColor: {r: 0.9, g: 0.4, b: 0.9, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 882bb723fc6b0fa469eb4d74f4101166, type: 3}
   scoreValue: 8
   mass: 1.4
   bounciness: 0.2

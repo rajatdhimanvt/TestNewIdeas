@@ -38,6 +38,8 @@ public class MainMenuPanel : UIBasePanel
     [Header("Score & Info Display")]
     [SerializeField] private TMP_Text highScoreText;
     [SerializeField] private TMP_Text coinBalanceText;
+    [SerializeField] private Button coinPlusButton;
+    [SerializeField] private bool compactCoinNumberOnly = false;
 
     [Header("Hero Mascots & Idle Animation")]
     [SerializeField] private Transform logoContainer;
@@ -60,6 +62,7 @@ public class MainMenuPanel : UIBasePanel
         if (settingsButton != null) settingsButton.onClick.AddListener(OnSettingsClicked);
         if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
         if (switchGameButton != null) switchGameButton.onClick.AddListener(OnSwitchGameClicked);
+        if (coinPlusButton != null) coinPlusButton.onClick.AddListener(OnDailyRewardClicked);
 
         CacheRestPositions();
         PlayerDataManager.OnCoinsChanged += UpdateCoinDisplay;
@@ -208,12 +211,12 @@ public class MainMenuPanel : UIBasePanel
 
         if (PlayerDataManager.HasInstance)
         {
-            int highest = PlayerDataManager.Instance.HighestUnlockedLevel;
+            int highest = Mathf.Max(1, PlayerDataManager.Instance.HighestUnlockedLevel);
             int stars = PlayerDataManager.Instance.GetTotalStarsEarned(50);
 
-            if (campaignLevelText != null) campaignLevelText.text = $"LEVEL {highest}";
-            if (campaignStarsText != null) campaignStarsText.text = $"STARS: {stars} / 150";
-            if (playLevelButtonText != null) playLevelButtonText.text = "PLAY LVL 1";
+            if (campaignLevelText != null) campaignLevelText.text = compactCoinNumberOnly ? $"{highest}" : $"LEVEL {highest}";
+            if (campaignStarsText != null) campaignStarsText.text = $"{stars} / 150";
+            if (playLevelButtonText != null) playLevelButtonText.text = $"PLAY LVL {highest}";
 
             bool dailyReady = PlayerDataManager.Instance.CanClaimDailyReward() || PlayerDataManager.Instance.CanFreeSpin();
             if (dailyNotificationBadge != null) dailyNotificationBadge.SetActive(dailyReady);
@@ -225,7 +228,7 @@ public class MainMenuPanel : UIBasePanel
     {
         if (coinBalanceText != null)
         {
-            coinBalanceText.text = $"{coins:N0} COINS";
+            coinBalanceText.text = compactCoinNumberOnly ? $"{coins:N0}" : $"{coins:N0} COINS";
         }
     }
 
@@ -253,13 +256,19 @@ public class MainMenuPanel : UIBasePanel
 
     private void OnPlayLevel1Clicked()
     {
-        Debug.Log("[MainMenuPanel] Play Level 1 clicked.");
+        int targetLvl = PlayerDataManager.HasInstance ? Mathf.Max(1, PlayerDataManager.Instance.HighestUnlockedLevel) : 1;
+        Debug.Log($"[MainMenuPanel] Play Level {targetLvl} clicked.");
         LevelDatabaseSO db = LevelDatabaseSO.LoadDefault();
-        LevelDataSO level1 = db != null ? db.GetLevel(1) : null;
-        if (level1 != null)
+        LevelDataSO lvlData = db != null ? db.GetLevel(targetLvl) : null;
+        if (lvlData == null && db != null)
+        {
+            targetLvl = 1;
+            lvlData = db.GetLevel(1);
+        }
+        if (lvlData != null)
         {
             GameplayController gc = FindAnyObjectByType<GameplayController>();
-            if (gc != null) gc.StartLevelMode(1);
+            if (gc != null) gc.StartLevelMode(targetLvl);
             if (GameManager.HasInstance)
             {
                 GameManager.Instance.StartGame();

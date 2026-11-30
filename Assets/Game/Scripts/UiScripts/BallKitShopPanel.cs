@@ -1,16 +1,20 @@
+using System.Collections.Generic;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
 /// Production-grade Ball Kit Shop Panel.
-/// Allows player to select and equip different Ball Kits (Classic Fruits, Ocean World, Sky High).
+/// Displays themed Ball Kit cards (Classic Fruits, Ocean World, Sky High), live Tier Preview strip (T1-T6),
+/// and inspect/unlock/equip actions.
 /// </summary>
 public class BallKitShopPanel : UIBasePanel
 {
     [Header("Current Equipped Display")]
     [SerializeField] private TMP_Text currentKitNameText;
     [SerializeField] private TMP_Text coinBalanceText;
+    [SerializeField] private bool compactCoinNumberOnly = false;
 
     [Header("Kit Buttons")]
     [SerializeField] private Button classicKitButton;
@@ -21,6 +25,11 @@ public class BallKitShopPanel : UIBasePanel
     [SerializeField] private Button inspectClassicButton;
     [SerializeField] private Button inspectOceanButton;
     [SerializeField] private Button inspectSkyButton;
+
+    [Header("Inline Tier Preview Strip")]
+    [SerializeField] private TMP_Text tierPreviewHeaderText;
+    [SerializeField] private Image[] tierPreviewIcons;
+    [SerializeField] private TMP_Text[] tierPreviewLabels;
 
     [Header("Navigation")]
     [SerializeField] private Button backButton;
@@ -59,9 +68,9 @@ public class BallKitShopPanel : UIBasePanel
 
     private void RefreshDisplay()
     {
-        if (BallKitManager.HasInstance && currentKitNameText != null)
+        BallKitSO active = BallKitManager.HasInstance ? BallKitManager.Instance.CurrentEquippedKit : null;
+        if (currentKitNameText != null)
         {
-            BallKitSO active = BallKitManager.Instance.CurrentEquippedKit;
             currentKitNameText.text = active != null ? $"ACTIVE: {active.kitName.ToUpper()}" : "ACTIVE: CLASSIC FRUITS";
         }
 
@@ -69,6 +78,49 @@ public class BallKitShopPanel : UIBasePanel
         UpdateKitButtonState("classic_kit", classicKitButton, 0);
         UpdateKitButtonState("ocean_kit", oceanKitButton, 500);
         UpdateKitButtonState("sky_kit", skyKitButton, 1000);
+        RefreshTierPreviewStrip(active);
+    }
+
+    private void RefreshTierPreviewStrip(BallKitSO kit)
+    {
+        if (kit == null || tierPreviewIcons == null) return;
+
+        if (tierPreviewHeaderText != null)
+        {
+            tierPreviewHeaderText.text = $"TIER PREVIEW ({kit.kitName.ToUpper()})";
+        }
+
+        List<BallDataSO> tiers = kit.ballTiers;
+        for (int i = 0; i < tierPreviewIcons.Length; i++)
+        {
+            Image icon = tierPreviewIcons[i];
+            if (icon == null) continue;
+
+            if (tiers != null && i < tiers.Count && tiers[i] != null)
+            {
+                BallDataSO data = tiers[i];
+                icon.enabled = true;
+                if (data.ballSprite != null)
+                {
+                    icon.sprite = data.ballSprite;
+                    icon.color = Color.white;
+                }
+                else
+                {
+                    icon.sprite = BallMergeUITheme.GetCircleSprite();
+                    icon.color = data.ballColor;
+                }
+            }
+            else
+            {
+                icon.enabled = false;
+            }
+
+            if (tierPreviewLabels != null && i < tierPreviewLabels.Length && tierPreviewLabels[i] != null)
+            {
+                tierPreviewLabels[i].text = $"T{i + 1}";
+            }
+        }
     }
 
     private void UpdateKitButtonState(string kitId, Button btn, int coinCost)
@@ -83,7 +135,7 @@ public class BallKitShopPanel : UIBasePanel
         {
             if (isEquipped) txt.text = "EQUIPPED";
             else if (isUnlocked) txt.text = "EQUIP";
-            else txt.text = $"UNLOCK\n{coinCost} COINS";
+            else txt.text = compactCoinNumberOnly ? $"{coinCost:N0}" : $"UNLOCK\n{coinCost:N0} COINS";
         }
     }
 
@@ -94,6 +146,7 @@ public class BallKitShopPanel : UIBasePanel
         BallKitSO kit = BallKitManager.Instance.AvailableKits.Find(k => k != null && k.kitId == kitId);
         if (kit != null)
         {
+            RefreshTierPreviewStrip(kit);
             BallKitPreviewPanel previewPanel = uiManager.GetPanel<BallKitPreviewPanel>();
             if (previewPanel != null)
             {
@@ -141,7 +194,7 @@ public class BallKitShopPanel : UIBasePanel
     {
         if (coinBalanceText != null)
         {
-            coinBalanceText.text = $"{coins:N0} COINS";
+            coinBalanceText.text = compactCoinNumberOnly ? $"{coins:N0}" : $"{coins:N0} COINS";
         }
     }
 }

@@ -47,6 +47,7 @@ namespace GeometryBoxMaze
 
             triggered = true;
             GeometryMazeAudio.PlaySwitchOpen();
+            GeometryMazeHaptics.TriggerMediumImpact();
             StartCoroutine(OpenGateRoutine());
         }
 

@@ -25,11 +25,16 @@ public class GameplayHUDPanel : UIBasePanel
     [SerializeField] private TMP_Text nextBallNameText;
     [SerializeField] private Image nextBallImage;
 
+    [Header("Combo Burst Popup")]
+    [SerializeField] private GameObject comboBurstObj;
+    [SerializeField] private TMP_Text comboBurstText;
+
     [Header("Controls")]
     [SerializeField] private Button pauseButton;
 
     private BallDropper ballDropper;
     private GameplayController gameplayController;
+    private Tween comboTween;
 
     public override void Init(UIManager manager)
     {
@@ -103,6 +108,7 @@ public class GameplayHUDPanel : UIBasePanel
         GameEvents.OnBlocksRemainingChanged += UpdateBlocksRemaining;
         GameEvents.OnBallDropped += UpdateNextBallPreview;
         GameEvents.OnNextBallUpdated += UpdateNextBallPreview;
+        GameEvents.OnComboAchieved += ShowComboBurst;
     }
 
     private void OnDisable()
@@ -113,11 +119,36 @@ public class GameplayHUDPanel : UIBasePanel
         GameEvents.OnBlocksRemainingChanged -= UpdateBlocksRemaining;
         GameEvents.OnBallDropped -= UpdateNextBallPreview;
         GameEvents.OnNextBallUpdated -= UpdateNextBallPreview;
+        GameEvents.OnComboAchieved -= ShowComboBurst;
+    }
+
+    private void ShowComboBurst(int comboCount, Vector3 worldPos)
+    {
+        if (comboBurstObj == null || comboCount < 2) return;
+
+        comboBurstObj.SetActive(true);
+        if (comboBurstText != null)
+        {
+            comboBurstText.text = comboCount >= 4 ? $"MEGA\nx{comboCount}!" : $"COMBO\nx{comboCount}!";
+        }
+
+        comboTween?.Kill();
+        comboBurstObj.transform.localScale = Vector3.one * 0.4f;
+        comboBurstObj.transform.localRotation = Quaternion.Euler(0, 0, -6f);
+        comboTween = DOTween.Sequence()
+            .Append(comboBurstObj.transform.DOScale(1.12f, 0.2f).SetEase(Ease.OutBack))
+            .Append(comboBurstObj.transform.DOScale(1f, 0.1f))
+            .AppendInterval(0.65f)
+            .Append(comboBurstObj.transform.DOScale(0f, 0.16f).SetEase(Ease.InBack))
+            .OnComplete(() => { if (comboBurstObj != null) comboBurstObj.SetActive(false); })
+            .SetUpdate(true)
+            .SetLink(comboBurstObj);
     }
 
     public override void OnShow()
     {
         base.OnShow();
+        if (comboBurstObj != null) comboBurstObj.SetActive(false);
 
         if (gameplayController == null) gameplayController = FindAnyObjectByType<GameplayController>();
         if (ballDropper == null) ballDropper = FindAnyObjectByType<BallDropper>();
@@ -248,9 +279,9 @@ public class GameplayHUDPanel : UIBasePanel
 
             if (nextBallImage != null)
             {
-                nextBallImage.color = nextData.ballColor;
                 Sprite previewSprite = nextData.ballSprite;
-                if (previewSprite == null && BallMergeManager.HasInstance)
+                bool hasCustomSprite = previewSprite != null;
+                if (!hasCustomSprite && BallMergeManager.HasInstance)
                 {
                     previewSprite = BallMergeManager.Instance.GetBallDisplaySprite();
                 }
@@ -258,6 +289,7 @@ public class GameplayHUDPanel : UIBasePanel
                 {
                     nextBallImage.sprite = previewSprite;
                 }
+                nextBallImage.color = hasCustomSprite ? Color.white : nextData.ballColor;
                 nextBallImage.transform.DOKill();
                 nextBallImage.transform.localScale = Vector3.one * 0.65f;
                 nextBallImage.transform.DOScale(1f, 0.22f).SetEase(Ease.OutBack).SetLink(nextBallImage.gameObject);

@@ -1,13 +1,15 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GeometryBoxMaze
 {
     /// <summary>
     /// Constructs the visual and physical Geometry Box Maze tray at runtime from LevelData,
-    /// complete with warm classroom wooden desk backdrop, metallic hinges & clasp latch,
-    /// embossed protractor & metric cm ruler markings, 2.5D wall drop shadows, pit holes,
-    /// collectible Gold Pins, Rubber Eraser bounce pads, Switch Gates, and the chrome steel ball.
+    /// complete with classroom wooden desk parallax, metallic hinges & clasp latch,
+    /// embossed protractor & ruler markings, acrylic lid glare, 2.5D shifting shadows, pit holes,
+    /// collectible Gold Pins, Rubber Eraser bounce pads, Switch Gates, Horseshoe Magnets,
+    /// Compass Pendulums, Speed/Sticky Strips, and single or Twin chrome steel marbles.
     /// </summary>
     public class GeometryMazeBoardBuilder : MonoBehaviour
     {
@@ -27,18 +29,23 @@ namespace GeometryBoxMaze
         [SerializeField] private Sprite protractorSprite;
         [SerializeField] private Sprite rulerSprite;
         [SerializeField] private Sprite circleSprite;
+        [SerializeField] private Sprite acrylicLidSprite;
+        [SerializeField] private Sprite magnetSprite;
+        [SerializeField] private Sprite pendulumSprite;
+        [SerializeField] private Sprite speedStripSprite;
+        [SerializeField] private Sprite stickyStripSprite;
 
         [Header("Prefabs & Tilt Source")]
         [SerializeField] private GeometryMazeBallController ballPrefab;
         [SerializeField] private GeometryMazeTiltInput tiltInput;
 
-        private Transform visualTrayTransform;
         private GameObject deskBackdropObj;
         private GameObject spawnedBoardRoot;
-        private GeometryMazeBallController activeBall;
+        private readonly List<GeometryMazeBallController> activeBalls = new List<GeometryMazeBallController>();
         private GeometryMazeLevelData currentLevel;
 
-        public GeometryMazeBallController ActiveBall => activeBall;
+        public GeometryMazeBallController ActiveBall => activeBalls.Count > 0 ? activeBalls[0] : null;
+        public IReadOnlyList<GeometryMazeBallController> ActiveBalls => activeBalls;
 
         public void SetSprites(
             Sprite deskWood,
@@ -55,7 +62,12 @@ namespace GeometryBoxMaze
             Sprite clasp,
             Sprite protractor,
             Sprite ruler,
-            Sprite circle)
+            Sprite circle,
+            Sprite acrylicLid = null,
+            Sprite magnet = null,
+            Sprite pendulum = null,
+            Sprite speedStrip = null,
+            Sprite stickyStrip = null)
         {
             deskWoodSprite = deskWood;
             trayBaseSprite = tray;
@@ -72,6 +84,11 @@ namespace GeometryBoxMaze
             protractorSprite = protractor;
             rulerSprite = ruler;
             circleSprite = circle;
+            acrylicLidSprite = acrylicLid;
+            magnetSprite = magnet;
+            pendulumSprite = pendulum;
+            speedStripSprite = speedStrip;
+            stickyStripSprite = stickyStrip;
         }
 
         public void SetBallPrefab(GeometryMazeBallController prefab)
@@ -96,13 +113,17 @@ namespace GeometryBoxMaze
             BuildTrayVisuals(levelData);
             BuildOuterBoundaryWalls(levelData);
             BuildMazeWalls(levelData);
+            BuildSurfaceZones(levelData);
+            BuildMagnets(levelData);
             BuildHoles(levelData, onHoleFall);
             BuildEraserBumpers(levelData);
             BuildSwitchGates(levelData);
             BuildBonusPins(levelData, onPinCollected);
             BuildStartAndGoal(levelData, onGoalReached);
             BuildObstacles(levelData);
+            BuildPendulums(levelData);
             SpawnBall(levelData);
+            BuildAcrylicLidOverlay(levelData);
         }
 
         public void ClearCurrentBoard()
@@ -112,14 +133,29 @@ namespace GeometryBoxMaze
                 Destroy(spawnedBoardRoot);
                 spawnedBoardRoot = null;
             }
-            visualTrayTransform = null;
-            activeBall = null;
+            activeBalls.Clear();
         }
 
         public void ResetBallToStart()
         {
-            if (activeBall == null || currentLevel == null) return;
-            activeBall.Initialize(tiltInput, currentLevel.ballRadius, new Vector3(currentLevel.startPosition.x, currentLevel.startPosition.y, 0f));
+            if (currentLevel == null || activeBalls.Count == 0) return;
+            activeBalls[0].Initialize(tiltInput, currentLevel.ballRadius, new Vector3(currentLevel.startPosition.x, currentLevel.startPosition.y, 0f));
+            if (currentLevel.hasSecondBall && activeBalls.Count > 1)
+            {
+                activeBalls[1].Initialize(tiltInput, currentLevel.ballRadius, new Vector3(currentLevel.secondStartPosition.x, currentLevel.secondStartPosition.y, 0f));
+            }
+        }
+
+        public void SetAllBallsSimulationActive(bool active, GeometryMazeBallController exceptBall = null)
+        {
+            for (int i = 0; i < activeBalls.Count; i++)
+            {
+                GeometryMazeBallController b = activeBalls[i];
+                if (b != null && b != exceptBall)
+                {
+                    b.SetSimulationActive(active);
+                }
+            }
         }
 
         private void EnsureDeskBackdrop()
@@ -129,7 +165,7 @@ namespace GeometryBoxMaze
             deskBackdropObj = new GameObject("ClassroomDeskBackdrop");
             deskBackdropObj.transform.SetParent(transform, false);
             deskBackdropObj.transform.localPosition = new Vector3(0f, 0.25f, 0f);
-            float scale = 19f / Mathf.Max(1f, deskWoodSprite.bounds.size.y);
+            float scale = 19.8f / Mathf.Max(1f, deskWoodSprite.bounds.size.y);
             deskBackdropObj.transform.localScale = new Vector3(scale, scale, 1f);
 
             SpriteRenderer sr = deskBackdropObj.AddComponent<SpriteRenderer>();
@@ -137,26 +173,15 @@ namespace GeometryBoxMaze
             sr.sortingOrder = -10;
         }
 
-        private void Update()
-        {
-            if (visualTrayTransform != null && tiltInput != null)
-            {
-                Vector2 tilt = tiltInput.CurrentTilt;
-                Quaternion targetRot = Quaternion.Euler(-tilt.y * 5.2f, tilt.x * 5.2f, 0f);
-                visualTrayTransform.localRotation = Quaternion.Slerp(visualTrayTransform.localRotation, targetRot, Time.unscaledDeltaTime * 10f);
-            }
-        }
-
         private void BuildTrayVisuals(GeometryMazeLevelData levelData)
         {
             GameObject visualHolder = new GameObject("TrayVisuals");
             visualHolder.transform.SetParent(spawnedBoardRoot.transform, false);
-            visualTrayTransform = visualHolder.transform;
 
             Vector2 inner = levelData.trayInnerSize;
 
-            // Desk shadow beneath Geometry Box + Metallic outer rim + Molded plastic bed
-            CreateSlicedSprite("BoxDeskShadow", visualHolder.transform, new Vector2(0.22f, -0.26f), inner + new Vector2(1.20f, 1.20f), trayBaseSprite, new Color(0.02f, 0.01f, 0.01f, 0.60f), -4);
+            // Fixed desk shadow beneath Geometry Box + Metallic outer rim + Molded plastic bed
+            CreateSlicedSprite("BoxDeskShadow", visualHolder.transform, new Vector2(0.22f, -0.26f), inner + new Vector2(1.20f, 1.20f), trayBaseSprite, new Color(0.02f, 0.01f, 0.01f, 0.62f), -4);
             CreateSlicedSprite("ChromeBoxRim", visualHolder.transform, Vector2.zero, inner + new Vector2(1.04f, 1.04f), trayBaseSprite, new Color(0.76f, 0.81f, 0.87f, 1f), -1);
             CreateSlicedSprite("OuterPlasticFrame", visualHolder.transform, Vector2.zero, inner + new Vector2(0.84f, 0.84f), trayBaseSprite, levelData.outerFrameColor, 0);
             CreateSlicedSprite("InnerTrayFloor", visualHolder.transform, Vector2.zero, inner + new Vector2(0.08f, 0.08f), trayBaseSprite, levelData.trayColor, 1);
@@ -288,14 +313,41 @@ namespace GeometryBoxMaze
             for (int i = 0; i < levelData.eraserBumpers.Count; i++)
             {
                 MazeBumperDefinition b = levelData.eraserBumpers[i];
-                CreateSlicedSprite($"Eraser_{i + 1}_Shadow", spawnedBoardRoot.transform, b.position + new Vector2(0.08f, -0.09f), b.size, wallSprite, new Color(0.05f, 0.05f, 0.12f, 0.28f), 4)
-                    .transform.localRotation = Quaternion.Euler(0f, 0f, b.rotationDeg);
+                GameObject sh = CreateSlicedSprite($"Eraser_{i + 1}_Shadow", spawnedBoardRoot.transform, b.position + new Vector2(0.08f, -0.09f), b.size, wallSprite, new Color(0.05f, 0.05f, 0.12f, 0.28f), 4);
+                sh.transform.localRotation = Quaternion.Euler(0f, 0f, b.rotationDeg);
 
                 GameObject obj = new GameObject($"EraserBumper_{i + 1}");
                 obj.transform.SetParent(spawnedBoardRoot.transform, false);
                 obj.transform.localPosition = new Vector3(b.position.x, b.position.y, 0f);
                 GeometryMazeBumper bumper = obj.AddComponent<GeometryMazeBumper>();
                 bumper.Initialize(b.size, b.rotationDeg, b.bounceForce, eraserSprite != null ? eraserSprite : obstacleSprite);
+            }
+        }
+
+        private void BuildSurfaceZones(GeometryMazeLevelData levelData)
+        {
+            if (levelData.surfaceZones == null) return;
+            for (int i = 0; i < levelData.surfaceZones.Count; i++)
+            {
+                MazeSurfaceZoneDefinition z = levelData.surfaceZones[i];
+                GameObject zoneObj = new GameObject($"SurfaceZone_{i + 1}_{z.zoneType}");
+                zoneObj.transform.SetParent(spawnedBoardRoot.transform, false);
+                GeometryMazeSurfaceZone comp = zoneObj.AddComponent<GeometryMazeSurfaceZone>();
+                comp.Initialize(z, speedStripSprite != null ? speedStripSprite : wallSprite, stickyStripSprite != null ? stickyStripSprite : wallSprite);
+            }
+        }
+
+        private void BuildMagnets(GeometryMazeLevelData levelData)
+        {
+            if (levelData.magnets == null) return;
+            for (int i = 0; i < levelData.magnets.Count; i++)
+            {
+                MazeMagnetDefinition m = levelData.magnets[i];
+                GameObject magObj = new GameObject($"MagnetTile_{i + 1}");
+                magObj.transform.SetParent(spawnedBoardRoot.transform, false);
+                magObj.transform.localPosition = new Vector3(m.position.x, m.position.y, 0f);
+                GeometryMazeMagnet comp = magObj.AddComponent<GeometryMazeMagnet>();
+                comp.Initialize(m, magnetSprite != null ? magnetSprite : circleSprite, circleSprite);
             }
         }
 
@@ -358,24 +410,38 @@ namespace GeometryBoxMaze
         {
             float pocketRadius = Mathf.Clamp(levelData.ballRadius * 1.48f, 0.34f, 0.48f);
 
-            if (circleSprite != null)
-            {
-                GameObject startPad = new GameObject("StartPad");
-                startPad.transform.SetParent(spawnedBoardRoot.transform, false);
-                startPad.transform.localPosition = new Vector3(levelData.startPosition.x, levelData.startPosition.y, 0f);
-                float padScale = pocketRadius * 1.9f;
-                startPad.transform.localScale = new Vector3(padScale, padScale, 1f);
-                SpriteRenderer sr = startPad.AddComponent<SpriteRenderer>();
-                sr.sprite = circleSprite;
-                sr.color = new Color(0.18f, 0.52f, 0.92f, 0.34f);
-                sr.sortingOrder = 2;
-            }
+            SpawnStartPad("StartPad_1", levelData.startPosition, pocketRadius, new Color(0.18f, 0.52f, 0.92f, 0.34f));
+            SpawnGoalCup("GoalPocket_1", levelData.goalPosition, pocketRadius, Color.white, onGoalReached);
 
-            GameObject goalObj = new GameObject("GoalPocket");
+            if (levelData.hasSecondBall)
+            {
+                SpawnStartPad("StartPad_2", levelData.secondStartPosition, pocketRadius, new Color(0.95f, 0.68f, 0.16f, 0.36f));
+                SpawnGoalCup("GoalPocket_2", levelData.secondGoalPosition, pocketRadius, new Color(1f, 0.92f, 0.72f, 1f), onGoalReached);
+            }
+        }
+
+        private void SpawnStartPad(string padName, Vector2 pos, float pocketRadius, Color tint)
+        {
+            if (circleSprite == null) return;
+            GameObject startPad = new GameObject(padName);
+            startPad.transform.SetParent(spawnedBoardRoot.transform, false);
+            startPad.transform.localPosition = new Vector3(pos.x, pos.y, 0f);
+            float padScale = pocketRadius * 1.9f;
+            startPad.transform.localScale = new Vector3(padScale, padScale, 1f);
+            SpriteRenderer sr = startPad.AddComponent<SpriteRenderer>();
+            sr.sprite = circleSprite;
+            sr.color = tint;
+            sr.sortingOrder = 2;
+        }
+
+        private void SpawnGoalCup(string goalName, Vector2 pos, float pocketRadius, Color tint, Action<GeometryMazeBallController, Vector3> onGoalReached)
+        {
+            GameObject goalObj = new GameObject(goalName);
             goalObj.transform.SetParent(spawnedBoardRoot.transform, false);
-            goalObj.transform.localPosition = new Vector3(levelData.goalPosition.x, levelData.goalPosition.y, 0f);
+            goalObj.transform.localPosition = new Vector3(pos.x, pos.y, 0f);
             SpriteRenderer goalSr = goalObj.AddComponent<SpriteRenderer>();
             goalSr.sprite = goalSprite;
+            goalSr.color = tint;
             goalSr.sortingOrder = 4;
 
             GeometryMazeGoal goalComp = goalObj.AddComponent<GeometryMazeGoal>();
@@ -395,6 +461,19 @@ namespace GeometryBoxMaze
             }
         }
 
+        private void BuildPendulums(GeometryMazeLevelData levelData)
+        {
+            if (levelData.pendulums == null) return;
+            for (int i = 0; i < levelData.pendulums.Count; i++)
+            {
+                MazePendulumDefinition pendDef = levelData.pendulums[i];
+                GameObject pendObj = new GameObject($"CompassPendulum_{i + 1}");
+                pendObj.transform.SetParent(spawnedBoardRoot.transform, false);
+                GeometryMazePendulum comp = pendObj.AddComponent<GeometryMazePendulum>();
+                comp.Initialize(pendDef, pendulumSprite != null ? pendulumSprite : obstacleSprite);
+            }
+        }
+
         private void SpawnBall(GeometryMazeLevelData levelData)
         {
             if (ballPrefab == null)
@@ -403,9 +482,39 @@ namespace GeometryBoxMaze
                 return;
             }
 
-            activeBall = Instantiate(ballPrefab, spawnedBoardRoot.transform);
-            activeBall.name = "SteelBall";
-            activeBall.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.startPosition.x, levelData.startPosition.y, 0f));
+            GeometryMazeBallController ball1 = Instantiate(ballPrefab, spawnedBoardRoot.transform);
+            ball1.name = "SteelBall_1";
+            ball1.SetBallIdentity(0, Color.white);
+            ball1.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.startPosition.x, levelData.startPosition.y, 0f));
+            activeBalls.Add(ball1);
+
+            if (levelData.hasSecondBall)
+            {
+                GeometryMazeBallController ball2 = Instantiate(ballPrefab, spawnedBoardRoot.transform);
+                ball2.name = "SteelBall_2";
+                ball2.SetBallIdentity(1, new Color(1.0f, 0.84f, 0.48f, 1f));
+                ball2.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.secondStartPosition.x, levelData.secondStartPosition.y, 0f));
+                activeBalls.Add(ball2);
+            }
+        }
+
+        private void BuildAcrylicLidOverlay(GeometryMazeLevelData levelData)
+        {
+            if (acrylicLidSprite == null || spawnedBoardRoot == null) return;
+
+            GameObject lidObj = new GameObject("AcrylicLidGlare");
+            lidObj.transform.SetParent(spawnedBoardRoot.transform, false);
+            lidObj.transform.localPosition = Vector3.zero;
+
+            Vector2 size = levelData.trayInnerSize + new Vector2(0.55f, 0.55f);
+            float sx = size.x / Mathf.Max(0.1f, acrylicLidSprite.bounds.size.x);
+            float sy = size.y / Mathf.Max(0.1f, acrylicLidSprite.bounds.size.y);
+            lidObj.transform.localScale = new Vector3(sx, sy, 1f);
+
+            SpriteRenderer sr = lidObj.AddComponent<SpriteRenderer>();
+            sr.sprite = acrylicLidSprite;
+            sr.color = new Color(1f, 1f, 1f, 0.72f);
+            sr.sortingOrder = 12;
         }
 
         private static GameObject CreateSlicedSprite(string name, Transform parent, Vector2 pos, Vector2 size, Sprite sprite, Color color, int order)

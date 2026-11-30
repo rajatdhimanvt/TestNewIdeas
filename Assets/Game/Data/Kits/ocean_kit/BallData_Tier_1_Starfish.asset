@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Starfish
   radius: 0.5
   ballColor: {r: 1, g: 0.4, b: 0.4, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 21036c6b6f4cf484ab6beba9f02135d7, type: 3}
   scoreValue: 4
   mass: 1
   bounciness: 0.2

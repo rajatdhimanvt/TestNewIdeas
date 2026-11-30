@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Orange
   radius: 0.7
   ballColor: {r: 1, g: 0.6, b: 0.1, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 44acd634a4175bd48b1bab444997191b, type: 3}
   scoreValue: 8
   mass: 1.4
   bounciness: 0.2

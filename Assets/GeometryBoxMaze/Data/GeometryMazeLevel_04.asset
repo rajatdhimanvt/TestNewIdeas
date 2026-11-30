@@ -26,6 +26,9 @@ MonoBehaviour:
   startPosition: {x: -3.2571428, y: -5.2200003}
   goalPosition: {x: -2.1714287, y: 4.0600004}
   ballRadius: 0.23
+  hasSecondBall: 0
+  secondStartPosition: {x: 2.4, y: -4.6}
+  secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
   - position: {x: -2.7142859, y: -4.6400003}
     size: {x: 0.16, y: 2.4800003}
@@ -138,3 +141,11 @@ MonoBehaviour:
     rotationDeg: -28
     bounceForce: 8.2
   switchGates: []
+  magnets: []
+  pendulums: []
+  surfaceZones:
+  - zoneType: 0
+    position: {x: -3.2571428, y: -3.48}
+    size: {x: 1.3340001, y: 0.5645714}
+    rotationDeg: 90
+    strength: 32

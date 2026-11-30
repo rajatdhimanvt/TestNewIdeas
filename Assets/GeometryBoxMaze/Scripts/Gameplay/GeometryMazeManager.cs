@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -41,6 +42,9 @@ namespace GeometryBoxMaze
         private float levelElapsedTime;
         private int pinsCollected;
         private int totalPinsInLevel;
+        private int requiredGoals = 1;
+        private int capturedGoalsCount;
+        private readonly HashSet<GeometryMazeBallController> capturedBalls = new HashSet<GeometryMazeBallController>();
 
         public GameState CurrentState => currentState;
         public int ActiveLevelIndex => activeLevelIndex;
@@ -78,6 +82,8 @@ namespace GeometryBoxMaze
             if (Application.isMobilePlatform)
             {
                 Screen.orientation = ScreenOrientation.Portrait;
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = 60;
             }
             if (mazeUI != null)
             {
@@ -103,20 +109,44 @@ namespace GeometryBoxMaze
             if (preview != null && boardBuilder != null)
             {
                 boardBuilder.BuildLevel(preview, HandleHoleCaptured, HandleGoalCaptured, HandlePinCollected);
-                if (boardBuilder.ActiveBall != null) boardBuilder.ActiveBall.SetSimulationActive(false);
+                boardBuilder.SetAllBallsSimulationActive(false);
             }
 
             SetState(GameState.MainMenu);
         }
 
+        private void OnDisable()
+        {
+            GeometryMazeAudio.StopRollingLoop();
+        }
+
         private void Update()
         {
-            if (currentState != GameState.Playing) return;
+            if (currentState != GameState.Playing)
+            {
+                GeometryMazeAudio.UpdateRollingLoop(0f);
+                return;
+            }
 
             levelElapsedTime += Time.deltaTime;
+
+            float maxSpeedNorm = 0f;
+            if (boardBuilder != null && boardBuilder.ActiveBalls != null)
+            {
+                var balls = boardBuilder.ActiveBalls;
+                for (int i = 0; i < balls.Count; i++)
+                {
+                    if (balls[i] != null)
+                    {
+                        maxSpeedNorm = Mathf.Max(maxSpeedNorm, balls[i].CurrentSpeedNormalized);
+                    }
+                }
+            }
+            GeometryMazeAudio.UpdateRollingLoop(maxSpeedNorm);
+
             if (mazeUI != null)
             {
-                mazeUI.UpdateGameplayHUD(activeLevelData, levelElapsedTime, pinsCollected, totalPinsInLevel, tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero);
+                mazeUI.UpdateGameplayHUD(activeLevelData, levelElapsedTime, pinsCollected, totalPinsInLevel, tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero, capturedGoalsCount, requiredGoals);
             }
 
             // Optional Time Trial limit expiry check
@@ -156,10 +186,11 @@ namespace GeometryBoxMaze
         public void OpenMainMenu()
         {
             GeometryMazeAudio.PlayClick();
+            GeometryMazeAudio.StopRollingLoop();
             Time.timeScale = 1f;
-            if (boardBuilder != null && boardBuilder.ActiveBall != null)
+            if (boardBuilder != null)
             {
-                boardBuilder.ActiveBall.SetSimulationActive(false);
+                boardBuilder.SetAllBallsSimulationActive(false);
             }
             SetState(GameState.MainMenu);
         }
@@ -189,8 +220,8 @@ namespace GeometryBoxMaze
         public void PlayRandomMaze(int difficultyTier = -1)
         {
             GeometryMazeAudio.PlayClick();
-            if (difficultyTier >= 0) randomDifficultyTier = Mathf.Clamp(difficultyTier, 0, 2);
-            else randomDifficultyTier = (randomDifficultyTier + 1) % 3;
+            if (difficultyTier >= 0) randomDifficultyTier = Mathf.Clamp(difficultyTier, 0, 3);
+            else randomDifficultyTier = (randomDifficultyTier + 1) % 4;
 
             isRandomMazeSession = true;
             if (runtimeGeneratedLevel != null)
@@ -210,6 +241,9 @@ namespace GeometryBoxMaze
             Time.timeScale = 1f;
             levelElapsedTime = 0f;
             pinsCollected = 0;
+            capturedGoalsCount = 0;
+            capturedBalls.Clear();
+            requiredGoals = (levelData != null && levelData.hasSecondBall) ? 2 : 1;
             totalPinsInLevel = levelData != null && levelData.bonusPins != null ? levelData.bonusPins.Count : 0;
 
             if (tiltInput != null)
@@ -225,7 +259,7 @@ namespace GeometryBoxMaze
             SetState(GameState.Playing);
             if (mazeUI != null)
             {
-                mazeUI.UpdateGameplayHUD(levelData, 0f, pinsCollected, totalPinsInLevel, Vector2.zero);
+                mazeUI.UpdateGameplayHUD(levelData, 0f, pinsCollected, totalPinsInLevel, Vector2.zero, 0, requiredGoals);
             }
         }
 
@@ -264,6 +298,7 @@ namespace GeometryBoxMaze
         public void SwitchToOtherGame()
         {
             GeometryMazeAudio.PlayClick();
+            GeometryMazeAudio.StopRollingLoop();
             Time.timeScale = 1f;
 
             const string targetSceneName = "GameTest";
@@ -306,6 +341,7 @@ namespace GeometryBoxMaze
                         includeSwitchGate = false,
                         includeMovingSlider = false,
                         includeSpinner = false,
+                        includeSpeedStrip = true,
                         threeStarTime = 18f,
                         twoStarTime = 34f,
                         timeTrialLimit = 0f,
@@ -329,6 +365,7 @@ namespace GeometryBoxMaze
                         includeSwitchGate = true,
                         includeMovingSlider = false,
                         includeSpinner = false,
+                        includeStickyStrip = true,
                         threeStarTime = 26f,
                         twoStarTime = 46f,
                         timeTrialLimit = 0f,
@@ -336,7 +373,7 @@ namespace GeometryBoxMaze
                         outerFrameColor = new Color(0.12f, 0.56f, 0.42f, 1f),
                         wallColor = new Color(0.95f, 1f, 0.97f, 1f),
                     };
-                default:
+                case 2:
                     return new GeometryMazeGenerator.GenerationConfig
                     {
                         levelNumber = 0,
@@ -352,12 +389,42 @@ namespace GeometryBoxMaze
                         includeSwitchGate = true,
                         includeMovingSlider = true,
                         includeSpinner = false,
+                        includeMagnet = true,
+                        includePendulum = true,
+                        includeSpeedStrip = true,
                         threeStarTime = 35f,
                         twoStarTime = 60f,
                         timeTrialLimit = 0f,
                         trayColor = new Color(0.84f, 0.83f, 0.97f, 1f),
                         outerFrameColor = new Color(0.32f, 0.28f, 0.64f, 1f),
                         wallColor = new Color(0.96f, 0.96f, 1f, 1f),
+                    };
+                default:
+                    return new GeometryMazeGenerator.GenerationConfig
+                    {
+                        levelNumber = 0,
+                        levelName = "Random Twin-Ball",
+                        difficultyLabel = "2-BALL",
+                        modeLabel = "TWIN MAZE",
+                        cols = 7,
+                        rows = 10,
+                        seed = seed,
+                        holeCount = 3,
+                        pinCount = 3,
+                        includeEraserBumper = true,
+                        includeSwitchGate = false,
+                        includeMovingSlider = false,
+                        includeSpinner = false,
+                        includeMagnet = true,
+                        includeSpeedStrip = true,
+                        includeStickyStrip = true,
+                        includeSecondBall = true,
+                        threeStarTime = 36f,
+                        twoStarTime = 64f,
+                        timeTrialLimit = 0f,
+                        trayColor = new Color(0.98f, 0.91f, 0.78f, 1f),
+                        outerFrameColor = new Color(0.68f, 0.36f, 0.14f, 1f),
+                        wallColor = new Color(1f, 0.98f, 0.94f, 1f),
                     };
             }
         }
@@ -366,6 +433,7 @@ namespace GeometryBoxMaze
         {
             if (currentState != GameState.Playing) return;
             GeometryMazeAudio.PlayClick();
+            GeometryMazeAudio.StopRollingLoop();
             Time.timeScale = 0f;
             SetState(GameState.Paused);
         }
@@ -385,6 +453,7 @@ namespace GeometryBoxMaze
                 tiltInput.CalibrateNeutral();
             }
             GeometryMazeAudio.PlayCalibrate();
+            GeometryMazeHaptics.TriggerLightImpact();
             if (mazeUI != null)
             {
                 mazeUI.ShowCalibrationToast();
@@ -417,12 +486,20 @@ namespace GeometryBoxMaze
         {
             if (currentState != GameState.Playing) return;
             currentState = GameState.GameOver;
+            GeometryMazeAudio.StopRollingLoop();
+            if (boardBuilder != null)
+            {
+                boardBuilder.SetAllBallsSimulationActive(false, exceptBall: ball);
+            }
 
             ball.FallIntoHole(holePos, () =>
             {
                 if (mazeUI != null)
                 {
-                    mazeUI.ShowGameOver("FELL INTO PIT HOLE!", "Tilt gently near hole rims!");
+                    bool twin = activeLevelData != null && activeLevelData.hasSecondBall;
+                    mazeUI.ShowGameOver(
+                        twin ? "A MARBLE FELL IN A PIT!" : "FELL INTO PIT HOLE!",
+                        twin ? "Guide BOTH marbles carefully around pit rims!" : "Tilt gently near hole rims!");
                 }
                 SetState(GameState.GameOver);
             });
@@ -432,11 +509,13 @@ namespace GeometryBoxMaze
         {
             if (currentState != GameState.Playing) return;
             currentState = GameState.GameOver;
-            if (boardBuilder != null && boardBuilder.ActiveBall != null)
+            GeometryMazeAudio.StopRollingLoop();
+            if (boardBuilder != null)
             {
-                boardBuilder.ActiveBall.SetSimulationActive(false);
+                boardBuilder.SetAllBallsSimulationActive(false);
             }
             GeometryMazeAudio.PlayHoleFall();
+            GeometryMazeHaptics.TriggerFailure();
             if (mazeUI != null)
             {
                 mazeUI.ShowGameOver("TIME'S UP!", "Try slightly higher sensitivity or shorter turns.");
@@ -450,14 +529,33 @@ namespace GeometryBoxMaze
             pinsCollected++;
             if (mazeUI != null)
             {
-                mazeUI.UpdateGameplayHUD(activeLevelData, levelElapsedTime, pinsCollected, totalPinsInLevel, tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero);
+                mazeUI.UpdateGameplayHUD(activeLevelData, levelElapsedTime, pinsCollected, totalPinsInLevel, tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero, capturedGoalsCount, requiredGoals);
             }
         }
 
         private void HandleGoalCaptured(GeometryMazeBallController ball, Vector3 goalPos)
         {
-            if (currentState != GameState.Playing) return;
+            if (currentState != GameState.Playing || ball == null || capturedBalls.Contains(ball)) return;
+
+            capturedBalls.Add(ball);
+            capturedGoalsCount++;
+
+            if (capturedGoalsCount < requiredGoals)
+            {
+                ball.CaptureInGoal(goalPos, null, keepSeatedInPocket: true);
+                if (mazeUI != null)
+                {
+                    mazeUI.UpdateGameplayHUD(activeLevelData, levelElapsedTime, pinsCollected, totalPinsInLevel, tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero, capturedGoalsCount, requiredGoals);
+                }
+                return;
+            }
+
             currentState = GameState.LevelComplete;
+            GeometryMazeAudio.StopRollingLoop();
+            if (boardBuilder != null)
+            {
+                boardBuilder.SetAllBallsSimulationActive(false, exceptBall: ball);
+            }
 
             int stars = ComputeEarnedStars(activeLevelData, levelElapsedTime);
             if (!isRandomMazeSession && activeLevelData != null && activeLevelData.levelNumber > 0)

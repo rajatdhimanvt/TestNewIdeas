@@ -13,9 +13,9 @@ namespace GeometryBoxMaze
     public class GeometryMazeBallController : MonoBehaviour
     {
         [Header("Physics Tuning")]
-        [SerializeField] private float accelerationStrength = 32f;
-        [SerializeField] private float maxSpeed = 9.0f;
-        [SerializeField] private float linearDrag = 1.45f;
+        [SerializeField] private float accelerationStrength = 46f;
+        [SerializeField] private float maxSpeed = 12.5f;
+        [SerializeField] private float linearDrag = 0.52f;
 
         [Header("Visuals")]
         [SerializeField] private Transform shadowTransform;
@@ -33,17 +33,30 @@ namespace GeometryBoxMaze
 
         private bool isControlledActive;
         private bool isTransitioning;
+        private bool isCapturedInGoal;
+        private int ballIndex;
+        private Color ballTint = Color.white;
         private float lastTapSoundTime;
         private float trailSpawnTimer;
         private float ballRadius = 0.29f;
+        private float baseBallRadius = 0.29f;
         private Vector3 initialLocalScale = Vector3.one;
         private Vector3 camRestPos;
         private bool hasCamRestPos;
         private Coroutine activeTransition;
         private Coroutine camKickRoutine;
 
-        public bool IsFrozenOrTransitioning => !isControlledActive || isTransitioning;
+        // Per-physics-step accumulators reset after each FixedUpdate
+        private Vector2 frameExternalForce;
+        private float frameDragMult = 1f;
+        private float frameMaxSpeedMult = 1f;
+
+        public int BallIndex => ballIndex;
+        public bool IsFrozenOrTransitioning => !isControlledActive || isTransitioning || isCapturedInGoal;
         public float CurrentSpeed => rb != null ? rb.linearVelocity.magnitude : 0f;
+        public float CurrentSpeedNormalized => (!isControlledActive || isTransitioning || isCapturedInGoal || rb == null)
+            ? 0f
+            : Mathf.Clamp01(rb.linearVelocity.magnitude / Mathf.Max(0.1f, maxSpeed));
 
         private void Awake()
         {
@@ -54,15 +67,15 @@ namespace GeometryBoxMaze
 
             rb.gravityScale = 0f;
             rb.linearDamping = linearDrag;
-            rb.angularDamping = 2.0f;
+            rb.angularDamping = 0.8f;
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             rb.interpolation = RigidbodyInterpolation2D.Interpolate;
             rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
             steelPhysicsMat = new PhysicsMaterial2D("GeometryBoxSteelBallMat")
             {
-                bounciness = 0.28f,
-                friction = 0.01f
+                bounciness = 0.44f,
+                friction = 0.004f
             };
             circleCol.sharedMaterial = steelPhysicsMat;
 
@@ -93,6 +106,17 @@ namespace GeometryBoxMaze
             }
         }
 
+        private void OnEnable()
+        {
+            GeometryMazeRuntimeTuning.OnTuningChanged += ApplyLiveTuning;
+            ApplyLiveTuning();
+        }
+
+        private void OnDisable()
+        {
+            GeometryMazeRuntimeTuning.OnTuningChanged -= ApplyLiveTuning;
+        }
+
         private void OnDestroy()
         {
             if (steelPhysicsMat != null)
@@ -101,10 +125,87 @@ namespace GeometryBoxMaze
             }
         }
 
+        public void ApplyLiveTuning()
+        {
+            accelerationStrength = GeometryMazeRuntimeTuning.Acceleration;
+            maxSpeed = GeometryMazeRuntimeTuning.MaxSpeed;
+            linearDrag = GeometryMazeRuntimeTuning.LinearDrag;
+
+            if (rb != null)
+            {
+                rb.mass = GeometryMazeRuntimeTuning.Mass;
+                rb.linearDamping = linearDrag * frameDragMult;
+            }
+
+            if (steelPhysicsMat != null)
+            {
+                bool matChanged = !Mathf.Approximately(steelPhysicsMat.bounciness, GeometryMazeRuntimeTuning.Bounciness)
+                               || !Mathf.Approximately(steelPhysicsMat.friction, GeometryMazeRuntimeTuning.WallFriction);
+                steelPhysicsMat.bounciness = GeometryMazeRuntimeTuning.Bounciness;
+                steelPhysicsMat.friction = GeometryMazeRuntimeTuning.WallFriction;
+                if (matChanged && circleCol != null)
+                {
+                    circleCol.sharedMaterial = null;
+                    circleCol.sharedMaterial = steelPhysicsMat;
+                }
+            }
+
+            if (!isTransitioning && !isCapturedInGoal)
+            {
+                ApplySizeScale(baseBallRadius * GeometryMazeRuntimeTuning.BallSizeMult);
+            }
+        }
+
+        private void ApplySizeScale(float effectiveRadius)
+        {
+            ballRadius = Mathf.Clamp(effectiveRadius, 0.14f, 0.45f);
+            float diameterScale = (ballRadius * 2f) / 1.24f; // Chrome_Steel_Ball.png is 128px @ 100 PPU (~1.24 visual sphere units)
+            initialLocalScale = new Vector3(diameterScale, diameterScale, 1f);
+            transform.localScale = initialLocalScale;
+
+            if (circleCol != null)
+            {
+                circleCol.radius = diameterScale > 0.01f ? (ballRadius / diameterScale) : ballRadius;
+            }
+        }
+
+        public void SetBallIdentity(int index, Color? tintOverride = null)
+        {
+            ballIndex = index;
+            ballTint = tintOverride ?? Color.white;
+            if (ballRenderer != null)
+            {
+                Color c = ballTint;
+                c.a = ballRenderer.color.a;
+                ballRenderer.color = c;
+            }
+        }
+
+        public void AddExternalForce(Vector2 force)
+        {
+            frameExternalForce += force;
+        }
+
+        public void ApplySurfaceModifiers(float speedMultiplier, float dragMultiplier, Vector2 boostForce)
+        {
+            frameMaxSpeedMult = Mathf.Max(frameMaxSpeedMult, speedMultiplier);
+            if (speedMultiplier < 1f)
+            {
+                // Slow zones cap speed rather than being overridden by default 1.0f
+                frameMaxSpeedMult = Mathf.Min(frameMaxSpeedMult, speedMultiplier);
+            }
+            frameDragMult = Mathf.Max(frameDragMult, dragMultiplier);
+            if (dragMultiplier < 1f)
+            {
+                frameDragMult = Mathf.Min(frameDragMult, dragMultiplier);
+            }
+            frameExternalForce += boostForce;
+        }
+
         public void Initialize(GeometryMazeTiltInput inputSource, float radius, Vector3 spawnPosition)
         {
             tiltInput = inputSource;
-            ballRadius = radius;
+            baseBallRadius = Mathf.Max(0.16f, radius);
 
             if (activeTransition != null)
             {
@@ -113,30 +214,33 @@ namespace GeometryBoxMaze
             }
 
             isTransitioning = false;
+            isCapturedInGoal = false;
             isControlledActive = true;
+            frameExternalForce = Vector2.zero;
+            frameDragMult = 1f;
+            frameMaxSpeedMult = 1f;
 
-            float diameterScale = (radius * 2f) / 1.24f; // Chrome_Steel_Ball.png is 128px @ 100 PPU (~1.24 visual sphere units)
-            initialLocalScale = new Vector3(diameterScale, diameterScale, 1f);
-            transform.localScale = initialLocalScale;
+            ApplyLiveTuning();
+            ApplySizeScale(baseBallRadius * GeometryMazeRuntimeTuning.BallSizeMult);
             transform.position = spawnPosition;
             transform.rotation = Quaternion.identity;
 
             if (circleCol != null)
             {
                 circleCol.enabled = true;
-                circleCol.radius = diameterScale > 0.01f ? (radius / diameterScale) : radius;
             }
 
             if (rb != null)
             {
                 rb.simulated = true;
+                rb.linearDamping = linearDrag;
                 rb.linearVelocity = Vector2.zero;
                 rb.angularVelocity = 0f;
             }
 
             if (ballRenderer != null)
             {
-                Color c = ballRenderer.color;
+                Color c = ballTint;
                 c.a = 1f;
                 ballRenderer.color = c;
             }
@@ -178,18 +282,32 @@ namespace GeometryBoxMaze
 
         private void FixedUpdate()
         {
-            if (!isControlledActive || isTransitioning || rb == null) return;
+            if (!isControlledActive || isTransitioning || isCapturedInGoal || rb == null)
+            {
+                frameExternalForce = Vector2.zero;
+                frameDragMult = 1f;
+                frameMaxSpeedMult = 1f;
+                return;
+            }
+
+            rb.linearDamping = linearDrag * frameDragMult;
 
             Vector2 tilt = tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero;
-            if (tilt.sqrMagnitude > 0.0001f)
+            Vector2 totalForce = tilt * accelerationStrength + frameExternalForce;
+            if (totalForce.sqrMagnitude > 0.0001f)
             {
-                rb.AddForce(tilt * accelerationStrength, ForceMode2D.Force);
+                rb.AddForce(totalForce, ForceMode2D.Force);
             }
 
-            if (rb.linearVelocity.magnitude > maxSpeed)
+            float capSpeed = maxSpeed * frameMaxSpeedMult;
+            if (rb.linearVelocity.magnitude > capSpeed)
             {
-                rb.linearVelocity = rb.linearVelocity.normalized * maxSpeed;
+                rb.linearVelocity = rb.linearVelocity.normalized * capSpeed;
             }
+
+            frameExternalForce = Vector2.zero;
+            frameDragMult = 1f;
+            frameMaxSpeedMult = 1f;
         }
 
         private void LateUpdate()
@@ -197,24 +315,25 @@ namespace GeometryBoxMaze
             if (isTransitioning) return;
 
             Vector2 tilt = tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero;
+            Vector2 velNudge = rb != null ? Vector2.ClampMagnitude(rb.linearVelocity * 0.004f, 0.03f) : Vector2.zero;
             if (shadowTransform != null)
             {
-                shadowTransform.localPosition = baseShadowOffset - tilt * 0.06f;
+                shadowTransform.localPosition = baseShadowOffset - tilt * 0.07f;
             }
 
             if (glintTransform != null)
             {
-                // Shift overhead specular highlight slightly with tilt so chrome depth pops
-                glintTransform.localPosition = tilt * 0.055f;
+                // Shift overhead specular highlight with tilt & velocity so the marble feels light and agile
+                glintTransform.localPosition = tilt * 0.065f + velNudge;
             }
 
             if (isControlledActive && rb != null)
             {
                 float speed = rb.linearVelocity.magnitude;
-                if (speed > 2.6f)
+                if (speed > 1.7f)
                 {
                     trailSpawnTimer += Time.deltaTime;
-                    if (trailSpawnTimer >= 0.055f)
+                    if (trailSpawnTimer >= 0.045f)
                     {
                         trailSpawnTimer = 0f;
                         SpawnRollSheenDot(speed);
@@ -228,16 +347,20 @@ namespace GeometryBoxMaze
             if (isTransitioning || !isControlledActive) return;
 
             float impact = collision.relativeVelocity.magnitude;
-            if (impact > 1.35f && Time.unscaledTime - lastTapSoundTime > 0.065f)
+            if (impact > 0.85f && Time.unscaledTime - lastTapSoundTime > 0.055f)
             {
                 lastTapSoundTime = Time.unscaledTime;
-                float vol = Mathf.Clamp01((impact - 1.2f) / 6.5f);
+                float vol = Mathf.Clamp01((impact - 0.8f) / 6.0f);
                 GeometryMazeAudio.PlayWallTap(vol);
 
-                if (impact > 2.3f && collision.contactCount > 0)
+                if (impact > 2.6f)
+                    GeometryMazeHaptics.TriggerMediumImpact();
+                else
+                    GeometryMazeHaptics.TriggerLightImpact();
+
+                if (impact > 1.75f && collision.contactCount > 0)
                 {
                     SpawnImpactRipple(collision.GetContact(0).point, vol);
-                    TriggerMicroCameraKick(collision.GetContact(0).normal, vol * 0.045f);
                 }
             }
         }
@@ -319,22 +442,24 @@ namespace GeometryBoxMaze
 
         public void FallIntoHole(Vector3 holeCenter, Action onCompleted)
         {
-            if (isTransitioning) return;
+            if (isTransitioning || isCapturedInGoal) return;
             isTransitioning = true;
             isControlledActive = false;
 
             GeometryMazeAudio.PlayHoleFall();
+            GeometryMazeHaptics.TriggerFailure();
             activeTransition = StartCoroutine(HoleFallRoutine(holeCenter, onCompleted));
         }
 
-        public void CaptureInGoal(Vector3 goalCenter, Action onCompleted)
+        public void CaptureInGoal(Vector3 goalCenter, Action onCompleted, bool keepSeatedInPocket = false)
         {
-            if (isTransitioning) return;
+            if (isTransitioning || isCapturedInGoal) return;
             isTransitioning = true;
             isControlledActive = false;
 
             GeometryMazeAudio.PlayGoalWin();
-            activeTransition = StartCoroutine(GoalCaptureRoutine(goalCenter, onCompleted));
+            GeometryMazeHaptics.TriggerSuccess();
+            activeTransition = StartCoroutine(GoalCaptureRoutine(goalCenter, keepSeatedInPocket, onCompleted));
         }
 
         private IEnumerator HoleFallRoutine(Vector3 holeCenter, Action onCompleted)
@@ -379,7 +504,7 @@ namespace GeometryBoxMaze
             onCompleted?.Invoke();
         }
 
-        private IEnumerator GoalCaptureRoutine(Vector3 goalCenter, Action onCompleted)
+        private IEnumerator GoalCaptureRoutine(Vector3 goalCenter, bool keepSeatedInPocket, Action onCompleted)
         {
             if (rb != null)
             {
@@ -391,6 +516,7 @@ namespace GeometryBoxMaze
             Vector3 startPos = transform.position;
             float settleDuration = 0.28f;
             float elapsed = 0f;
+            Vector3 targetScale = keepSeatedInPocket ? initialLocalScale * 0.84f : initialLocalScale;
 
             while (elapsed < settleDuration)
             {
@@ -400,14 +526,19 @@ namespace GeometryBoxMaze
 
                 transform.position = Vector3.Lerp(startPos, goalCenter, easeOut);
                 float pulse = 1f + Mathf.Sin(t * Mathf.PI) * 0.22f;
-                transform.localScale = initialLocalScale * pulse;
+                transform.localScale = Vector3.Lerp(initialLocalScale, targetScale, easeOut) * pulse;
                 yield return null;
             }
 
             transform.position = goalCenter;
-            transform.localScale = initialLocalScale;
-            yield return new WaitForSecondsRealtime(0.18f);
+            transform.localScale = targetScale;
+            if (!keepSeatedInPocket)
+            {
+                yield return new WaitForSecondsRealtime(0.18f);
+            }
 
+            isTransitioning = false;
+            isCapturedInGoal = true;
             activeTransition = null;
             onCompleted?.Invoke();
         }

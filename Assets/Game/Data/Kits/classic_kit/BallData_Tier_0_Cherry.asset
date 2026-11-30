@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Cherry
   radius: 0.35
   ballColor: {r: 0.95, g: 0.2, b: 0.25, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 385752a638c9c5243953e5b63f60ad3a, type: 3}
   scoreValue: 2
   mass: 0.8
   bounciness: 0.2

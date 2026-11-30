@@ -71,13 +71,37 @@ public class MilestoneChestModal : MonoBehaviour
         cardObj.transform.SetParent(root.transform, false);
         RectTransform cardRt = cardObj.AddComponent<RectTransform>();
         cardRt.anchoredPosition = Vector2.zero;
-        cardRt.sizeDelta = new Vector2(840f, 900f);
+        cardRt.sizeDelta = new Vector2(840f, 920f);
         Image cardImg = cardObj.AddComponent<Image>();
-        cardImg.color = new Color(0.13f, 0.15f, 0.23f, 0.98f);
+        Sprite cardFrame = Resources.Load<Sprite>("BallMerge/UI/Panel_GoldFrame");
+        if (cardFrame != null)
+        {
+            cardImg.sprite = cardFrame;
+            cardImg.type = Image.Type.Sliced;
+            cardImg.color = Color.white;
+        }
+        else
+        {
+            cardImg.color = new Color(0.13f, 0.15f, 0.23f, 0.98f);
+        }
         cardTransform = cardObj.transform;
 
-        headerText = CreateText(cardObj, "Header", "MILESTONE CHEST!", new Vector2(0, 360), new Vector2(760, 80), 48, new Color(1f, 0.84f, 0.22f));
-        titleText = CreateText(cardObj, "Title", "LEVEL 5 REWARD", new Vector2(0, 290), new Vector2(760, 52), 30, new Color(0.45f, 0.9f, 1f));
+        Sprite scrollBanner = Resources.Load<Sprite>("BallMerge/UI/Banner_Scroll_Gold");
+        if (scrollBanner != null)
+        {
+            GameObject hdrObj = new GameObject("HeaderBanner");
+            hdrObj.transform.SetParent(cardObj.transform, false);
+            RectTransform hdrRt = hdrObj.AddComponent<RectTransform>();
+            hdrRt.anchoredPosition = new Vector2(0, 395);
+            hdrRt.sizeDelta = new Vector2(680f, 180f);
+            Image hdrImg = hdrObj.AddComponent<Image>();
+            hdrImg.sprite = scrollBanner;
+            hdrImg.preserveAspect = true;
+            hdrImg.raycastTarget = false;
+        }
+
+        headerText = CreateText(cardObj, "Header", "MILESTONE CHEST!", new Vector2(0, 388), new Vector2(620, 80), 44, new Color(1f, 0.92f, 0.35f));
+        titleText = CreateText(cardObj, "Title", "LEVEL 5 REWARD", new Vector2(0, 275), new Vector2(740, 52), 30, new Color(0.45f, 0.9f, 1f));
 
         // Rotating Glow Aura behind chest
         GameObject raysObj = new GameObject("GlowRays");
@@ -111,13 +135,13 @@ public class MilestoneChestModal : MonoBehaviour
         subtitleText = CreateText(cardObj, "Subtitle", "Tap to open your Milestone Reward!", new Vector2(0, -170), new Vector2(760, 64), 28, Color.white);
         coinCounterText = CreateText(cardObj, "CoinCounter", "", new Vector2(0, -235), new Vector2(760, 56), 36, new Color(1f, 0.88f, 0.25f));
 
-        openChestButton = CreateButton(cardObj, "OpenChestBtn", "OPEN CHEST!", new Vector2(0, -325), new Vector2(460, 96), new Color(0.95f, 0.65f, 0.12f));
+        openChestButton = CreateButton(cardObj, "OpenChestBtn", "OPEN CHEST!", new Vector2(0, -325), new Vector2(460, 98), new Color(0.95f, 0.65f, 0.12f), "BallMerge/UI/Btn_Capsule_Gold");
         openChestButton.onClick.AddListener(OnOpenChestClicked);
 
-        equipButton = CreateButton(cardObj, "EquipCollectBtn", "EQUIP & COLLECT", new Vector2(0, -310), new Vector2(480, 88), new Color(0.18f, 0.78f, 0.44f));
+        equipButton = CreateButton(cardObj, "EquipCollectBtn", "EQUIP & COLLECT", new Vector2(0, -310), new Vector2(480, 92), new Color(0.18f, 0.78f, 0.44f), "BallMerge/UI/Btn_Capsule_Green");
         equipButton.onClick.AddListener(OnEquipAndClose);
 
-        collectButton = CreateButton(cardObj, "CollectBtn", "COLLECT", new Vector2(0, -402), new Vector2(340, 74), new Color(0.24f, 0.56f, 0.88f));
+        collectButton = CreateButton(cardObj, "CollectBtn", "COLLECT", new Vector2(0, -402), new Vector2(360, 82), new Color(0.24f, 0.56f, 0.88f), "BallMerge/UI/Btn_Capsule_Blue");
         collectButton.onClick.AddListener(CloseModal);
     }
 
@@ -320,7 +344,7 @@ public class MilestoneChestModal : MonoBehaviour
         return tmp;
     }
 
-    private static Button CreateButton(GameObject parent, string name, string label, Vector2 pos, Vector2 size, Color bgCol)
+    private static Button CreateButton(GameObject parent, string name, string label, Vector2 pos, Vector2 size, Color bgCol, string spriteResPath = null)
     {
         GameObject obj = new GameObject(name);
         obj.transform.SetParent(parent.transform, false);
@@ -328,7 +352,18 @@ public class MilestoneChestModal : MonoBehaviour
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
         Image img = obj.AddComponent<Image>();
-        img.color = bgCol;
+        Sprite sp = !string.IsNullOrEmpty(spriteResPath) ? Resources.Load<Sprite>(spriteResPath) : null;
+        if (sp != null)
+        {
+            img.sprite = sp;
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 2.1f;
+            img.color = Color.white;
+        }
+        else
+        {
+            img.color = bgCol;
+        }
         Button btn = obj.AddComponent<Button>();
         btn.targetGraphic = img;
         CreateText(obj, "Label", label, Vector2.zero, size, size.y * 0.36f, Color.white);

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   levelNumber: 5
   levelName: Master Box
-  difficultyLabel: EXPERT
+  difficultyLabel: HARD+
   modeLabel: 7x11 PRO
   trayInnerSize: {x: 7.6, y: 11.6}
   trayColor: {r: 0.76, g: 0.87, b: 0.98, a: 1}
@@ -26,6 +26,9 @@ MonoBehaviour:
   startPosition: {x: -3.2571428, y: -5.2727275}
   goalPosition: {x: -0.00000017881393, y: 5.272728}
   ballRadius: 0.23
+  hasSecondBall: 0
+  secondStartPosition: {x: 2.4, y: -4.6}
+  secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
   - position: {x: -2.7142859, y: 0.00000017881393}
     size: {x: 0.16, y: 1.2145455}
@@ -159,3 +162,6 @@ MonoBehaviour:
     gatePosition: {x: -0.5428573, y: 5.272728}
     gateSize: {x: 0.18399999, y: 0.97454554}
     gateRotationDeg: 90
+  magnets: []
+  pendulums: []
+  surfaceZones: []

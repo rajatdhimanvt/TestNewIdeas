@@ -12,13 +12,14 @@ namespace GeometryBoxMaze
     public class GeometryMazeTiltInput : MonoBehaviour
     {
         private const string PREF_SENSITIVITY = "GeometryMaze_TiltSensitivity";
-        private const float DEFAULT_SENSITIVITY = 1.25f;
+        private const float DEFAULT_SENSITIVITY = 1.35f;
 
         [Header("Tilt Tuning")]
-        [SerializeField] private float maxTiltDegrees = 24f;
-        [SerializeField] private float deadZone = 0.025f;
-        [SerializeField] private float smoothingSpeed = 15f;
-        [SerializeField] private float keyboardRampSpeed = 5.5f;
+        [SerializeField] private float maxTiltDegrees = 15f;
+        [SerializeField] private float deadZone = 0.015f;
+        [SerializeField] private float smoothingSpeed = 24f;
+        [SerializeField] private float responseExponent = 0.78f;
+        [SerializeField] private float keyboardRampSpeed = 7.5f;
 
         private Vector3 neutralAccel = new Vector3(0f, -0.45f, -0.89f); // ~27 deg comfortable handheld angle
         private bool hasInitialNeutralSample;
@@ -33,11 +34,11 @@ namespace GeometryBoxMaze
         public Vector3 LastRawAcceleration { get; private set; }
         public float Sensitivity
         {
-            get => sensitivity;
+            get => GeometryMazeRuntimeTuning.TiltSensitivity;
             set
             {
-                sensitivity = Mathf.Clamp(value, 0.5f, 2.5f);
-                PlayerPrefs.SetFloat(PREF_SENSITIVITY, sensitivity);
+                GeometryMazeRuntimeTuning.TiltSensitivity = value;
+                sensitivity = GeometryMazeRuntimeTuning.TiltSensitivity;
             }
         }
 
@@ -45,12 +46,28 @@ namespace GeometryBoxMaze
 
         private void Awake()
         {
-            sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_SENSITIVITY, DEFAULT_SENSITIVITY), 0.5f, 2.5f);
+            ApplyLiveTuning();
         }
 
         private void OnEnable()
         {
+            GeometryMazeRuntimeTuning.OnTuningChanged += ApplyLiveTuning;
+            ApplyLiveTuning();
             EnsureMobileSensorsEnabled(forceToggleGyro: true);
+        }
+
+        private void OnDisable()
+        {
+            GeometryMazeRuntimeTuning.OnTuningChanged -= ApplyLiveTuning;
+        }
+
+        public void ApplyLiveTuning()
+        {
+            sensitivity = GeometryMazeRuntimeTuning.TiltSensitivity;
+            maxTiltDegrees = GeometryMazeRuntimeTuning.MaxTiltDegrees;
+            deadZone = GeometryMazeRuntimeTuning.DeadZone;
+            smoothingSpeed = GeometryMazeRuntimeTuning.SmoothingSpeed;
+            responseExponent = GeometryMazeRuntimeTuning.ResponseExponent;
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -161,12 +178,19 @@ namespace GeometryBoxMaze
                     : combinedSim;
             }
 
-            if (rawTilt.magnitude < deadZone)
+            float mag = rawTilt.magnitude;
+            if (mag < deadZone)
             {
                 rawTilt = Vector2.zero;
             }
+            else
+            {
+                // Light ease-out wrist curve so tiny tilts overcome inertia effortlessly
+                float remapped = Mathf.Pow(Mathf.Max(0f, mag - deadZone) / Mathf.Max(0.1f, 1f - deadZone), Mathf.Clamp(responseExponent, 0.5f, 1.4f));
+                rawTilt = (rawTilt / mag) * remapped;
+            }
 
-            Vector2 targetTilt = Vector2.ClampMagnitude(rawTilt * sensitivity, 1.35f);
+            Vector2 targetTilt = Vector2.ClampMagnitude(rawTilt * sensitivity, 1.45f);
             filteredTilt = Vector2.Lerp(filteredTilt, targetTilt, 1f - Mathf.Exp(-smoothingSpeed * Time.unscaledDeltaTime));
         }
 
@@ -229,8 +253,8 @@ namespace GeometryBoxMaze
                 }
             }
 
-            float nx = Mathf.Clamp(angleXDeg / Mathf.Max(5f, maxTiltDegrees), -1.2f, 1.2f);
-            float ny = Mathf.Clamp(angleYDeg / Mathf.Max(5f, maxTiltDegrees), -1.2f, 1.2f);
+            float nx = Mathf.Clamp(angleXDeg / Mathf.Max(5f, maxTiltDegrees), -1.4f, 1.4f);
+            float ny = Mathf.Clamp(angleYDeg / Mathf.Max(5f, maxTiltDegrees), -1.4f, 1.4f);
             return new Vector2(nx, ny);
         }
 

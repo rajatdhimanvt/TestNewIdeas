@@ -27,6 +27,11 @@ namespace GeometryBoxMaze
             public bool includeSwitchGate;
             public bool includeMovingSlider;
             public bool includeSpinner;
+            public bool includeMagnet;
+            public bool includePendulum;
+            public bool includeSpeedStrip;
+            public bool includeStickyStrip;
+            public bool includeSecondBall;
             public float threeStarTime;
             public float twoStarTime;
             public float timeTrialLimit;
@@ -72,6 +77,10 @@ namespace GeometryBoxMaze
             asset.bonusPins = new List<Vector2>();
             asset.eraserBumpers = new List<MazeBumperDefinition>();
             asset.switchGates = new List<MazeSwitchGateDefinition>();
+            asset.magnets = new List<MazeMagnetDefinition>();
+            asset.pendulums = new List<MazePendulumDefinition>();
+            asset.surfaceZones = new List<MazeSurfaceZoneDefinition>();
+            asset.hasSecondBall = cfg.includeSecondBall;
 
             System.Random rng = new System.Random(cfg.seed);
 
@@ -101,6 +110,22 @@ namespace GeometryBoxMaze
                 spinnerCorner = new Vector2Int(sc, sr);
             }
 
+            // Optional 2x2 upper-mid pocket for swinging Compass Pendulum
+            Vector2Int pendulumCorner = new Vector2Int(-1, -1);
+            if (cfg.includePendulum && cols >= 5 && rows >= 7)
+            {
+                int pc = Mathf.Clamp(cols / 2 - 1, 0, cols - 2);
+                int pr = cfg.includeSpinner ? Mathf.Clamp(rows - 3, 1, rows - 2) : Mathf.Clamp(rows / 2, 1, rows - 2);
+                if (pc != spinnerCorner.x || Mathf.Abs(pr - spinnerCorner.y) >= 2)
+                {
+                    vWalls[pc, pr] = false;
+                    vWalls[pc, pr + 1] = false;
+                    hWalls[pc, pr] = false;
+                    hWalls[pc + 1, pr] = false;
+                    pendulumCorner = new Vector2Int(pc, pr);
+                }
+            }
+
             // 2. Compute BFS distances & choose deep Goal cell in upper rows
             Dictionary<Vector2Int, int> distMap = ComputeBfsDistances(startCell, cols, rows, vWalls, hWalls, out Dictionary<Vector2Int, Vector2Int> parents);
             Vector2Int goalCell = ChooseFarGoalCell(startCell, cols, rows, distMap);
@@ -116,6 +141,36 @@ namespace GeometryBoxMaze
                 reservedCells.Add(spinnerCorner + Vector2Int.right);
                 reservedCells.Add(spinnerCorner + Vector2Int.up);
                 reservedCells.Add(spinnerCorner + Vector2Int.one);
+            }
+            if (pendulumCorner.x >= 0)
+            {
+                reservedCells.Add(pendulumCorner);
+                reservedCells.Add(pendulumCorner + Vector2Int.right);
+                reservedCells.Add(pendulumCorner + Vector2Int.up);
+                reservedCells.Add(pendulumCorner + Vector2Int.one);
+            }
+
+            if (cfg.includeSecondBall)
+            {
+                Vector2Int start2Cell = new Vector2Int(cols - 1, 0);
+                if (reservedCells.Contains(start2Cell)) start2Cell = new Vector2Int(Mathf.Max(1, cols - 2), 0);
+
+                Vector2Int goal2Cell = new Vector2Int(0, rows - 1);
+                if (goal2Cell == goalCell || Vector2Int.Distance(goal2Cell, goalCell) < 2f || reservedCells.Contains(goal2Cell))
+                {
+                    goal2Cell = new Vector2Int(cols - 1, rows - 2);
+                    if (goal2Cell == goalCell) goal2Cell = new Vector2Int(0, Mathf.Max(2, rows - 2));
+                }
+
+                asset.secondStartPosition = CellCenter(start2Cell, cols, rows, traySize);
+                asset.secondGoalPosition = CellCenter(goal2Cell, cols, rows, traySize);
+                reservedCells.Add(start2Cell);
+                reservedCells.Add(goal2Cell);
+            }
+            else
+            {
+                asset.secondStartPosition = new Vector2(2.4f, -4.6f);
+                asset.secondGoalPosition = new Vector2(-2.4f, 4.6f);
             }
 
             // 3. Optional Switch Gate on the final edge entering goalCell
@@ -273,6 +328,88 @@ namespace GeometryBoxMaze
                     if (tooClose) continue;
                     reservedCells.Add(pinPool[i]);
                     asset.bonusPins.Add(pos);
+                }
+            }
+
+            // 10. Optional Swinging Compass Pendulum inside dedicated 2x2 pocket
+            if (pendulumCorner.x >= 0)
+            {
+                Vector2 topCenter = (CellCenter(pendulumCorner + Vector2Int.up, cols, rows, traySize)
+                                   + CellCenter(pendulumCorner + Vector2Int.one, cols, rows, traySize)) * 0.5f;
+                Vector2 pivot = topCenter + new Vector2(0f, cellH * 0.28f);
+                float armLen = Mathf.Clamp(cellH * 1.15f, 1.15f, 1.75f);
+                asset.pendulums.Add(new MazePendulumDefinition(pivot, armLen, 44f, 2.2f, 0f, 0f));
+            }
+
+            // 11. Optional Speed Ruler Strip along an open corridor advancing away from Start
+            if (cfg.includeSpeedStrip)
+            {
+                for (int c = 0; c < cols; c++)
+                {
+                    bool placed = false;
+                    for (int r = 1; r < rows - 1; r++)
+                    {
+                        Vector2Int a = new Vector2Int(c, r);
+                        if (reservedCells.Contains(a)) continue;
+
+                        Vector2Int[] checkDirs = { Vector2Int.up, Vector2Int.right };
+                        foreach (Vector2Int d in checkDirs)
+                        {
+                            Vector2Int b = a + d;
+                            if (!IsPassageOpen(a, b, cols, rows, vWalls, hWalls) || reservedCells.Contains(b)) continue;
+
+                            bool forwardB = distMap.TryGetValue(a, out int da) && distMap.TryGetValue(b, out int db) && db > da;
+                            Vector2 dirVec = forwardB ? (Vector2)d : -(Vector2)d;
+                            float angleDeg = Mathf.Atan2(dirVec.y, dirVec.x) * Mathf.Rad2Deg;
+                            Vector2 mid = (CellCenter(a, cols, rows, traySize) + CellCenter(b, cols, rows, traySize)) * 0.5f;
+                            float stripLen = (d == Vector2Int.right ? cellW : cellH) * 1.15f;
+                            float stripWid = (d == Vector2Int.right ? cellH : cellW) * 0.52f;
+
+                            asset.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.SpeedScale, mid, new Vector2(stripLen, stripWid), angleDeg, 32f));
+                            reservedCells.Add(a);
+                            reservedCells.Add(b);
+                            placed = true;
+                            break;
+                        }
+                        if (placed) break;
+                    }
+                    if (placed) break;
+                }
+            }
+
+            // 12. Optional Sticky Glue Patch in a corridor junction
+            if (cfg.includeStickyStrip)
+            {
+                foreach (var kv in distMap)
+                {
+                    if (reservedCells.Contains(kv.Key) || kv.Value < 3) continue;
+                    int deg = CountOpenNeighbors(kv.Key, cols, rows, vWalls, hWalls);
+                    if (deg >= 2)
+                    {
+                        reservedCells.Add(kv.Key);
+                        asset.surfaceZones.Add(new MazeSurfaceZoneDefinition(
+                            MazeSurfaceZoneType.StickyGlue,
+                            CellCenter(kv.Key, cols, rows, traySize),
+                            new Vector2(cellW * 0.72f, cellH * 0.72f),
+                            0f,
+                            4.8f));
+                        break;
+                    }
+                }
+            }
+
+            // 13. Optional Horseshoe Magnet near a mid-board corridor bend
+            if (cfg.includeMagnet)
+            {
+                foreach (var kv in distMap)
+                {
+                    if (reservedCells.Contains(kv.Key) || kv.Value < 4) continue;
+                    Vector2 pos = CellCenter(kv.Key, cols, rows, traySize);
+                    if (Vector2.Distance(pos, asset.goalPosition) < 1.8f) continue;
+
+                    reservedCells.Add(kv.Key);
+                    asset.magnets.Add(new MazeMagnetDefinition(pos, radius: Mathf.Clamp(cellW * 1.65f, 1.75f, 2.25f), pullStrength: 15.5f));
+                    break;
                 }
             }
         }

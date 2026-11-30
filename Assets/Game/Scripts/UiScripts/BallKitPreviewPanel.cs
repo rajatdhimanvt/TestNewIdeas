@@ -116,15 +116,24 @@ public class BallKitPreviewPanel : UIBasePanel
         Image bg = itemObj.AddComponent<Image>();
         bg.color = new Color(0.16f, 0.18f, 0.26f, 0.95f);
 
-        // Color Swatch Circle
+        // Ball Icon Sprite (or tinted circle fallback)
         GameObject dotObj = new GameObject("ColorDot");
         dotObj.transform.SetParent(itemObj.transform, false);
         RectTransform dotRect = dotObj.AddComponent<RectTransform>();
-        dotRect.anchoredPosition = new Vector2(-320, 0);
-        dotRect.sizeDelta = new Vector2(50, 50);
+        dotRect.anchoredPosition = new Vector2(-315, 0);
+        dotRect.sizeDelta = new Vector2(68, 68);
         Image dotImg = dotObj.AddComponent<Image>();
-        dotImg.sprite = BallMergeUITheme.GetCircleSprite();
-        dotImg.color = data.ballColor;
+        dotImg.preserveAspect = true;
+        if (data.ballSprite != null)
+        {
+            dotImg.sprite = data.ballSprite;
+            dotImg.color = Color.white;
+        }
+        else
+        {
+            dotImg.sprite = BallMergeUITheme.GetCircleSprite();
+            dotImg.color = data.ballColor;
+        }
 
         // Tier Title & Name
         GameObject titleObj = new GameObject("TitleText");

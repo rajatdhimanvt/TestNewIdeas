@@ -100,10 +100,80 @@ namespace GeometryBoxMaze
         }
     }
 
+    [Serializable]
+    public struct MazeMagnetDefinition
+    {
+        public Vector2 position;
+        public float radius;
+        public float pullStrength;
+
+        public MazeMagnetDefinition(Vector2 position, float radius = 2.1f, float pullStrength = 16.5f)
+        {
+            this.position = position;
+            this.radius = radius;
+            this.pullStrength = pullStrength;
+        }
+    }
+
+    [Serializable]
+    public struct MazePendulumDefinition
+    {
+        public Vector2 pivotPosition;
+        public float armLength;
+        public float maxAngleDeg;
+        public float swingSpeed;
+        public float phaseOffsetDeg;
+        public float baseRotationDeg;
+
+        public MazePendulumDefinition(
+            Vector2 pivotPosition,
+            float armLength = 1.65f,
+            float maxAngleDeg = 48f,
+            float swingSpeed = 2.2f,
+            float phaseOffsetDeg = 0f,
+            float baseRotationDeg = 0f)
+        {
+            this.pivotPosition = pivotPosition;
+            this.armLength = armLength;
+            this.maxAngleDeg = maxAngleDeg;
+            this.swingSpeed = swingSpeed;
+            this.phaseOffsetDeg = phaseOffsetDeg;
+            this.baseRotationDeg = baseRotationDeg;
+        }
+    }
+
+    public enum MazeSurfaceZoneType
+    {
+        SpeedScale = 0,
+        StickyGlue = 1
+    }
+
+    [Serializable]
+    public struct MazeSurfaceZoneDefinition
+    {
+        public MazeSurfaceZoneType zoneType;
+        public Vector2 position;
+        public Vector2 size;
+        public float rotationDeg;
+        public float strength;
+
+        public MazeSurfaceZoneDefinition(MazeSurfaceZoneType zoneType, Vector2 position, Vector2 size, float rotationDeg = 0f, float strength = 0f)
+        {
+            this.zoneType = zoneType;
+            this.position = position;
+            this.size = size;
+            this.rotationDeg = rotationDeg;
+            this.strength = strength > 0.01f
+                ? strength
+                : (zoneType == MazeSurfaceZoneType.SpeedScale ? 32f : 4.8f);
+        }
+    }
+
     /// <summary>
     /// Data-driven definition for a single Geometry Box Tilt Maze level.
     /// Stores board dimensions, nostalgic plastic tray colors, walls, pit holes,
-    /// moving/rotating obstacles, start/goal spots, and star time targets.
+    /// moving/rotating obstacles, start/goal spots, twin-ball targets, magnets,
+    /// swinging compasses, surface strips, and star time targets.
     /// </summary>
     [CreateAssetMenu(fileName = "GeometryMazeLevel_01", menuName = "Geometry Box Maze/Level Data")]
     public class GeometryMazeLevelData : ScriptableObject
@@ -131,11 +201,19 @@ namespace GeometryBoxMaze
         public Vector2 goalPosition = new Vector2(2.4f, 4.6f);
         public float ballRadius = 0.29f;
 
+        [Header("Twin-Ball Mode (Optional 2-Ball Puzzle)")]
+        public bool hasSecondBall = false;
+        public Vector2 secondStartPosition = new Vector2(2.4f, -4.6f);
+        public Vector2 secondGoalPosition = new Vector2(-2.4f, 4.6f);
+
         public List<MazeWallDefinition> walls = new List<MazeWallDefinition>();
         public List<MazeHoleDefinition> holes = new List<MazeHoleDefinition>();
         public List<MazeObstacleDefinition> obstacles = new List<MazeObstacleDefinition>();
         public List<Vector2> bonusPins = new List<Vector2>();
         public List<MazeBumperDefinition> eraserBumpers = new List<MazeBumperDefinition>();
         public List<MazeSwitchGateDefinition> switchGates = new List<MazeSwitchGateDefinition>();
+        public List<MazeMagnetDefinition> magnets = new List<MazeMagnetDefinition>();
+        public List<MazePendulumDefinition> pendulums = new List<MazePendulumDefinition>();
+        public List<MazeSurfaceZoneDefinition> surfaceZones = new List<MazeSurfaceZoneDefinition>();
     }
 }

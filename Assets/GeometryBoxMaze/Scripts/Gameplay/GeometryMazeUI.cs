@@ -75,6 +75,7 @@ namespace GeometryBoxMaze
 
         private GeometryMazeManager manager;
         private GeometryMazeTiltInput tiltInput;
+        private GeometryMazeLiveTuningPanel liveTuningPanel;
         private Coroutine toastRoutine;
         private bool hooksBound;
 
@@ -86,12 +87,30 @@ namespace GeometryBoxMaze
             {
                 hooksBound = true;
                 WireButtonAndSliderCallbacks();
+                GeometryMazeRuntimeTuning.OnTuningChanged += SyncSensitivityWidgets;
+            }
+
+            if (gameplayHudPanel != null)
+            {
+                liveTuningPanel = GetComponent<GeometryMazeLiveTuningPanel>();
+                if (liveTuningPanel == null)
+                {
+                    liveTuningPanel = gameObject.AddComponent<GeometryMazeLiveTuningPanel>();
+                }
+                Sprite circleSpr = spiritLevelBubble != null ? spiritLevelBubble.GetComponent<Image>()?.sprite : null;
+                TMP_FontAsset sharedFont = hudLevelTitleText != null ? hudLevelTitleText.font : null;
+                liveTuningPanel.InitializeAndAttach(gameplayHudPanel, uiCardSprite, uiButtonSprite, circleSpr, sharedFont);
             }
 
             SyncSensitivityWidgets();
             UpdateMuteLabel();
             UpdateControlsHint();
             if (hudCalibrationToastText != null) hudCalibrationToastText.gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            GeometryMazeRuntimeTuning.OnTuningChanged -= SyncSensitivityWidgets;
         }
 
         private void WireButtonAndSliderCallbacks()
@@ -133,6 +152,11 @@ namespace GeometryBoxMaze
             if (levelCompletePanel != null) levelCompletePanel.SetActive(state == GeometryMazeManager.GameState.LevelComplete);
             if (gameOverPanel != null) gameOverPanel.SetActive(state == GeometryMazeManager.GameState.GameOver);
 
+            if (state != GeometryMazeManager.GameState.Playing && liveTuningPanel != null)
+            {
+                liveTuningPanel.SetOpen(false);
+            }
+
             if (state == GeometryMazeManager.GameState.MainMenu && mainMenuStarsText != null && manager != null)
             {
                 int totalPossible = Mathf.Max(1, manager.LevelCount) * 3;
@@ -151,12 +175,24 @@ namespace GeometryBoxMaze
             }
         }
 
-        public void UpdateGameplayHUD(GeometryMazeLevelData level, float elapsedSeconds, int pinsCollected, int totalPins, Vector2 tilt)
+        public void UpdateGameplayHUD(GeometryMazeLevelData level, float elapsedSeconds, int pinsCollected, int totalPins, Vector2 tilt, int goalsCaptured = 0, int requiredGoals = 1)
         {
             if (level != null)
             {
                 if (hudLevelTitleText != null) hudLevelTitleText.text = $"LVL {level.levelNumber}: {level.levelName.ToUpper()}";
-                if (hudModeBadgeText != null) hudModeBadgeText.text = $"{level.difficultyLabel} • {level.modeLabel}";
+                if (hudModeBadgeText != null)
+                {
+                    if (requiredGoals > 1)
+                    {
+                        hudModeBadgeText.text = $"{level.difficultyLabel} • BALLS {goalsCaptured}/{requiredGoals}";
+                        hudModeBadgeText.color = goalsCaptured > 0 ? new Color(0.45f, 1f, 0.65f) : new Color(1f, 0.86f, 0.35f);
+                    }
+                    else
+                    {
+                        hudModeBadgeText.text = $"{level.difficultyLabel} • {level.modeLabel}";
+                        hudModeBadgeText.color = new Color(0.45f, 0.88f, 1f);
+                    }
+                }
 
                 if (hudPinsText != null)
                 {
@@ -256,6 +292,7 @@ namespace GeometryBoxMaze
 
         private void OnSensitivityChanged(float value)
         {
+            GeometryMazeRuntimeTuning.TiltSensitivity = value;
             if (tiltInput != null)
             {
                 tiltInput.Sensitivity = value;
@@ -265,7 +302,7 @@ namespace GeometryBoxMaze
 
         private void SyncSensitivityWidgets()
         {
-            float sens = tiltInput != null ? tiltInput.Sensitivity : 1.15f;
+            float sens = GeometryMazeRuntimeTuning.TiltSensitivity;
             if (menuSensitivitySlider != null) menuSensitivitySlider.SetValueWithoutNotify(sens);
             if (pauseSensitivitySlider != null) pauseSensitivitySlider.SetValueWithoutNotify(sens);
 

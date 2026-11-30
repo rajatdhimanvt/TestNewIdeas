@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: GeometryMazeLevel_02
   m_EditorClassIdentifier: 
   levelNumber: 2
-  levelName: Eraser Labyrinth
+  levelName: Eraser & Speed
   difficultyLabel: EASY+
-  modeLabel: 6x8 MAZE
+  modeLabel: 6x8 BOOST
   trayInnerSize: {x: 7.6, y: 11.6}
   trayColor: {r: 0.78, g: 0.96, b: 0.89, a: 1}
   outerFrameColor: {r: 0.12, g: 0.56, b: 0.42, a: 1}
@@ -26,6 +26,9 @@ MonoBehaviour:
   startPosition: {x: -3.1666665, y: -5.0750003}
   goalPosition: {x: -1.9, y: 5.0750003}
   ballRadius: 0.25
+  hasSecondBall: 0
+  secondStartPosition: {x: 2.4, y: -4.6}
+  secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
   - position: {x: -2.5333333, y: -3.625}
     size: {x: 0.2, y: 1.6500001}
@@ -118,3 +121,11 @@ MonoBehaviour:
     rotationDeg: -28
     bounceForce: 8.2
   switchGates: []
+  magnets: []
+  pendulums: []
+  surfaceZones:
+  - zoneType: 0
+    position: {x: -2.5333333, y: -2.1750002}
+    size: {x: 1.4566666, y: 0.754}
+    rotationDeg: -180
+    strength: 32

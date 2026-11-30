@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Bird
   radius: 0.5
   ballColor: {r: 0.3, g: 0.75, b: 1, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 7a36e18e50d3c2941b652fde85acbae1, type: 3}
   scoreValue: 4
   mass: 1
   bounciness: 0.2

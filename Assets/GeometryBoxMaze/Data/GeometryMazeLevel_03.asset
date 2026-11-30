@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: GeometryMazeLevel_03
   m_EditorClassIdentifier: 
   levelNumber: 3
-  levelName: Switch Escape
+  levelName: Switch & Glue
   difficultyLabel: MEDIUM
   modeLabel: 6x9 SWITCH
   trayInnerSize: {x: 7.6, y: 11.6}
@@ -26,6 +26,9 @@ MonoBehaviour:
   startPosition: {x: -3.1666665, y: -5.1555557}
   goalPosition: {x: 0.6333333, y: 3.8666668}
   ballRadius: 0.25
+  hasSecondBall: 0
+  secondStartPosition: {x: 2.4, y: -4.6}
+  secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
   - position: {x: -2.5333333, y: -1.2888889}
     size: {x: 0.2, y: 4.0666666}
@@ -116,3 +119,11 @@ MonoBehaviour:
     gatePosition: {x: 1.2666667, y: 3.8666668}
     gateSize: {x: 0.23, y: 1.1888889}
     gateRotationDeg: 90
+  magnets: []
+  pendulums: []
+  surfaceZones:
+  - zoneType: 1
+    position: {x: -0.6333333, y: -3.8666668}
+    size: {x: 0.912, y: 0.9280001}
+    rotationDeg: 0
+    strength: 4.8

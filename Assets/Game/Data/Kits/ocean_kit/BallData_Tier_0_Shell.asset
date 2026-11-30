@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Shell
   radius: 0.35
   ballColor: {r: 1, g: 0.85, b: 0.75, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: ca47baee8b180c24eb0cf6d4547ca88e, type: 3}
   scoreValue: 2
   mass: 0.8
   bounciness: 0.2

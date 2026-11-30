@@ -1,0 +1,147 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9bf9b0961bbac54499c0130ee412d10, type: 3}
+  m_Name: GeometryMazeLevel_07
+  m_EditorClassIdentifier: 
+  levelNumber: 7
+  levelName: Compass Gauntlet
+  difficultyLabel: EXPERT+
+  modeLabel: 7x11 COMPASS
+  trayInnerSize: {x: 7.6, y: 11.6}
+  trayColor: {r: 0.76, g: 0.92, b: 0.9, a: 1}
+  outerFrameColor: {r: 0.08, g: 0.42, b: 0.46, a: 1}
+  wallColor: {r: 0.94, g: 1, b: 0.98, a: 1}
+  threeStarTime: 38
+  twoStarTime: 64
+  timeTrialLimit: 0
+  startPosition: {x: -3.2571428, y: -5.2727275}
+  goalPosition: {x: 3.2571425, y: 4.218182}
+  ballRadius: 0.23
+  hasSecondBall: 0
+  secondStartPosition: {x: 2.4, y: -4.6}
+  secondGoalPosition: {x: -2.4, y: 4.6}
+  walls:
+  - position: {x: -2.7142859, y: -2.1090908}
+    size: {x: 0.16, y: 3.3236365}
+    rotationDeg: 0
+  - position: {x: -2.7142859, y: 3.1636367}
+    size: {x: 0.16, y: 3.3236365}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: -4.218182}
+    size: {x: 0.16, y: 1.2145455}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: -2.1090908}
+    size: {x: 0.16, y: 1.2145455}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: 5.272728}
+    size: {x: 0.16, y: 1.2145455}
+    rotationDeg: 0
+  - position: {x: -0.5428573, y: -3.1636364}
+    size: {x: 0.16, y: 1.2145455}
+    rotationDeg: 0
+  - position: {x: -0.5428573, y: -1.0545454}
+    size: {x: 0.16, y: 1.2145455}
+    rotationDeg: 0
+  - position: {x: -0.5428573, y: 4.218182}
+    size: {x: 0.16, y: 1.2145455}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: 0.00000017881393}
+    size: {x: 0.16, y: 5.432728}
+    rotationDeg: 0
+  - position: {x: 1.6285712, y: -4.745455}
+    size: {x: 0.16, y: 2.2690911}
+    rotationDeg: 0
+  - position: {x: 2.7142854, y: -3.6909091}
+    size: {x: 0.16, y: 2.2690911}
+    rotationDeg: 0
+  - position: {x: 2.7142854, y: 0.00000017881393}
+    size: {x: 0.16, y: 1.2145455}
+    rotationDeg: 0
+  - position: {x: 2.7142854, y: 2.636364}
+    size: {x: 0.16, y: 2.2690911}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: -4.745455}
+    size: {x: 4.5028567, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -2.1714287, y: -3.6909091}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: -3.6909091}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: -2.6363635}
+    size: {x: 4.5028567, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 2.7142854, y: -1.5818181}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: -0.5272726}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 2.1714282, y: -0.5272726}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -2.7142859, y: 0.52727294}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 1.6285712, y: 0.52727294}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: 1.5818185}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 2.1714282, y: 1.5818185}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -0.00000017881393, y: 2.636364}
+    size: {x: 3.4171426, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -0.00000017881393, y: 3.6909094}
+    size: {x: 5.588571, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 2.1714282, y: 4.745455}
+    size: {x: 3.4171426, y: 0.16}
+    rotationDeg: 0
+  holes:
+  - position: {x: -2.0027013, y: -4.218182}
+    radius: 0.26363638
+  - position: {x: 2.3401556, y: 0.00000017881393}
+    radius: 0.26363638
+  - position: {x: -0.16872746, y: 5.272728}
+    radius: 0.26363638
+  obstacles: []
+  bonusPins:
+  - {x: 1.0857141, y: -3.1636364}
+  - {x: 2.1714282, y: -5.2727275}
+  - {x: 3.2571425, y: -2.1090908}
+  eraserBumpers:
+  - position: {x: 3.404779, y: 5.272728}
+    size: {x: 0.65381825, y: 0.23200001}
+    rotationDeg: 28
+    bounceForce: 8.2
+  switchGates:
+  - switchPosition: {x: -0.00000017881393, y: -3.1636364}
+    gatePosition: {x: 3.2571425, y: 3.6909094}
+    gateSize: {x: 1.0057142, y: 0.18399999}
+    gateRotationDeg: 0
+  magnets:
+  - position: {x: 1.0857141, y: -5.2727275}
+    radius: 1.7914284
+    pullStrength: 15.5
+  pendulums:
+  - pivotPosition: {x: -0.5428573, y: 1.3498183}
+    armLength: 1.2127273
+    maxAngleDeg: 44
+    swingSpeed: 2.2
+    phaseOffsetDeg: 0
+    baseRotationDeg: 0
+  surfaceZones: []

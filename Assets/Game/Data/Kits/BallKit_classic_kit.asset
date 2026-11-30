@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   kitId: classic_kit
   kitName: Classic Fruits
-  kitIcon: {fileID: 0}
+  kitIcon: {fileID: 21300000, guid: 799a0960562cff846b99afa60486e29e, type: 3}
   ballTiers:
   - {fileID: 11400000, guid: fb6e83e60ce602949ad21a3f9ae7d815, type: 2}
   - {fileID: 11400000, guid: c8f2502523d51b84b927137cfa9fd8a6, type: 2}

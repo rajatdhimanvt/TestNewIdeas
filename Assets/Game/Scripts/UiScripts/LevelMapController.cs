@@ -52,13 +52,24 @@ public class LevelMapController : MonoBehaviour
     [SerializeField] private bool drawConnectingPath = true; // Draw dotted trail between level nodes
 
     [Header("Visual Styling (Procedural Fallback)")]
-    [SerializeField] private Vector2 nodeSize = new Vector2(130f, 130f);
+    [SerializeField] private Vector2 nodeSize = new Vector2(138f, 138f);
     [SerializeField] private Sprite nodeBackgroundSprite;
     [SerializeField] private Sprite pathDotSprite;
     [SerializeField] private Color unlockedColor = new Color(0.18f, 0.72f, 0.42f, 1f);     // Vibrant Green
     [SerializeField] private Color currentLevelColor = new Color(1f, 0.76f, 0.15f, 1f);   // Bright Gold
     [SerializeField] private Color lockedColor = new Color(0.28f, 0.32f, 0.38f, 0.95f);    // Muted Slate
-    [SerializeField] private Color pathDotColor = new Color(1f, 1f, 1f, 0.35f);
+    [SerializeField] private Color pathDotColor = new Color(1f, 1f, 1f, 0.78f);
+
+    [Header("Custom 3D Campaign Map Sprites")]
+    [SerializeField] private Sprite completedNodeSprite;
+    [SerializeField] private Sprite currentNodeSprite;
+    [SerializeField] private Sprite lockedNodeSprite;
+    [SerializeField] private Sprite starEarnedSprite;
+    [SerializeField] private Sprite starEmptySprite;
+    [SerializeField] private Sprite padlockSprite;
+    [SerializeField] private Sprite chestClosedSprite;
+    [SerializeField] private Sprite chestOpenSprite;
+    [SerializeField] private Sprite currentMascotSprite;
 
     private int currentlyLoadedLevels = 0;
     private bool isLoadingMore = false;
@@ -403,11 +414,13 @@ public class LevelMapController : MonoBehaviour
         nodeObj.transform.SetParent(contentRect, false);
 
         RectTransform rt = nodeObj.AddComponent<RectTransform>();
-        rt.sizeDelta = nodeSize;
+        rt.sizeDelta = isCurrent ? nodeSize * 1.12f : nodeSize;
 
-        Sprite circleSprite = nodeBackgroundSprite != null
+        Sprite fallbackCircle = nodeBackgroundSprite != null
             ? nodeBackgroundSprite
             : (BallMergeUITheme.GetCircleSprite() != null ? BallMergeUITheme.GetCircleSprite() : GetDefaultCircleSprite());
+
+        bool hasCustomNodes = completedNodeSprite != null && currentNodeSprite != null && lockedNodeSprite != null;
 
         // Outer Glow / Ring
         GameObject ringObj = new GameObject("Ring");
@@ -415,29 +428,33 @@ public class LevelMapController : MonoBehaviour
         RectTransform ringRt = ringObj.AddComponent<RectTransform>();
         ringRt.anchorMin = Vector2.zero;
         ringRt.anchorMax = Vector2.one;
-        ringRt.sizeDelta = isCurrent ? new Vector2(22f, 22f) : new Vector2(16f, 16f);
+        ringRt.sizeDelta = isCurrent ? new Vector2(36f, 36f) : new Vector2(14f, 14f);
         Image ringImg = ringObj.AddComponent<Image>();
-        ringImg.sprite = circleSprite;
-        ringImg.color = isCurrent ? new Color(1f, 0.9f, 0.35f, 0.95f) : new Color(0f, 0f, 0f, 0.38f);
+        ringImg.sprite = fallbackCircle;
+        ringImg.color = isCurrent ? new Color(1f, 0.88f, 0.25f, 0.42f) : new Color(0f, 0f, 0f, hasCustomNodes ? 0.22f : 0.38f);
         ringImg.raycastTarget = false;
 
         if (isCurrent && Application.isPlaying)
         {
-            ringRt.DOScale(1.1f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(ringObj);
+            ringRt.DOScale(1.12f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(ringObj);
         }
 
         // Main Button Background
         Image bgImg = nodeObj.AddComponent<Image>();
-        bgImg.sprite = circleSprite;
-        if (isCurrent)
-            bgImg.color = currentLevelColor;
-        else if (isUnlocked)
-            bgImg.color = unlockedColor;
+        bgImg.preserveAspect = true;
+        if (hasCustomNodes)
+        {
+            bgImg.sprite = isCurrent ? currentNodeSprite : (isUnlocked ? completedNodeSprite : lockedNodeSprite);
+            bgImg.color = Color.white;
+        }
         else
-            bgImg.color = lockedColor;
+        {
+            bgImg.sprite = fallbackCircle;
+            bgImg.color = isCurrent ? currentLevelColor : (isUnlocked ? unlockedColor : lockedColor);
+        }
 
-        // Top-left glossy specular highlight
-        if (isUnlocked)
+        // Top-left glossy specular highlight (only needed for procedural flat circles)
+        if (isUnlocked && !hasCustomNodes)
         {
             GameObject shineObj = new GameObject("Shine");
             shineObj.transform.SetParent(nodeObj.transform, false);
@@ -445,7 +462,7 @@ public class LevelMapController : MonoBehaviour
             shineRt.anchoredPosition = new Vector2(-nodeSize.x * 0.22f, nodeSize.y * 0.22f);
             shineRt.sizeDelta = new Vector2(nodeSize.x * 0.24f, nodeSize.y * 0.24f);
             Image shineImg = shineObj.AddComponent<Image>();
-            shineImg.sprite = circleSprite;
+            shineImg.sprite = fallbackCircle;
             shineImg.color = new Color(1f, 1f, 1f, 0.42f);
             shineImg.raycastTarget = false;
         }
@@ -455,28 +472,34 @@ public class LevelMapController : MonoBehaviour
         btn.interactable = isUnlocked;
         btn.onClick.AddListener(() => OnLevelClicked(levelNum));
 
-        // Level Number / Lock text
+        // Level Number Label (always show crisp level number; locked shows padlock corner badge)
         GameObject textObj = new GameObject("Label");
         textObj.transform.SetParent(nodeObj.transform, false);
         RectTransform textRt = textObj.AddComponent<RectTransform>();
         textRt.anchorMin = Vector2.zero;
         textRt.anchorMax = Vector2.one;
         textRt.sizeDelta = Vector2.zero;
-        textRt.anchoredPosition = new Vector2(0, isUnlocked ? 10f : 0f);
+        textRt.anchoredPosition = new Vector2(0, 4f);
 
         TextMeshProUGUI tmp = textObj.AddComponent<TextMeshProUGUI>();
         BallMergeUITheme.ApplyFont(tmp);
-        tmp.text = isUnlocked ? levelNum.ToString() : "LOCK";
-        tmp.fontSize = isUnlocked ? (levelNum >= 100 ? 34 : 42) : 22;
+        tmp.text = levelNum.ToString();
+        tmp.fontSize = levelNum >= 100 ? 38 : (isCurrent ? 50 : 44);
         tmp.fontStyle = FontStyles.Bold;
         tmp.alignment = TextAlignmentOptions.Center;
-        tmp.color = Color.white;
+        tmp.color = isUnlocked ? Color.white : new Color(0.84f, 0.88f, 0.94f, 0.92f);
         tmp.raycastTarget = false;
 
-        // Visual 5-point Star Icons (no missing font glyphs)
-        ApplyNodeStarsVisual(nodeObj.transform, isUnlocked, stars);
+        // Golden Padlock corner badge on locked nodes
+        RefreshNodePadlock(nodeObj.transform, !isUnlocked);
 
-        // Top tag: Milestone Chest (every 5 levels) or Block Stage count
+        // Floating Slime Mascot beside active current level
+        RefreshCurrentMascot(nodeObj.transform, isCurrent);
+
+        // Visual 3-Star Arch Above Unlocked Nodes
+        ApplyNodeStarsVisual(nodeObj.transform, isUnlocked && !isCurrent, stars);
+
+        // Milestone Treasure Chest or Block Count Tag
         RefreshNodeBadge(nodeObj, levelNum, isUnlocked);
 
         return nodeObj;
@@ -484,7 +507,14 @@ public class LevelMapController : MonoBehaviour
 
     private void ConfigurePrefabNode(GameObject nodeObj, int levelNum, bool isUnlocked, bool isCurrent, int stars)
     {
+        RectTransform rt = nodeObj.GetComponent<RectTransform>();
+        if (rt != null)
+        {
+            rt.sizeDelta = isCurrent ? nodeSize * 1.12f : nodeSize;
+        }
+
         Transform ringTf = nodeObj.transform.Find("Ring");
+        bool hasCustomNodes = completedNodeSprite != null && currentNodeSprite != null && lockedNodeSprite != null;
         if (ringTf != null)
         {
             ringTf.DOKill();
@@ -492,20 +522,26 @@ public class LevelMapController : MonoBehaviour
             Image ringImg = ringTf.GetComponent<Image>();
             if (ringImg != null)
             {
-                ringImg.color = isCurrent ? new Color(1f, 0.9f, 0.35f, 0.95f) : new Color(0f, 0f, 0f, 0.38f);
+                ringImg.color = isCurrent ? new Color(1f, 0.88f, 0.25f, 0.42f) : new Color(0f, 0f, 0f, hasCustomNodes ? 0.22f : 0.38f);
             }
             if (isCurrent && Application.isPlaying)
             {
-                ringTf.DOScale(1.1f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(ringTf.gameObject);
+                ringTf.DOScale(1.12f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(ringTf.gameObject);
             }
         }
 
         Image mainBg = nodeObj.GetComponent<Image>();
         if (mainBg != null)
         {
-            if (isCurrent) mainBg.color = currentLevelColor;
-            else if (isUnlocked) mainBg.color = unlockedColor;
-            else mainBg.color = lockedColor;
+            if (hasCustomNodes)
+            {
+                mainBg.sprite = isCurrent ? currentNodeSprite : (isUnlocked ? completedNodeSprite : lockedNodeSprite);
+                mainBg.color = Color.white;
+            }
+            else
+            {
+                mainBg.color = isCurrent ? currentLevelColor : (isUnlocked ? unlockedColor : lockedColor);
+            }
         }
 
         Button btn = nodeObj.GetComponentInChildren<Button>(true);
@@ -523,8 +559,9 @@ public class LevelMapController : MonoBehaviour
             string lower = t.gameObject.name.ToLower();
             if (lower.Contains("number") || lower.Contains("level") || lower.Contains("label") || texts.Length == 1)
             {
-                t.text = isUnlocked ? levelNum.ToString() : "LOCK";
-                t.fontSize = isUnlocked ? (levelNum >= 100 ? 34 : 42) : 22;
+                t.text = levelNum.ToString();
+                t.fontSize = levelNum >= 100 ? 38 : (isCurrent ? 50 : 44);
+                t.color = isUnlocked ? Color.white : new Color(0.84f, 0.88f, 0.94f, 0.92f);
             }
             else if (lower.Contains("star"))
             {
@@ -532,41 +569,111 @@ public class LevelMapController : MonoBehaviour
             }
         }
 
-        ApplyNodeStarsVisual(nodeObj.transform, isUnlocked, stars);
+        RefreshNodePadlock(nodeObj.transform, !isUnlocked);
+        RefreshCurrentMascot(nodeObj.transform, isCurrent);
+        ApplyNodeStarsVisual(nodeObj.transform, isUnlocked && !isCurrent, stars);
         RefreshNodeBadge(nodeObj, levelNum, isUnlocked);
     }
 
-    private void ApplyNodeStarsVisual(Transform nodeTransform, bool isUnlocked, int stars)
+    private void RefreshNodePadlock(Transform nodeTransform, bool showLock)
+    {
+        Transform lockTf = nodeTransform.Find("LockBadge");
+        if (!showLock || padlockSprite == null)
+        {
+            if (lockTf != null) lockTf.gameObject.SetActive(false);
+            return;
+        }
+
+        if (lockTf == null)
+        {
+            GameObject lockObj = new GameObject("LockBadge");
+            lockObj.transform.SetParent(nodeTransform, false);
+            RectTransform lrt = lockObj.AddComponent<RectTransform>();
+            lrt.anchoredPosition = new Vector2(nodeSize.x * 0.34f, -nodeSize.y * 0.28f);
+            lrt.sizeDelta = new Vector2(46f, 54f);
+            Image limg = lockObj.AddComponent<Image>();
+            limg.sprite = padlockSprite;
+            limg.preserveAspect = true;
+            limg.raycastTarget = false;
+        }
+        else
+        {
+            lockTf.gameObject.SetActive(true);
+        }
+    }
+
+    private void RefreshCurrentMascot(Transform nodeTransform, bool showMascot)
+    {
+        Transform mascotTf = nodeTransform.Find("CurrentSlimeMascot");
+        if (!showMascot || currentMascotSprite == null)
+        {
+            if (mascotTf != null)
+            {
+                mascotTf.DOKill();
+                mascotTf.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        GameObject mObj;
+        if (mascotTf == null)
+        {
+            mObj = new GameObject("CurrentSlimeMascot");
+            mObj.transform.SetParent(nodeTransform, false);
+            RectTransform mrt = mObj.AddComponent<RectTransform>();
+            mrt.anchoredPosition = new Vector2(nodeSize.x * 0.68f, nodeSize.y * 0.42f);
+            mrt.sizeDelta = new Vector2(88f, 88f);
+            Image mimg = mObj.AddComponent<Image>();
+            mimg.sprite = currentMascotSprite;
+            mimg.preserveAspect = true;
+            mimg.raycastTarget = false;
+        }
+        else
+        {
+            mObj = mascotTf.gameObject;
+            mObj.SetActive(true);
+        }
+
+        if (Application.isPlaying)
+        {
+            mObj.transform.DOKill();
+            mObj.transform.localPosition = new Vector3(nodeSize.x * 0.68f, nodeSize.y * 0.42f, 0f);
+            mObj.transform.DOLocalMoveY(nodeSize.y * 0.54f, 0.75f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(mObj);
+        }
+    }
+
+    private void ApplyNodeStarsVisual(Transform nodeTransform, bool showStars, int stars)
     {
         Transform starsRowTf = nodeTransform.Find("StarIcons");
-        if (!isUnlocked)
+        if (!showStars)
         {
             if (starsRowTf != null) starsRowTf.gameObject.SetActive(false);
             return;
         }
 
-        Sprite starSprite = BallMergeUITheme.GetStarSprite();
+        Sprite earnedSp = starEarnedSprite != null ? starEarnedSprite : BallMergeUITheme.GetStarSprite();
+        Sprite emptySp = starEmptySprite != null ? starEmptySprite : earnedSp;
         GameObject rowObj;
         if (starsRowTf == null)
         {
             rowObj = new GameObject("StarIcons");
             rowObj.transform.SetParent(nodeTransform, false);
             RectTransform rowRt = rowObj.AddComponent<RectTransform>();
-            rowRt.anchorMin = new Vector2(0.5f, 0f);
-            rowRt.anchorMax = new Vector2(0.5f, 0f);
-            rowRt.pivot = new Vector2(0.5f, 0f);
-            rowRt.anchoredPosition = new Vector2(0f, 10f);
-            rowRt.sizeDelta = new Vector2(96f, 26f);
+            rowRt.anchorMin = new Vector2(0.5f, 1f);
+            rowRt.anchorMax = new Vector2(0.5f, 1f);
+            rowRt.pivot = new Vector2(0.5f, 0.5f);
+            rowRt.anchoredPosition = new Vector2(0f, 8f);
+            rowRt.sizeDelta = new Vector2(118f, 38f);
 
             for (int i = 0; i < 3; i++)
             {
                 GameObject sObj = new GameObject($"Star_{i}");
                 sObj.transform.SetParent(rowObj.transform, false);
                 RectTransform srt = sObj.AddComponent<RectTransform>();
-                srt.anchoredPosition = new Vector2((i - 1) * 26f, i == 1 ? 3f : 0f);
-                srt.sizeDelta = i == 1 ? new Vector2(22f, 22f) : new Vector2(19f, 19f);
+                srt.anchoredPosition = new Vector2((i - 1) * 34f, i == 1 ? 8f : 0f);
+                srt.sizeDelta = i == 1 ? new Vector2(36f, 36f) : new Vector2(30f, 30f);
                 Image img = sObj.AddComponent<Image>();
-                img.sprite = starSprite;
+                img.preserveAspect = true;
                 img.raycastTarget = false;
             }
         }
@@ -581,7 +688,16 @@ public class LevelMapController : MonoBehaviour
             Image sImg = rowObj.transform.GetChild(i).GetComponent<Image>();
             if (sImg != null)
             {
-                sImg.color = i < stars ? new Color(1f, 0.9f, 0.22f, 1f) : new Color(0.14f, 0.17f, 0.24f, 0.55f);
+                bool earned = i < stars;
+                sImg.sprite = earned ? earnedSp : emptySp;
+                if (starEarnedSprite != null && starEmptySprite != null)
+                {
+                    sImg.color = earned ? Color.white : new Color(0.85f, 0.88f, 0.94f, 0.85f);
+                }
+                else
+                {
+                    sImg.color = earned ? new Color(1f, 0.9f, 0.22f, 1f) : new Color(0.14f, 0.17f, 0.24f, 0.55f);
+                }
             }
         }
     }
@@ -589,12 +705,44 @@ public class LevelMapController : MonoBehaviour
     private void RefreshNodeBadge(GameObject nodeObj, int levelNum, bool isUnlocked)
     {
         Transform badgeTf = nodeObj.transform.Find("StageBadge");
-        string badgeText = string.Empty;
-        Color badgeColor = new Color(1f, 0.78f, 0.28f);
+        Transform chestTf = nodeObj.transform.Find("MilestoneChestIcon");
 
         bool isMilestone = PlayerDataManager.HasInstance ? PlayerDataManager.Instance.IsMilestoneLevel(levelNum) : (levelNum > 0 && levelNum % 5 == 0);
         bool chestClaimed = PlayerDataManager.HasInstance && PlayerDataManager.Instance.IsMilestoneChestClaimed(levelNum);
 
+        if (isMilestone && chestClosedSprite != null)
+        {
+            if (badgeTf != null) badgeTf.gameObject.SetActive(false);
+            GameObject cObj;
+            Image cImg;
+            if (chestTf == null)
+            {
+                cObj = new GameObject("MilestoneChestIcon");
+                cObj.transform.SetParent(nodeObj.transform, false);
+                RectTransform crt = cObj.AddComponent<RectTransform>();
+                crt.anchoredPosition = new Vector2(-nodeSize.x * 0.72f, 4f);
+                crt.sizeDelta = new Vector2(82f, 82f);
+                cImg = cObj.AddComponent<Image>();
+                cImg.preserveAspect = true;
+                cImg.raycastTarget = false;
+            }
+            else
+            {
+                cObj = chestTf.gameObject;
+                cObj.SetActive(true);
+                cImg = cObj.GetComponent<Image>();
+            }
+            cImg.sprite = (chestClaimed && chestOpenSprite != null) ? chestOpenSprite : chestClosedSprite;
+            cImg.color = Color.white;
+            return;
+        }
+        else if (chestTf != null)
+        {
+            chestTf.gameObject.SetActive(false);
+        }
+
+        string badgeText = string.Empty;
+        Color badgeColor = new Color(1f, 0.78f, 0.28f);
         if (isMilestone)
         {
             badgeText = chestClaimed ? "CHEST DONE" : "CHEST";
@@ -628,11 +776,11 @@ public class LevelMapController : MonoBehaviour
             badgeObj = new GameObject("StageBadge");
             badgeObj.transform.SetParent(nodeObj.transform, false);
             RectTransform brt = badgeObj.AddComponent<RectTransform>();
-            brt.anchorMin = new Vector2(0.5f, 1f);
-            brt.anchorMax = new Vector2(0.5f, 1f);
-            brt.pivot = new Vector2(0.5f, 0f);
-            brt.anchoredPosition = new Vector2(0f, 6f);
-            brt.sizeDelta = new Vector2(126f, 28f);
+            brt.anchorMin = new Vector2(0.5f, 0f);
+            brt.anchorMax = new Vector2(0.5f, 0f);
+            brt.pivot = new Vector2(0.5f, 1f);
+            brt.anchoredPosition = new Vector2(0f, -4f);
+            brt.sizeDelta = new Vector2(114f, 26f);
 
             Image pillBg = badgeObj.AddComponent<Image>();
             pillBg.color = new Color(0.08f, 0.1f, 0.16f, 0.92f);

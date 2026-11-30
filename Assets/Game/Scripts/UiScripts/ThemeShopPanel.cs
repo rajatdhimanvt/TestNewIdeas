@@ -1,16 +1,19 @@
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
 /// Production-grade Theme Selector Panel.
-/// Allows player to pick and apply environment themes (Dark Cosmic, Ocean Depth, Sky Breeze, Sunset Glow).
+/// Displays styled environment theme cards (Dark Cosmic, Ocean Depth, Sky Breeze, Sunset Glow),
+/// live bottom container preview box, and modal preview support.
 /// </summary>
 public class ThemeShopPanel : UIBasePanel
 {
     [Header("Current Theme Display")]
     [SerializeField] private TMP_Text currentThemeNameText;
     [SerializeField] private TMP_Text coinBalanceText;
+    [SerializeField] private bool compactCoinNumberOnly = false;
 
     [Header("Theme Select Buttons")]
     [SerializeField] private Button darkThemeButton;
@@ -23,6 +26,12 @@ public class ThemeShopPanel : UIBasePanel
     [SerializeField] private Button inspectOceanButton;
     [SerializeField] private Button inspectSkyButton;
     [SerializeField] private Button inspectSunsetButton;
+
+    [Header("Inline Live Preview Container")]
+    [SerializeField] private TMP_Text inlinePreviewLabel;
+    [SerializeField] private Image inlinePreviewBg;
+    [SerializeField] private Image inlinePreviewFrame;
+    [SerializeField] private Image inlinePreviewDangerLine;
 
     [Header("Navigation")]
     [SerializeField] private Button backButton;
@@ -49,8 +58,9 @@ public class ThemeShopPanel : UIBasePanel
         PlayerDataManager.OnCoinsChanged += UpdateCoinDisplay;
     }
 
-    private void OnDestroy()
+    protected override void OnDestroy()
     {
+        base.OnDestroy();
         PlayerDataManager.OnCoinsChanged -= UpdateCoinDisplay;
     }
 
@@ -62,9 +72,9 @@ public class ThemeShopPanel : UIBasePanel
 
     private void RefreshDisplay()
     {
-        if (ThemeManager.HasInstance && currentThemeNameText != null)
+        ThemeDataSO active = ThemeManager.HasInstance ? ThemeManager.Instance.CurrentTheme : null;
+        if (currentThemeNameText != null)
         {
-            ThemeDataSO active = ThemeManager.Instance.CurrentTheme;
             currentThemeNameText.text = active != null ? $"ACTIVE: {active.themeName.ToUpper()}" : "ACTIVE: DARK COSMIC";
         }
 
@@ -73,6 +83,33 @@ public class ThemeShopPanel : UIBasePanel
         UpdateThemeButtonState("ocean_theme", oceanThemeButton, 300);
         UpdateThemeButtonState("sky_theme", skyThemeButton, 600);
         UpdateThemeButtonState("sunset_theme", sunsetThemeButton, 1000);
+        UpdateInlinePreview(active);
+    }
+
+    private void UpdateInlinePreview(ThemeDataSO theme)
+    {
+        if (theme == null) return;
+        if (inlinePreviewLabel != null)
+        {
+            inlinePreviewLabel.text = $"PREVIEW: {theme.themeName.ToUpper()}";
+        }
+        if (inlinePreviewBg != null)
+        {
+            inlinePreviewBg.color = new Color(theme.backgroundColor.r, theme.backgroundColor.g, theme.backgroundColor.b, 0.92f);
+        }
+        if (inlinePreviewFrame != null)
+        {
+            inlinePreviewFrame.color = Color.Lerp(Color.white, theme.wallColor, 0.65f);
+            inlinePreviewFrame.transform.DOKill();
+            inlinePreviewFrame.transform.localScale = Vector3.one * 0.94f;
+            inlinePreviewFrame.transform.DOScale(1f, 0.22f).SetEase(Ease.OutBack).SetUpdate(true).SetLink(gameObject);
+        }
+        if (inlinePreviewDangerLine != null)
+        {
+            Color dl = theme.dangerLineColor;
+            dl.a = Mathf.Max(0.75f, dl.a);
+            inlinePreviewDangerLine.color = dl;
+        }
     }
 
     private void UpdateThemeButtonState(string themeId, Button btn, int coinCost)
@@ -87,22 +124,26 @@ public class ThemeShopPanel : UIBasePanel
         {
             if (isEquipped) txt.text = "APPLIED";
             else if (isUnlocked) txt.text = "APPLY";
-            else txt.text = $"UNLOCK\n{coinCost} COINS";
+            else txt.text = compactCoinNumberOnly ? $"{coinCost:N0}" : $"UNLOCK\n{coinCost:N0} COINS";
         }
     }
 
     public void OpenThemePreview(string themeId)
     {
-        if (!ThemeManager.HasInstance || uiManager == null) return;
+        if (!ThemeManager.HasInstance) return;
 
         ThemeDataSO theme = ThemeManager.Instance.AvailableThemes.Find(t => t != null && t.themeId == themeId);
         if (theme != null)
         {
-            ThemePreviewPanel previewPanel = uiManager.GetPanel<ThemePreviewPanel>();
-            if (previewPanel != null)
+            UpdateInlinePreview(theme);
+            if (uiManager != null)
             {
-                previewPanel.SetupPreview(theme);
-                uiManager.ShowPanel<ThemePreviewPanel>(false);
+                ThemePreviewPanel previewPanel = uiManager.GetPanel<ThemePreviewPanel>();
+                if (previewPanel != null)
+                {
+                    previewPanel.SetupPreview(theme);
+                    uiManager.ShowPanel<ThemePreviewPanel>(false);
+                }
             }
         }
     }
@@ -145,7 +186,7 @@ public class ThemeShopPanel : UIBasePanel
     {
         if (coinBalanceText != null)
         {
-            coinBalanceText.text = $"{coins:N0} COINS";
+            coinBalanceText.text = compactCoinNumberOnly ? $"{coins:N0}" : $"{coins:N0} COINS";
         }
     }
 }

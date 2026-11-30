@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Watermelon
   radius: 1.6
   ballColor: {r: 0.1, g: 0.75, b: 0.5, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 799a0960562cff846b99afa60486e29e, type: 3}
   scoreValue: 64
   mass: 3.5
   bounciness: 0.2

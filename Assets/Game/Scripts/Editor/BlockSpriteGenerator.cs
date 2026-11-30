@@ -12,52 +12,75 @@ public static class BlockSpriteGenerator
     public const string SPRITES_FOLDER = "Assets/Game/Sprites/Blocks";
     public const string UI_RESOURCES_FOLDER = "Assets/Resources/BallMerge/UI";
 
+    private static bool ShouldPreserveCustomArt(string path)
+    {
+        if (!File.Exists(path)) return false;
+        Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        return existing != null && (existing.width >= 180 || existing.height >= 180);
+    }
+
     public static void EnsureAllBlockSpritesExist()
     {
         EnsureFolder(SPRITES_FOLDER);
         EnsureFolder(UI_RESOURCES_FOLDER);
 
-        CreateCrateSprite("Block_Crate_Weak.png",
-            new Color(0.98f, 0.72f, 0.32f, 1f),
-            new Color(0.84f, 0.46f, 0.14f, 1f),
-            new Color(0.92f, 0.22f, 0.16f, 1f), 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Crate_Weak.png"))
+            CreateCrateSprite("Block_Crate_Weak.png",
+                new Color(0.98f, 0.72f, 0.32f, 1f),
+                new Color(0.84f, 0.46f, 0.14f, 1f),
+                new Color(0.92f, 0.22f, 0.16f, 1f), 128);
 
-        CreateCrateSprite("Block_Crate_Normal.png",
-            new Color(0.95f, 0.56f, 0.16f, 1f),
-            new Color(0.70f, 0.28f, 0.08f, 1f),
-            new Color(0.86f, 0.14f, 0.14f, 1f), 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Crate_Normal.png"))
+            CreateCrateSprite("Block_Crate_Normal.png",
+                new Color(0.95f, 0.56f, 0.16f, 1f),
+                new Color(0.70f, 0.28f, 0.08f, 1f),
+                new Color(0.86f, 0.14f, 0.14f, 1f), 128);
 
-        CreateBrickStoneSprite("Block_Stone_Strong.png",
-            new Color(0.45f, 0.53f, 0.64f, 1f),
-            new Color(0.26f, 0.32f, 0.40f, 1f),
-            new Color(0.62f, 0.70f, 0.80f, 1f), 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Stone_Strong.png"))
+            CreateBrickStoneSprite("Block_Stone_Strong.png",
+                new Color(0.45f, 0.53f, 0.64f, 1f),
+                new Color(0.26f, 0.32f, 0.40f, 1f),
+                new Color(0.62f, 0.70f, 0.80f, 1f), 128);
 
-        CreateIronMetalSprite("Block_Iron_Heavy.png",
-            new Color(0.32f, 0.36f, 0.44f, 1f),
-            new Color(0.16f, 0.19f, 0.24f, 1f),
-            new Color(0.75f, 0.82f, 0.90f, 1f), 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Iron_Heavy.png"))
+            CreateIronMetalSprite("Block_Iron_Heavy.png",
+                new Color(0.32f, 0.36f, 0.44f, 1f),
+                new Color(0.16f, 0.19f, 0.24f, 1f),
+                new Color(0.75f, 0.82f, 0.90f, 1f), 128);
 
-        CreateBombCrateSprite("Block_Bomb_Special.png", 128);
-        CreateBonusCrateSprite("Block_Bonus_Special.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Bomb_Special.png"))
+            CreateBombCrateSprite("Block_Bomb_Special.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Bonus_Special.png"))
+            CreateBonusCrateSprite("Block_Bonus_Special.png", 128);
         CreateWoodShelfSprite("Block_Shelf_Platform.png", 256, 40);
 
-        CreateIceFrozenSprite("Block_Ice_Frozen.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Ice_Frozen.png"))
+            CreateIceFrozenSprite("Block_Ice_Frozen.png", 128);
         CreateMovingPlatformSprite("Block_Moving_Platform.png", 256, 44);
-        CreateKeyCrateSprite("Block_Key_Special.png", 128);
-        CreateLockedGateSprite("Block_Locked_Gate.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Key_Special.png"))
+            CreateKeyCrateSprite("Block_Key_Special.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Locked_Gate.png"))
+            CreateLockedGateSprite("Block_Locked_Gate.png", 128);
         CreatePadlockOverlaySprite("Block_Padlock_Overlay.png", 128);
-        CreateMagnetCoreSprite("Block_Magnet_Special.png", 128);
-        CreateBumperPadSprite("Block_Bumper_Pad.png", 128);
-        CreatePortalSprite("Block_Portal_Entry.png", new Color(0.15f, 0.82f, 1.0f), new Color(0.06f, 0.32f, 0.72f), 128);
-        CreatePortalSprite("Block_Portal_Exit.png", new Color(1.0f, 0.45f, 0.92f), new Color(0.45f, 0.14f, 0.65f), 128);
-        CreateChestSprite($"{UI_RESOURCES_FOLDER}/Chest_Closed.png", isOpen: false, 160);
-        CreateChestSprite($"{UI_RESOURCES_FOLDER}/Chest_Open.png", isOpen: true, 160);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Magnet_Special.png"))
+            CreateMagnetCoreSprite("Block_Magnet_Special.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Bumper_Pad.png"))
+            CreateBumperPadSprite("Block_Bumper_Pad.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Portal_Entry.png"))
+            CreatePortalSprite("Block_Portal_Entry.png", new Color(0.15f, 0.82f, 1.0f), new Color(0.06f, 0.32f, 0.72f), 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Portal_Exit.png"))
+            CreatePortalSprite("Block_Portal_Exit.png", new Color(1.0f, 0.45f, 0.92f), new Color(0.45f, 0.14f, 0.65f), 128);
+        if (!ShouldPreserveCustomArt($"{UI_RESOURCES_FOLDER}/Chest_Closed.png"))
+            CreateChestSprite($"{UI_RESOURCES_FOLDER}/Chest_Closed.png", isOpen: false, 160);
+        if (!ShouldPreserveCustomArt($"{UI_RESOURCES_FOLDER}/Chest_Open.png"))
+            CreateChestSprite($"{UI_RESOURCES_FOLDER}/Chest_Open.png", isOpen: true, 160);
 
         CreateCrackSprite("Crack_Stage1.png", 1, 128);
         CreateCrackSprite("Crack_Stage2.png", 2, 128);
         CreateCrackSprite("Crack_Stage3.png", 3, 128);
         CreateSolidWhiteSprite("UI_White_Bar.png", 16);
 
+        BallMergeSpriteImportProcessor.ConfigureAllManagedSprites();
         AssetDatabase.Refresh();
     }
 

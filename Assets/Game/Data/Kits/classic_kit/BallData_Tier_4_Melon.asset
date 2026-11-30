@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Melon
   radius: 1.25
   ballColor: {r: 0.95, g: 0.9, b: 0.2, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 08def73da10cd78468d5558bb24703ff, type: 3}
   scoreValue: 32
   mass: 2.6
   bounciness: 0.2

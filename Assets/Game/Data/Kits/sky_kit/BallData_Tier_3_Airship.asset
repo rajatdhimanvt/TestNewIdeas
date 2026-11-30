@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Airship
   radius: 0.95
   ballColor: {r: 0.85, g: 0.3, b: 0.3, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 0a7e36f769b97c349a4b114e3ae09724, type: 3}
   scoreValue: 16
   mass: 1.9
   bounciness: 0.2

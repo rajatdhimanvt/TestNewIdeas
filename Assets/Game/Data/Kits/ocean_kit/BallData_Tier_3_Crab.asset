@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Crab
   radius: 0.95
   ballColor: {r: 0.95, g: 0.3, b: 0.2, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 8377c8f025e6d814084fbd9c9eba5e3f, type: 3}
   scoreValue: 16
   mass: 1.9
   bounciness: 0.2

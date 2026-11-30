@@ -13,6 +13,7 @@ public class LevelSelectionPanel : UIBasePanel
     [Header("Header Elements")]
     [SerializeField] private TMP_Text totalStarsText;
     [SerializeField] private TMP_Text coinBalanceText;
+    [SerializeField] private bool compactCoinNumberOnly = false;
     [SerializeField] private Button backButton;
     [SerializeField] private Button jumpToCurrentButton;
 
@@ -132,7 +133,7 @@ public class LevelSelectionPanel : UIBasePanel
     {
         if (coinBalanceText != null)
         {
-            coinBalanceText.text = $"{newBalance:N0} COINS";
+            coinBalanceText.text = compactCoinNumberOnly ? $"{newBalance:N0}" : $"{newBalance:N0} COINS";
         }
     }
 

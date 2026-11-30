@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Moon
   radius: 1.25
   ballColor: {r: 0.95, g: 0.95, b: 0.7, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 1dd59445f1347cc4fb357ce9b67ee77e, type: 3}
   scoreValue: 32
   mass: 2.6
   bounciness: 0.2

@@ -46,6 +46,7 @@ namespace GeometryBoxMaze
 
             collected = true;
             GeometryMazeAudio.PlayPinPickup();
+            GeometryMazeHaptics.TriggerLightImpact();
             onCollected?.Invoke();
             StartCoroutine(CollectRoutine());
         }

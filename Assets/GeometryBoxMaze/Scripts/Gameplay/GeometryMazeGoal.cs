@@ -11,6 +11,7 @@ namespace GeometryBoxMaze
     public class GeometryMazeGoal : MonoBehaviour
     {
         [SerializeField] private Transform pulseRing;
+        private SpriteRenderer pulseRingRenderer;
         private float goalRadius = 0.50f;
         private Action<GeometryMazeBallController, Vector3> onGoalReached;
         private bool completed;
@@ -44,12 +45,17 @@ namespace GeometryBoxMaze
                 sr.color = new Color(0.25f, 1f, 0.55f, 0.45f);
                 sr.sortingOrder = 5;
                 pulseRing = ringObj.transform;
+                pulseRingRenderer = sr;
+            }
+            else if (pulseRing != null)
+            {
+                pulseRingRenderer = pulseRing.GetComponent<SpriteRenderer>();
             }
         }
 
         private void Update()
         {
-            if (pulseRing != null)
+            if (pulseRing != null && !completed)
             {
                 float s = 1.15f + Mathf.PingPong(Time.unscaledTime * 0.7f, 0.35f);
                 pulseRing.localScale = new Vector3(s, s, 1f);
@@ -67,6 +73,8 @@ namespace GeometryBoxMaze
             if (dist <= goalRadius * 0.78f)
             {
                 completed = true;
+                if (pulseRing != null) pulseRing.localScale = new Vector3(1.1f, 1.1f, 1f);
+                if (pulseRingRenderer != null) pulseRingRenderer.color = new Color(1f, 0.88f, 0.25f, 0.26f);
                 onGoalReached?.Invoke(ball, transform.position);
             }
         }

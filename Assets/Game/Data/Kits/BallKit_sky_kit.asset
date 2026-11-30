@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   kitId: sky_kit
   kitName: Sky High
-  kitIcon: {fileID: 0}
+  kitIcon: {fileID: 21300000, guid: 8a28e056af5a31049934700a840432eb, type: 3}
   ballTiers:
   - {fileID: 11400000, guid: bc9c4048cf8cfaf46a2f27ee76a6a79b, type: 2}
   - {fileID: 11400000, guid: f51c0d66db443044695593f0784f4cbe, type: 2}

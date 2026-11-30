@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Apple
   radius: 0.95
   ballColor: {r: 0.3, g: 0.85, b: 0.3, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 4e96f469ef431854090001bef10fb6ef, type: 3}
   scoreValue: 16
   mass: 1.9
   bounciness: 0.2

@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Plum
   radius: 0.5
   ballColor: {r: 0.65, g: 0.25, b: 0.85, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: a9216ede8efee6d408f2b17c74af96da, type: 3}
   scoreValue: 4
   mass: 1
   bounciness: 0.2

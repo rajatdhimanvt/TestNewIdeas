@@ -16,7 +16,7 @@ MonoBehaviour:
   ballName: Star
   radius: 1.6
   ballColor: {r: 1, g: 0.85, b: 0.1, a: 1}
-  ballSprite: {fileID: 0}
+  ballSprite: {fileID: 21300000, guid: 8a28e056af5a31049934700a840432eb, type: 3}
   scoreValue: 64
   mass: 3.5
   bounciness: 0.2

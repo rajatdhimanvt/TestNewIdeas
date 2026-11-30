@@ -39,6 +39,11 @@ namespace GeometryBoxMaze.Editor
             WriteAndConfigure("Circle_Soft.png", CreateCircleTexture(96), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("UI_Card_9Slice.png", CreateUICardTexture(128, 26f, false), new Vector4(28, 28, 28, 28), FilterMode.Bilinear);
             WriteAndConfigure("UI_Button_9Slice.png", CreateUICardTexture(128, 26f, true), new Vector4(26, 26, 26, 26), FilterMode.Bilinear);
+            WriteAndConfigure("Acrylic_Lid_Glare.png", CreateAcrylicLidTexture(512), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Magnet_Tile.png", CreateMagnetTexture(128), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Compass_Pendulum.png", CreateCompassPendulumTexture(96, 256), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Speed_Strip.png", CreateSpeedStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear);
+            WriteAndConfigure("Sticky_Strip.png", CreateStickyStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear);
 
             AssetDatabase.Refresh();
         }
@@ -744,6 +749,213 @@ namespace GeometryBoxMaze.Editor
                 if (d < minD) minD = d;
             }
             return minD;
+        }
+
+        private static Texture2D CreateAcrylicLidTexture(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1);
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)(size - 1);
+                    float diag = u * 0.78f + (1f - v) * 0.62f;
+
+                    // Two soft diagonal plastic reflections like a real transparent geometry-box lid
+                    float band1 = Mathf.Exp(-Mathf.Pow((diag - 0.56f) / 0.085f, 2f)) * 0.17f;
+                    float band2 = Mathf.Exp(-Mathf.Pow((diag - 0.78f) / 0.036f, 2f)) * 0.13f;
+
+                    // Crisp inner plastic bevel rim highlight
+                    float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
+                    float rim = (edge < 0.025f) ? Mathf.SmoothStep(0.025f, 0f, edge) * 0.24f : 0f;
+
+                    float corner = Mathf.Exp(-((u - 0.14f) * (u - 0.14f) + (1f - v - 0.14f) * (1f - v - 0.14f)) / 0.03f) * 0.12f;
+                    float a = Mathf.Clamp01(band1 + band2 + rim + corner);
+                    tex.SetPixel(x, y, new Color(0.94f, 0.98f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        private static Texture2D CreateMagnetTexture(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float half = size * 0.5f;
+            float outerR = size * 0.36f;
+            float innerR = size * 0.17f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f - half;
+                    float py = y + 0.5f - half;
+
+                    // U-shape horseshoe magnet opening upward (+Y)
+                    float dArc = Mathf.Abs(new Vector2(px, py).magnitude - (outerR + innerR) * 0.5f) - (outerR - innerR) * 0.5f;
+                    bool inLowerArc = py <= 0f;
+                    float dLeftLeg = Mathf.Max(Mathf.Abs(px + (outerR + innerR) * 0.5f) - (outerR - innerR) * 0.5f, Mathf.Abs(py - size * 0.14f) - size * 0.16f);
+                    float dRightLeg = Mathf.Max(Mathf.Abs(px - (outerR + innerR) * 0.5f) - (outerR - innerR) * 0.5f, Mathf.Abs(py - size * 0.14f) - size * 0.16f);
+                    float sdf = inLowerArc ? dArc : Mathf.Min(dLeftLeg, dRightLeg);
+
+                    float alpha = Mathf.Clamp01(0.5f - sdf * 0.8f);
+                    if (alpha <= 0.001f)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    Color col;
+                    if (py > size * 0.14f)
+                    {
+                        // Silver-steel pole tips
+                        col = new Color(0.84f, 0.90f, 0.96f, alpha);
+                    }
+                    else
+                    {
+                        bool isBlueSide = px > 0f && py > -size * 0.12f;
+                        col = isBlueSide
+                            ? new Color(0.18f, 0.46f, 0.92f, alpha)
+                            : new Color(0.88f, 0.20f, 0.22f, alpha);
+                    }
+
+                    float ridge = Mathf.Clamp01(1f - Mathf.Abs(sdf + 5f) * 0.12f);
+                    col = Color.Lerp(col, Color.white, ridge * 0.24f);
+                    col.a = alpha;
+                    tex.SetPixel(x, y, col);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        private static Texture2D CreateCompassPendulumTexture(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            float cx = w * 0.5f;
+
+            for (int y = 0; y < h; y++)
+            {
+                float v = y / (float)(h - 1); // 1 = pivot top, 0 = tip bottom
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = Mathf.Abs(x + 0.5f - cx);
+                    Color px = Color.clear;
+
+                    if (v > 0.78f)
+                    {
+                        float r = w * 0.30f;
+                        float dist = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, h * 0.88f));
+                        float a = Mathf.Clamp01(0.5f - (dist - r) * 0.85f);
+                        if (a > 0.001f)
+                        {
+                            float hi = Mathf.Clamp01(1f - ((x + 0.5f) - (cx - r * 0.4f)) / w);
+                            px = Color.Lerp(new Color(0.12f, 0.46f, 0.86f, a), new Color(0.45f, 0.82f, 1f, a), hi * 0.55f);
+                            if (dist < w * 0.11f) px = new Color(0.86f, 0.91f, 0.96f, a);
+                            px.a = a;
+                        }
+                    }
+                    else if (v < 0.16f)
+                    {
+                        float r = w * 0.24f;
+                        float dist = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, h * 0.10f));
+                        float a = Mathf.Clamp01(0.5f - (dist - r) * 0.85f);
+                        if (a > 0.001f)
+                        {
+                            px = new Color(1f, 0.56f, 0.16f, a);
+                        }
+                    }
+                    else
+                    {
+                        float halfLeg = Mathf.Lerp(w * 0.13f, w * 0.21f, (v - 0.16f) / 0.62f);
+                        float a = Mathf.Clamp01(0.5f - (dx - halfLeg) * 0.85f);
+                        if (a > 0.001f)
+                        {
+                            float spec = Mathf.Clamp01(1f - Mathf.Abs((x + 0.5f) - (cx - halfLeg * 0.35f)) / (halfLeg + 1f));
+                            px = Color.Lerp(new Color(0.62f, 0.68f, 0.76f, a), new Color(0.95f, 0.98f, 1f, a), spec * 0.75f);
+                            px.a = a;
+                        }
+                    }
+
+                    tex.SetPixel(x, y, px);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        private static Texture2D CreateSpeedStripTexture(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float half = size * 0.5f;
+            float corner = 16f;
+            Vector2 ext = new Vector2(half - corner - 2f, half - corner - 2f);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f - half, y + 0.5f - half);
+                    Vector2 q = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y)) - ext;
+                    float sdf = Mathf.Sqrt(Mathf.Max(q.x, 0f) * Mathf.Max(q.x, 0f) + Mathf.Max(q.y, 0f) * Mathf.Max(q.y, 0f))
+                                + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - corner;
+                    float alpha = Mathf.Clamp01(0.5f - sdf * 0.85f);
+                    if (alpha <= 0.001f)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    float u = x / (float)(size - 1);
+                    float v = Mathf.Abs(y / (float)(size - 1) - 0.5f) * 2f;
+                    float chevPhase = Mathf.Repeat((u - 0.10f) * 3.0f - v * 0.65f, 1f);
+                    bool inChev = u > 0.14f && u < 0.88f && v < 0.65f && chevPhase < 0.28f;
+
+                    Color baseCol = new Color(0.14f, 0.78f, 0.98f, 0.42f);
+                    if (sdf > -4f) baseCol = new Color(0.45f, 0.94f, 1f, 0.82f);
+                    else if (inChev) baseCol = new Color(0.76f, 0.98f, 1f, 0.86f);
+                    baseCol.a *= alpha;
+                    tex.SetPixel(x, y, baseCol);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        private static Texture2D CreateStickyStripTexture(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float half = size * 0.5f;
+            float corner = 18f;
+            Vector2 ext = new Vector2(half - corner - 2f, half - corner - 2f);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f - half, y + 0.5f - half);
+                    Vector2 q = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y)) - ext;
+                    float sdf = Mathf.Sqrt(Mathf.Max(q.x, 0f) * Mathf.Max(q.x, 0f) + Mathf.Max(q.y, 0f) * Mathf.Max(q.y, 0f))
+                                + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - corner;
+                    float alpha = Mathf.Clamp01(0.5f - sdf * 0.85f);
+                    if (alpha <= 0.001f)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    float wave = Mathf.Sin(x * 0.34f) * Mathf.Cos(y * 0.34f);
+                    Color baseCol = new Color(0.96f, 0.68f, 0.14f, 0.48f);
+                    if (sdf > -4f) baseCol = new Color(1f, 0.84f, 0.35f, 0.82f);
+                    else if (wave > 0.45f) baseCol = new Color(0.82f, 0.46f, 0.06f, 0.66f);
+                    baseCol.a *= alpha;
+                    tex.SetPixel(x, y, baseCol);
+                }
+            }
+            tex.Apply();
+            return tex;
         }
     }
 }
