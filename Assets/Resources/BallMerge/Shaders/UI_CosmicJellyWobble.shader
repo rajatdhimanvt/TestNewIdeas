@@ -5,32 +5,49 @@ Shader "BallMerge/UI/CosmicJellyWobble"
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
 
-        [Header(Liquid Jelly Wobble)]
-        _WobbleAmp ("Wobble Amplitude", Range(0.0, 0.06)) = 0.014
-        _WobbleSpeed ("Wobble Speed", Range(0.2, 12.0)) = 3.2
-        _SquishAmount ("Landing Squish", Range(-0.25, 0.25)) = 0.0
+        [Header(Vertex SoftBody Physics)]
         _CustomTime ("Unscaled Time", Float) = 0.0
+        _RectSize ("Canvas Rect Size (XY)", Vector) = (696, 730, 0, 0)
+        _SquishAmount ("Belly Cushion Squish", Range(-0.35, 0.35)) = 0.0
+        _SwayLean ("Spine Sway Lean (px)", Range(-60.0, 60.0)) = 0.0
+        _EarPerkL ("Left Ear Perk (px)", Range(-25.0, 35.0)) = 0.0
+        _EarPerkR ("Right Ear Perk (px)", Range(-25.0, 35.0)) = 0.0
 
-        [Header(Cosmic Jelly Caustics and Rim)]
-        _AuroraColor ("Aurora Shimmer Color", Color) = (0.35, 0.85, 1.0, 1.0)
-        _RimGlowColor ("Rim Glow Color", Color) = (0.85, 0.60, 1.0, 1.0)
-        _CausticStrength ("Caustic Shimmer", Range(0.0, 0.8)) = 0.20
-        _RimStrength ("Inner Rim Glow", Range(0.0, 1.0)) = 0.36
-        _SparkleStrength ("Sparkle Glint", Range(0.0, 1.0)) = 0.34
-        _ThemeTintMix ("Theme Tint Influence", Range(0.0, 0.5)) = 0.14
-        _InteriorAlpha ("Jelly Interior Opacity", Range(0.2, 1.0)) = 0.68
-        _OutlineAlpha ("Outline and Highlight Opacity", Range(0.2, 1.0)) = 0.88
+        [Header(Interactive Touch Poke Deformation)]
+        _PokeUV ("Poke UV (XY)", Vector) = (0.5, 0.5, 0, 0)
+        _PokeForce ("Poke Depth (px)", Range(-45.0, 45.0)) = 0.0
+        _PokeRipple ("Poke Ripple Amp", Range(0.0, 0.04)) = 0.0
+        _PokePhase ("Poke Ripple Phase", Float) = 0.0
+        _PokeGlow ("Poke Bioluminescence", Range(0.0, 1.0)) = 0.0
 
-        [Header(Tap Ripple Wave)]
-        _RippleStrength ("Tap Ripple Strength", Range(0.0, 0.05)) = 0.0
-        _RipplePhase ("Tap Ripple Phase", Float) = 0.0
+        [Header(Tail Spline Mode)]
+        _IsTailMode ("Is Tail Pass (0/1)", Float) = 0.0
+        _TailSpeed ("Tail Wave Speed", Float) = 1.9
+        _TailAmp ("Tail Wave Amplitude (px)", Float) = 18.0
+
+        [Header(Internal Parallax Cosmos and Translucency)]
+        _AuroraColor ("Aurora Color", Color) = (0.28, 0.88, 1.0, 1.0)
+        _RimGlowColor ("Iridescent Rim Color", Color) = (0.86, 0.52, 1.0, 1.0)
+        _ParallaxOffset ("Cosmos Parallax UV", Vector) = (0, 0, 0, 0)
+        _CausticStrength ("Nebula Glow Strength", Range(0.0, 1.0)) = 0.34
+        _RimStrength ("Fresnel Rim Glow", Range(0.0, 1.2)) = 0.45
+        _SparkleStrength ("Cosmos Star Sparkle", Range(0.0, 1.2)) = 0.45
+        _InteriorAlpha ("Jelly Interior Opacity", Range(0.15, 1.0)) = 0.72
+        _OutlineAlpha ("Outline & Face Opacity", Range(0.2, 1.0)) = 0.94
+
+        [Header(GPU Analytical SDF Face)]
+        _ShowFace ("Render SDF Face (0/1)", Float) = 1.0
+        _GazeOffset ("Eye Gaze UV Offset", Vector) = (0, 0, 0, 0)
+        _BlinkL ("Left Eye Blink/Wink (0..1)", Range(0.0, 1.0)) = 0.0
+        _BlinkR ("Right Eye Blink/Wink (0..1)", Range(0.0, 1.0)) = 0.0
+        _HappySmile ("Happy Tongue/Blush (0..1)", Range(0.0, 1.0)) = 0.0
+        _WhiskerFlex ("Whisker Flex Offset", Range(-0.025, 0.025)) = 0.0
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
         _StencilOp ("Stencil Operation", Float) = 0
         _StencilWriteMask ("Stencil Write Mask", Float) = 255
         _StencilReadMask ("Stencil Read Mask", Float) = 255
-
         _ColorMask ("Color Mask", Float) = 15
         [Toggle(UNITY_UI_ALPHACLIP)] _UseUIAlphaClip ("Use Alpha Clip", Float) = 0
     }
@@ -64,11 +81,11 @@ Shader "BallMerge/UI/CosmicJellyWobble"
 
         Pass
         {
-            Name "CosmicJelly"
+            Name "CosmicJellySoftBody"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma target 2.0
+            #pragma target 3.0
 
             #include "UnityCG.cginc"
             #include "UnityUI.cginc"
@@ -95,7 +112,6 @@ Shader "BallMerge/UI/CosmicJellyWobble"
             };
 
             sampler2D _MainTex;
-            float4 _MainTex_TexelSize;
             fixed4 _Color;
             fixed4 _TextureSampleAdd;
             float4 _ClipRect;
@@ -104,22 +120,81 @@ Shader "BallMerge/UI/CosmicJellyWobble"
             float _UIMaskSoftnessY;
             int _UIVertexColorAlwaysGammaSpace;
 
-            float _WobbleAmp;
-            float _WobbleSpeed;
-            float _SquishAmount;
             float _CustomTime;
+            float4 _RectSize;
+            float _SquishAmount;
+            float _SwayLean;
+            float _EarPerkL;
+            float _EarPerkR;
+
+            float4 _PokeUV;
+            float _PokeForce;
+            float _PokeRipple;
+            float _PokePhase;
+            float _PokeGlow;
+
+            float _IsTailMode;
+            float _TailSpeed;
+            float _TailAmp;
 
             fixed4 _AuroraColor;
             fixed4 _RimGlowColor;
+            float4 _ParallaxOffset;
             float _CausticStrength;
             float _RimStrength;
             float _SparkleStrength;
-            float _ThemeTintMix;
             float _InteriorAlpha;
             float _OutlineAlpha;
 
-            float _RippleStrength;
-            float _RipplePhase;
+            float _ShowFace;
+            float4 _GazeOffset;
+            float _BlinkL;
+            float _BlinkR;
+            float _HappySmile;
+            float _WhiskerFlex;
+
+            // Signed distance to a smooth rounded-cap circular arc centered at origin around +Y
+            float sdArc(float2 p, float2 sca, float2 scb, float ra, float rb)
+            {
+                p = mul(float2x2(sca.x, sca.y, -sca.y, sca.x), p);
+                p.x = abs(p.x);
+                return ((scb.y * p.x > scb.x * p.y) ? length(p - scb * ra) : abs(length(p) - ra)) - rb;
+            }
+
+            // Exact Euclidean distance to curved segment
+            float sdSegment(float2 p, float2 a, float2 b)
+            {
+                float2 pa = p - a;
+                float2 ba = b - a;
+                float h = clamp(dot(pa, ba) / max(1e-5, dot(ba, ba)), 0.0, 1.0);
+                return length(pa - ba * h);
+            }
+
+            // Procedural multi-scale hash for crisp deep starfield inside the belly
+            float hash21(float2 p)
+            {
+                p = frac(p * float2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return frac(p.x * p.y);
+            }
+
+            float starLayer(float2 uv, float scale, float twinkleTime)
+            {
+                float2 gv = frac(uv * scale) - 0.5;
+                float2 id = floor(uv * scale);
+                float n = hash21(id);
+                if (n < 0.72) return 0.0;
+
+                float2 offs = float2(frac(n * 34.5) - 0.5, frac(n * 71.2) - 0.5) * 0.55;
+                float d = length(gv - offs);
+                float size = lerp(0.035, 0.095, frac(n * 19.3));
+                float pulse = 0.55 + 0.45 * sin(twinkleTime * (1.8 + n * 2.5) + n * 18.0);
+                float core = smoothstep(size, 0.0, d);
+                // Tiny diamond cross glint on brighter stars
+                float crossRay = max(0.0, 1.0 - abs(gv.x - offs.x) * 32.0) * max(0.0, 1.0 - abs(gv.y - offs.y) * 9.0)
+                               + max(0.0, 1.0 - abs(gv.y - offs.y) * 32.0) * max(0.0, 1.0 - abs(gv.x - offs.x) * 9.0);
+                return (core + crossRay * step(0.89, n) * 0.65) * pulse;
+            }
 
             v2f vert(appdata_t v)
             {
@@ -127,16 +202,64 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
 
-                float4 vPosition = UnityObjectToClipPos(v.vertex);
-                OUT.worldPosition = v.vertex;
+                float t = _CustomTime;
+                float2 uv = v.texcoord;
+                float4 pos = v.vertex;
+
+                if (_IsTailMode > 0.5)
+                {
+                    // Traveling fluid S-curve cat-tail spline anchored strictly at bottom-left hip root
+                    float anchorPin = saturate((uv.y - 0.05) * 1.15);
+                    float tailBend = pow(anchorPin, 1.45);
+                    float wave = sin(t * _TailSpeed - uv.y * 2.95) * _TailAmp * tailBend;
+                    float secondaryCurl = cos(t * (_TailSpeed * 0.5) + uv.y * 1.8) * (_TailAmp * 0.22) * tailBend;
+                    pos.x += wave + secondaryCurl;
+                    pos.y += -abs(wave) * 0.14 * tailBend;
+                }
+                else
+                {
+                    // Bottom paws pinned smoothly on ground (v <= 0.09 stays anchored)
+                    float heightFactor = smoothstep(0.07, 0.88, uv.y);
+
+                    // Organic soft belly squish bulge (volume-preserving radial curve along height)
+                    float bellyBell = sin(saturate((uv.y - 0.04) * 1.08) * 3.14159);
+                    float centerDx = uv.x - 0.491;
+                    pos.x += -centerDx * _SquishAmount * bellyBell * _RectSize.x * 0.42;
+                    pos.y += (uv.y - 0.07) * _SquishAmount * _RectSize.y * 0.28;
+
+                    // Quadratic soft-spine lean / breath sway (never stiff linear cutout rotation!)
+                    float swayCurve = pow(heightFactor, 1.38);
+                    pos.x += _SwayLean * swayCurve;
+                    pos.y += -abs(_SwayLean) * 0.09 * swayCurve;
+
+                    // Independent vertex ear perks centered cleanly at measured ear UVs (0.280, 0.90) & (0.702, 0.90)
+                    float2 dEarL = (uv - float2(0.280, 0.895)) / float2(0.14, 0.16);
+                    float2 dEarR = (uv - float2(0.702, 0.895)) / float2(0.14, 0.16);
+                    float wEarL = exp(-dot(dEarL, dEarL) * 1.45);
+                    float wEarR = exp(-dot(dEarR, dEarR) * 1.45);
+                    pos.y += wEarL * _EarPerkL + wEarR * _EarPerkR;
+                    pos.x += (-wEarL * _EarPerkL + wEarR * _EarPerkR) * 0.35;
+
+                    // Interactive silicone jelly dent & bulge around user tap/drag coordinate!
+                    float2 toVert = (uv - _PokeUV.xy);
+                    float distPoke = length(toVert) + 1e-4;
+                    float pokeInfluence = exp(-distPoke * distPoke * 18.0) * heightFactor;
+                    float rippleWave = sin(distPoke * 22.0 - _PokePhase) * _PokeRipple * _RectSize.x * 0.45 * exp(-distPoke * 3.2) * heightFactor;
+                    float2 dirPoke = toVert / distPoke;
+                    // Indent gently downward/inward around finger point like soft marshmallow
+                    pos.xy += dirPoke * (_PokeForce * 0.65 * pokeInfluence + rippleWave);
+                    pos.y += _PokeForce * 0.55 * pokeInfluence;
+                }
+
+                float4 vPosition = UnityObjectToClipPos(pos);
+                OUT.worldPosition = pos;
                 OUT.vertex = vPosition;
 
                 float2 pixelSize = vPosition.w;
                 pixelSize /= abs(mul((float2x2)UNITY_MATRIX_P, _ScreenParams.xy));
-
                 float4 clampedRect = clamp(_ClipRect, -2e10, 2e10);
-                OUT.texcoord = TRANSFORM_TEX(v.texcoord, _MainTex);
-                OUT.mask = half4(v.vertex.xy * 2.0 - clampedRect.xy - clampedRect.zw,
+                OUT.texcoord = TRANSFORM_TEX(uv, _MainTex);
+                OUT.mask = half4(pos.xy * 2.0 - clampedRect.xy - clampedRect.zw,
                                  0.25 / (0.25 * half2(_UIMaskSoftnessX, _UIMaskSoftnessY) + abs(pixelSize.xy)));
 
                 if (_UIVertexColorAlwaysGammaSpace && !IsGammaSpace())
@@ -149,71 +272,161 @@ Shader "BallMerge/UI/CosmicJellyWobble"
 
             fixed4 frag(v2f IN) : SV_Target
             {
-                float t = _CustomTime > 0.001 ? _CustomTime : _Time.y;
+                float t = _CustomTime;
                 float2 uv = IN.texcoord;
 
-                // Smooth, cohesive gelatin cushion sway (low spatial frequency so ears/face never ripple weirdly)
-                float hWeight = smoothstep(0.10, 0.82, uv.y);
-                float centerX = uv.x - 0.5;
-                float centerY = uv.y - 0.45;
+                // Subtle fragment ripple from touch point to enrich soft-body skin wave
+                float2 pokeVec = uv - _PokeUV.xy;
+                float pokeDist = length(pokeVec) + 1e-4;
+                float fragRipple = sin(pokeDist * 26.0 - _PokePhase) * _PokeRipple * 0.42 * exp(-pokeDist * 3.4);
+                float2 sampleUV = uv + (pokeVec / pokeDist) * fragRipple;
 
-                // Cohesive pendulum/jelly cushion shift across height rather than jagged S-waves
-                float waveX = sin(uv.y * 1.8 - t * _WobbleSpeed) * _WobbleAmp * hWeight;
-                float waveY = cos(uv.x * 1.3 + t * (_WobbleSpeed * 0.78)) * (_WobbleAmp * 0.45) * hWeight;
-
-                // Volume-preserving plush belly squish
-                float bellyWeight = sin(saturate(uv.y) * 3.14159);
-                float squishX = -centerX * _SquishAmount * bellyWeight * 0.95;
-                float squishY = (0.45 - uv.y) * _SquishAmount * 0.55;
-
-                // Soft concentric tap ripple through belly
-                float2 dVec = float2(centerX, centerY);
-                float dLen = length(dVec) + 1e-4;
-                float ripple = sin(dLen * 16.0 - _RipplePhase) * _RippleStrength * exp(-dLen * 2.8);
-                float2 rippleOffset = (dVec / dLen) * ripple;
-
-                float2 warpedUV = uv + float2(waveX + squishX, waveY + squishY) + rippleOffset;
-
-                // Clamp cleanly and discard out-of-bounds UV bleed
-                half outMask = step(0.0, warpedUV.x) * step(warpedUV.x, 1.0) * step(0.0, warpedUV.y) * step(warpedUV.y, 1.0);
-                half4 tex = (tex2D(_MainTex, saturate(warpedUV)) + _TextureSampleAdd);
+                half outMask = step(0.0, sampleUV.x) * step(sampleUV.x, 1.0) * step(0.0, sampleUV.y) * step(sampleUV.y, 1.0);
+                half4 tex = (tex2D(_MainTex, saturate(sampleUV)) + _TextureSampleAdd);
                 tex.a *= outMask;
 
-                // Luminance mask distinguishes dark comic ink outline (#2C140C) from translucent jelly body
                 float lum = dot(tex.rgb, float3(0.299, 0.587, 0.114));
                 float bodyInterior = smoothstep(0.18, 0.42, lum) * smoothstep(0.25, 0.65, tex.a);
                 float sparkleZone = smoothstep(0.76, 0.96, lum) * bodyInterior;
 
-                // Subtle Theme color tint blend on translucent interior
-                fixed3 tintedInterior = lerp(tex.rgb, tex.rgb * (0.68 + 0.52 * IN.color.rgb), _ThemeTintMix * bodyInterior);
+                fixed3 col = tex.rgb;
 
-                // Slow flowing liquid galaxy caustics swirling in the lower translucent jelly
-                float causticA = sin(warpedUV.x * 10.0 + t * 0.95 + sin(warpedUV.y * 6.0 - t * 0.72));
-                float causticB = cos(warpedUV.y * 9.0 - t * 0.85 + cos(warpedUV.x * 6.5 + t * 0.65));
-                float caustic = saturate((causticA * causticB) * 0.5 + 0.35);
-                caustic = pow(caustic, 2.2) * bodyInterior * saturate(1.12 - warpedUV.y * 1.08);
-                tintedInterior += _AuroraColor.rgb * (caustic * _CausticStrength);
+                // ------------------------------------------------------------------
+                // 1. INTERNAL PARALLAX COSMIC NEBULA & DEEP STARFIELD (Inside Belly)
+                // ------------------------------------------------------------------
+                if (_IsTailMode < 0.5)
+                {
+                    // Smooth gradient isolating lower-to-mid cosmic belly without clouding upper face skin
+                    float bellyMask = smoothstep(0.58, 0.26, sampleUV.y) * bodyInterior;
 
-                // Soft inner Fresnel-like silhouette rim glow
-                float2 px = float2(0.008, 0.008);
-                float aL = tex2D(_MainTex, saturate(warpedUV - float2(px.x, 0))).a;
-                float aR = tex2D(_MainTex, saturate(warpedUV + float2(px.x, 0))).a;
-                float aD = tex2D(_MainTex, saturate(warpedUV - float2(0, px.y))).a;
-                float aU = tex2D(_MainTex, saturate(warpedUV + float2(0, px.y))).a;
-                float edgeGrad = saturate(1.0 - min(min(aL, aR), min(aD, aU)));
-                float rimMask = edgeGrad * bodyInterior;
-                tintedInterior += _RimGlowColor.rgb * (rimMask * _RimStrength);
+                    // Dual parallax aurora nebula bands flowing deep inside the glass belly
+                    float2 nebulaUV1 = sampleUV + _ParallaxOffset.xy * 0.055;
+                    float2 nebulaUV2 = sampleUV + _ParallaxOffset.xy * 0.105;
 
-                // Gentle twinkling glints across golden stars & galaxy highlights inside the belly
-                float twinkleWave = 0.5 + 0.5 * sin(t * 2.8 + warpedUV.x * 17.0 + warpedUV.y * 21.0);
-                float highlightZone = smoothstep(0.68, 0.92, lum) * bodyInterior;
-                tintedInterior += fixed3(1.0, 0.94, 0.68) * (highlightZone * pow(twinkleWave, 3.0) * _SparkleStrength);
+                    float flowA = sin(nebulaUV1.x * 8.5 + t * 0.55 + sin(nebulaUV1.y * 5.2 - t * 0.42));
+                    float flowB = cos(nebulaUV1.y * 7.8 - t * 0.48 + cos(nebulaUV1.x * 6.0 + t * 0.36));
+                    float nebulaDensity = pow(saturate((flowA * flowB) * 0.5 + 0.42), 1.8) * bellyMask;
+                    col += _AuroraColor.rgb * (nebulaDensity * _CausticStrength);
 
-                // Glass-jelly translucent backdrop: creamy body lets cosmic menu show gently through while stars/rim stay clear
-                float interiorFade = lerp(_OutlineAlpha, _InteriorAlpha, bodyInterior);
-                interiorFade = lerp(interiorFade, _OutlineAlpha, saturate(rimMask * 0.75 + sparkleZone * 0.8));
+                    // 2 parallax twinkling cosmic star layers deep behind the belly surface
+                    float starsFar = starLayer(nebulaUV1 * float2(0.9536, 1.0), 11.0, t) * 0.65;
+                    float starsNear = starLayer(nebulaUV2 * float2(0.9536, 1.0) + 0.37, 7.5, t * 1.2) * 0.90;
+                    fixed3 starTint = lerp(_AuroraColor.rgb, fixed3(1.0, 0.95, 0.72), 0.55);
+                    col += starTint * ((starsFar + starsNear) * bellyMask * _SparkleStrength);
+                }
 
-                half4 finalColor = half4(tintedInterior, tex.a * IN.color.a * interiorFade);
+                // ------------------------------------------------------------------
+                // 2. IRIDESCENT FRESNEL SILHOUETTE RIM + BIOLUMINESCENT TOUCH BLOOM
+                // ------------------------------------------------------------------
+                float2 px = float2(0.0085, 0.0085);
+                float aL = tex2D(_MainTex, saturate(sampleUV - float2(px.x, 0))).a;
+                float aR = tex2D(_MainTex, saturate(sampleUV + float2(px.x, 0))).a;
+                float aD = tex2D(_MainTex, saturate(sampleUV - float2(0, px.y))).a;
+                float aU = tex2D(_MainTex, saturate(sampleUV + float2(0, px.y))).a;
+                float rimMask = saturate(1.0 - min(min(aL, aR), min(aD, aU))) * bodyInterior;
+
+                // Soap-bubble cyan <-> magenta rim shimmer travelling around silhouette
+                float rimShift = 0.5 + 0.5 * sin(atan2(sampleUV.y - 0.48, sampleUV.x - 0.49) * 2.0 + t * 0.85);
+                fixed3 iridRim = lerp(_AuroraColor.rgb, _RimGlowColor.rgb, rimShift);
+                col += iridRim * (rimMask * _RimStrength);
+
+                // Twinkling built-in golden belly stars
+                float starTwinkle = 0.5 + 0.5 * sin(t * 2.4 + sampleUV.x * 16.0 + sampleUV.y * 19.0);
+                col += fixed3(1.0, 0.94, 0.68) * (sparkleZone * pow(starTwinkle, 3.0) * _SparkleStrength * 0.65);
+
+                // Bioluminescent touch bloom around tap point
+                float bloom = exp(-pokeDist * pokeDist * 24.0) * _PokeGlow * bodyInterior;
+                col += lerp(_AuroraColor.rgb, fixed3(1.0, 0.92, 0.62), 0.35) * (bloom * 0.62);
+
+                // ------------------------------------------------------------------
+                // 3. ANALYTICAL GPU SDF CAT FACE (Eyes, Happy ^ Wink, :3, Tongue, Whiskers)
+                // ------------------------------------------------------------------
+                float whiskerAlpha = 0.0;
+                float faceInkMask = 0.0;
+
+                if (_IsTailMode < 0.5 && _ShowFace > 0.5)
+                {
+                    fixed3 inkCol = fixed3(44.0 / 255.0, 20.0 / 255.0, 12.0 / 255.0);
+                    const float centerX = 0.491;
+
+                    // Soft internal rosy cheek blush
+                    float2 bLP = (sampleUV - float2(0.308, 0.634)) * float2(0.9536, 1.0) / float2(0.044, 0.024);
+                    float2 bRP = (sampleUV - float2(0.674, 0.634)) * float2(0.9536, 1.0) / float2(0.044, 0.024);
+                    float blush = max(exp(-dot(bLP, bLP) * 1.7), exp(-dot(bRP, bRP) * 1.7)) * lerp(0.38, 0.64, _HappySmile);
+                    col = lerp(col, fixed3(1.0, 0.52, 0.48), blush * bodyInterior);
+
+                    // Left & Right Eyes (smoothly morphs circle + catchlight -> curved ^ arc as blink/happy increases)
+                    float2 gaze = _GazeOffset.xy * float2(0.014, 0.010);
+                    float2 pEyeL = (sampleUV - (float2(0.365, 0.672) + gaze)) * float2(0.9536, 1.0);
+                    float2 pEyeR = (sampleUV - (float2(0.617, 0.672) + gaze)) * float2(0.9536, 1.0);
+
+                    // Open button circles squash gently before closing into ^ arc
+                    float openL = saturate(1.0 - _BlinkL * 1.35);
+                    float openR = saturate(1.0 - _BlinkR * 1.35);
+                    float2 sqL = float2(pEyeL.x, pEyeL.y / max(0.18, lerp(0.18, 1.0, openL)));
+                    float2 sqR = float2(pEyeR.x, pEyeR.y / max(0.18, lerp(0.18, 1.0, openR)));
+
+                    float circleL = (1.0 - smoothstep(0.0230, 0.0265, length(sqL))) * smoothstep(0.0, 0.35, openL);
+                    float circleR = (1.0 - smoothstep(0.0230, 0.0265, length(sqR))) * smoothstep(0.0, 0.35, openR);
+
+                    // Twin white specular eye catchlights
+                    float catchL = (1.0 - smoothstep(0.0050, 0.0082, length(pEyeL - float2(-0.007, 0.008) - gaze * 0.25))) * circleL;
+                    float catchR = (1.0 - smoothstep(0.0050, 0.0082, length(pEyeR - float2(-0.007, 0.008) - gaze * 0.25))) * circleR;
+
+                    // Curved happy ^ wink arcs fading smoothly in when blink > 0.35 (sca = cos,sin identity)
+                    float2 winkSca = float2(1.0, 0.0);
+                    float2 winkScb = float2(sin(1.08), cos(1.08));
+                    float arcL = 1.0 - smoothstep(0.0046, 0.0074, sdArc(pEyeL - float2(0.0, -0.015), winkSca, winkScb, 0.028, 0.0));
+                    float arcR = 1.0 - smoothstep(0.0046, 0.0074, sdArc(pEyeR - float2(0.0, -0.015), winkSca, winkScb, 0.028, 0.0));
+                    float showWinkL = smoothstep(0.32, 0.72, _BlinkL);
+                    float showWinkR = smoothstep(0.32, 0.72, _BlinkR);
+
+                    float finalEyeL = max(circleL, arcL * showWinkL);
+                    float finalEyeR = max(circleR, arcR * showWinkR);
+                    float eyesMask = max(finalEyeL, finalEyeR);
+
+                    // Cute pink tongue peek below center of :3 when happy/celebrating/poked
+                    if (_HappySmile > 0.05)
+                    {
+                        float2 tPt = (sampleUV - float2(centerX, 0.630 - _HappySmile * 0.007)) * float2(0.9536, 1.0);
+                        tPt /= float2(0.018 * (0.4 + 0.6 * _HappySmile), 0.022 * _HappySmile);
+                        float tongue = (1.0 - smoothstep(0.75, 1.02, length(tPt))) * step(tPt.y, 0.25) * _HappySmile;
+                        col = lerp(col, fixed3(1.0, 0.44, 0.56), tongue * 0.92);
+                        // Delicate dark border around peeking tongue
+                        float tongueRim = (smoothstep(0.72, 0.90, length(tPt)) - smoothstep(0.96, 1.15, length(tPt))) * step(tPt.y, 0.2) * _HappySmile;
+                        faceInkMask = max(faceInkMask, tongueRim * 0.85);
+                    }
+
+                    // Classic Pusheen ':3' double U-lobe smile via analytic IQ sdArc (ZERO loops!)
+                    float2 mouthLocal = float2(abs(sampleUV.x - centerX) * 0.9536, sampleUV.y - 0.646);
+                    // Rotate downward around -Y with slight cheeky outward tilt (sca = cos,sin)
+                    float2 mSca = float2(cos(0.06), sin(0.06));
+                    float2 mScb = float2(sin(1.66), cos(1.66));
+                    float dMouth = sdArc(float2(mouthLocal.x - 0.023, -(mouthLocal.y - 0.006)), mSca, mScb, 0.023, 0.0);
+                    float mouthMask = 1.0 - smoothstep(0.0052, 0.0076, dMouth);
+
+                    // Symmetrical cheek whiskers flexing softly with taps/ears
+                    float2 wP = float2(abs(sampleUV.x - centerX) * 0.9536, sampleUV.y);
+                    float wFlex = _WhiskerFlex;
+                    float dwTop = sdSegment(wP, float2(0.312, 0.671), float2(0.422, 0.691 + wFlex));
+                    float dwBot = sdSegment(wP, float2(0.318, 0.641), float2(0.426, 0.625 - wFlex * 0.8));
+                    whiskerAlpha = 1.0 - smoothstep(0.0050, 0.0074, min(dwTop, dwBot));
+
+                    faceInkMask = max(faceInkMask, max(eyesMask, max(mouthMask, whiskerAlpha)));
+                    col = lerp(col, inkCol, faceInkMask);
+                    // Glossy catchlights on top of button eyes
+                    col = lerp(col, fixed3(1.0, 0.99, 0.95), max(catchL, catchR) * (1.0 - showWinkL * step(sampleUV.x, centerX)) * (1.0 - showWinkR * step(centerX, sampleUV.x)));
+                }
+
+                // ------------------------------------------------------------------
+                // 4. COHESIVE GLASS-JELLY TRANSPARENCY COMPOSITE
+                // ------------------------------------------------------------------
+                float combinedRawAlpha = max(tex.a, whiskerAlpha);
+                float crispFeatureMask = saturate(rimMask * 0.72 + sparkleZone * 0.82 + faceInkMask);
+                float effectiveLayerAlpha = lerp(_OutlineAlpha, _InteriorAlpha, bodyInterior);
+                effectiveLayerAlpha = lerp(effectiveLayerAlpha, _OutlineAlpha, crispFeatureMask);
+
+                half4 finalColor = half4(col, combinedRawAlpha * IN.color.a * effectiveLayerAlpha);
 
                 #if UNITY_UI_CLIP_RECT
                 half2 m = saturate((_ClipRect.zw - _ClipRect.xy - abs(IN.mask.xy)) * IN.mask.zw);
