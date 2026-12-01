@@ -724,7 +724,6 @@ public class LevelMapController : MonoBehaviour
                 crt.sizeDelta = new Vector2(82f, 82f);
                 cImg = cObj.AddComponent<Image>();
                 cImg.preserveAspect = true;
-                cImg.raycastTarget = false;
             }
             else
             {
@@ -732,12 +731,112 @@ public class LevelMapController : MonoBehaviour
                 cObj.SetActive(true);
                 cImg = cObj.GetComponent<Image>();
             }
+
+            cImg.raycastTarget = true;
             cImg.sprite = (chestClaimed && chestOpenSprite != null) ? chestOpenSprite : chestClosedSprite;
             cImg.color = Color.white;
+
+            bool canUnlockChest = PlayerDataManager.HasInstance && PlayerDataManager.Instance.CanUnlockMilestoneChest(levelNum);
+            int reqStars = PlayerDataManager.HasInstance ? PlayerDataManager.Instance.GetRequiredStarsForMilestone(levelNum) : levelNum * 2;
+            int earnedStars = PlayerDataManager.HasInstance
+                ? PlayerDataManager.Instance.GetTotalStarsEarned(Mathf.Max(50, PlayerDataManager.Instance.HighestUnlockedLevel))
+                : 0;
+            bool beaten = PlayerDataManager.HasInstance && PlayerDataManager.Instance.HasBeatenLevel(levelNum);
+
+            Button cBtn = cObj.GetComponent<Button>();
+            if (cBtn == null) cBtn = cObj.AddComponent<Button>();
+            cBtn.targetGraphic = cImg;
+            cBtn.onClick.RemoveAllListeners();
+            cBtn.interactable = !chestClaimed;
+
+            int capturedLevel = levelNum;
+            cBtn.onClick.AddListener(() =>
+            {
+                GameEvents.OnPlaySFX?.Invoke("Click");
+                if (canUnlockChest)
+                {
+                    MilestoneChestModal.Show(transform.root, capturedLevel, () => RefreshMap());
+                }
+                else if (!beaten)
+                {
+                    GameEvents.OnShowToast?.Invoke($"Beat Level {capturedLevel} & collect {reqStars} Stars to unlock!");
+                }
+                else
+                {
+                    int needed = Mathf.Max(1, reqStars - earnedStars);
+                    GameEvents.OnShowToast?.Invoke($"Need {needed} more Stars ({earnedStars}/{reqStars}) for Lv.{capturedLevel} Chest!");
+                }
+            });
+
+            // Star threshold pill below chest icon
+            Transform pillTf = cObj.transform.Find("ChestStarPill");
+            GameObject pillObj;
+            TextMeshProUGUI pillTmp;
+            if (pillTf == null)
+            {
+                pillObj = new GameObject("ChestStarPill");
+                pillObj.transform.SetParent(cObj.transform, false);
+                RectTransform prt = pillObj.AddComponent<RectTransform>();
+                prt.anchoredPosition = new Vector2(0f, -44f);
+                prt.sizeDelta = new Vector2(108f, 24f);
+
+                Image pillBg = pillObj.AddComponent<Image>();
+                pillBg.color = new Color(0.06f, 0.08f, 0.14f, 0.94f);
+                pillBg.raycastTarget = false;
+
+                GameObject txtObj = new GameObject("Label");
+                txtObj.transform.SetParent(pillObj.transform, false);
+                RectTransform trt = txtObj.AddComponent<RectTransform>();
+                trt.anchorMin = Vector2.zero;
+                trt.anchorMax = Vector2.one;
+                trt.offsetMin = Vector2.zero;
+                trt.offsetMax = Vector2.zero;
+
+                pillTmp = txtObj.AddComponent<TextMeshProUGUI>();
+                BallMergeUITheme.ApplyFont(pillTmp);
+                pillTmp.fontSize = 14f;
+                pillTmp.fontStyle = FontStyles.Bold;
+                pillTmp.alignment = TextAlignmentOptions.Center;
+                pillTmp.raycastTarget = false;
+            }
+            else
+            {
+                pillObj = pillTf.gameObject;
+                pillObj.SetActive(true);
+                pillTmp = pillObj.GetComponentInChildren<TextMeshProUGUI>(true);
+            }
+
+            if (pillTmp != null)
+            {
+                BallMergeUITheme.ApplyFont(pillTmp);
+                if (chestClaimed)
+                {
+                    pillTmp.text = "CLAIMED";
+                    pillTmp.color = new Color(0.55f, 0.95f, 0.58f, 1f);
+                }
+                else if (canUnlockChest)
+                {
+                    pillTmp.text = $"OPEN! ({reqStars}★)";
+                    pillTmp.color = new Color(1f, 0.88f, 0.22f, 1f);
+                }
+                else
+                {
+                    pillTmp.text = $"{earnedStars}/{reqStars} ★";
+                    pillTmp.color = new Color(1f, 0.72f, 0.35f, 1f);
+                }
+            }
+
+            cObj.transform.DOKill();
+            cObj.transform.localScale = Vector3.one;
+            if (canUnlockChest)
+            {
+                cObj.transform.DOScale(1.1f, 0.55f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(cObj);
+            }
             return;
         }
         else if (chestTf != null)
         {
+            chestTf.DOKill();
             chestTf.gameObject.SetActive(false);
         }
 

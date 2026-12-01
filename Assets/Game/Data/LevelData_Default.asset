@@ -17,6 +17,9 @@ MonoBehaviour:
   winCondition: 0
   targetScore: 0
   maxDrops: 0
+  recipeGoals: []
+  isDailyChallenge: 0
+  dailyChallengeSeed: 0
   levelName: Classic Endless
   dropCooldown: 0.5
   dropHeight: 3.8

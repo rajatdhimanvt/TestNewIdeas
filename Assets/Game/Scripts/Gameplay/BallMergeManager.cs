@@ -162,7 +162,8 @@ public class BallMergeManager : Singleton<BallMergeManager>
                 newBall.transform.DOScale(targetScale, 0.2f).SetEase(Ease.OutBack).SetLink(newBall.gameObject);
             }
 
-            // Trigger score, block merge-shockwave, & pitched audio events
+            // Trigger score, recipe/mission craft, block merge-shockwave, & pitched audio events
+            GameEvents.OnBallCrafted?.Invoke(nextTier);
             GameEvents.OnScoreAdded?.Invoke(nextTier.scoreValue);
             GameEvents.OnScoreAddedAtPosition?.Invoke(nextTier.scoreValue, spawnPosition);
             GameEvents.OnBallsMerged?.Invoke(spawnPosition, nextTier.radius, nextTier.tier);

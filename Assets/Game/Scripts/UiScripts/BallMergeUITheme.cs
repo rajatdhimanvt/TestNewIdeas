@@ -13,6 +13,8 @@ public static class BallMergeUITheme
     private static bool attemptedFontLoad;
     private static Sprite cachedCircleSprite;
     private static Sprite cachedStarSprite;
+    private static Sprite cachedRoundedRectSprite;
+    private static Sprite cachedWhiteSprite;
 
     public static TMP_FontAsset GetFont()
     {
@@ -57,6 +59,44 @@ public static class BallMergeUITheme
         tex.Apply();
         cachedCircleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
         return cachedCircleSprite;
+    }
+
+    public static Sprite GetRoundedRectSprite()
+    {
+        if (cachedRoundedRectSprite != null) return cachedRoundedRectSprite;
+
+        const int size = 32;
+        const int radius = 8;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                int cx = Mathf.Clamp(x, radius, size - 1 - radius);
+                int cy = Mathf.Clamp(y, radius, size - 1 - radius);
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(cx, cy));
+                float alpha = Mathf.Clamp01((radius - d) * 0.85f + 0.5f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+            }
+        }
+
+        tex.Apply();
+        cachedRoundedRectSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(10, 10, 10, 10));
+        return cachedRoundedRectSprite;
+    }
+
+    public static Sprite GetWhiteSprite()
+    {
+        if (cachedWhiteSprite != null) return cachedWhiteSprite;
+        Texture2D tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+        Color[] cols = new Color[16];
+        for (int i = 0; i < cols.Length; i++) cols[i] = Color.white;
+        tex.SetPixels(cols);
+        tex.Apply();
+        cachedWhiteSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f);
+        return cachedWhiteSprite;
     }
 
     public static Sprite GetStarSprite()

@@ -149,6 +149,7 @@ public class DangerLine : MonoBehaviour
         {
             lineRenderer.color = normalColor;
         }
+        GameEvents.OnOverflowWarningUpdated?.Invoke(false, currentTimer, currentTimer);
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -193,16 +194,24 @@ public class DangerLine : MonoBehaviour
             {
                 lineRenderer.color = normalColor;
             }
+            if (isDangerActive)
+            {
+                isDangerActive = false;
+                float limit = levelData != null ? levelData.dangerTimeLimit : 3.0f;
+                GameEvents.OnOverflowWarningUpdated?.Invoke(false, currentTimer, limit);
+            }
             return;
         }
 
         // Check if any settled dropped ball is inside danger zone
         bool hasSettledBallInDanger = HasSettledBallInDanger();
+        float maxLimit = levelData != null ? levelData.dangerTimeLimit : 3.0f;
 
         if (hasSettledBallInDanger)
         {
             isDangerActive = true;
             currentTimer -= Time.deltaTime;
+            GameEvents.OnOverflowWarningUpdated?.Invoke(true, Mathf.Max(0f, currentTimer), maxLimit);
 
             // Animate warning flash on line renderer
             float pulse = Mathf.PingPong(Time.time * 6f, 1f);
@@ -219,8 +228,12 @@ public class DangerLine : MonoBehaviour
         }
         else
         {
+            if (isDangerActive)
+            {
+                isDangerActive = false;
+                GameEvents.OnOverflowWarningUpdated?.Invoke(false, currentTimer, maxLimit);
+            }
             // Recover timer gradually back to limit
-            float maxLimit = levelData != null ? levelData.dangerTimeLimit : 3.0f;
             if (currentTimer < maxLimit)
             {
                 currentTimer = Mathf.MoveTowards(currentTimer, maxLimit, Time.deltaTime * 2f);
@@ -232,7 +245,6 @@ public class DangerLine : MonoBehaviour
             }
             else
             {
-                isDangerActive = false;
                 if (lineRenderer != null)
                 {
                     lineRenderer.color = normalColor;

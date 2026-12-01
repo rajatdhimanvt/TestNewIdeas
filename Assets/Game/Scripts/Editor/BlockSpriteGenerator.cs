@@ -74,6 +74,8 @@ public static class BlockSpriteGenerator
             CreateGravitySwitchSprite("Block_Gravity_Switch.png", 128);
         if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Wind_Fan.png"))
             CreateWindFanSprite("Block_Wind_Fan.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Boss_Monster.png"))
+            CreateBossMonsterSprite("Block_Boss_Monster.png", 128);
         if (!ShouldPreserveCustomArt($"{UI_RESOURCES_FOLDER}/Chest_Closed.png"))
             CreateChestSprite($"{UI_RESOURCES_FOLDER}/Chest_Closed.png", isOpen: false, 160);
         if (!ShouldPreserveCustomArt($"{UI_RESOURCES_FOLDER}/Chest_Open.png"))
@@ -641,6 +643,68 @@ public static class BlockSpriteGenerator
                 else if (border) c = frame;
                 else if (dist < 10f) c = vent;
                 else if (isBlade) c = blade;
+
+                tex.SetPixel(x, y, c);
+            }
+        }
+        SaveAndConfigureSprite(tex, path, size);
+    }
+
+    private static void CreateBossMonsterSprite(string fileName, int size)
+    {
+        string path = $"{SPRITES_FOLDER}/{fileName}";
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Vector2 center = new Vector2(size * 0.5f, size * 0.45f);
+
+        Color bodyDark = new Color(0.45f, 0.12f, 0.68f, 1f);
+        Color bodyBright = new Color(0.76f, 0.24f, 0.94f, 1f);
+        Color crownGold = new Color(1.0f, 0.82f, 0.20f, 1f);
+        Color eyeWhite = new Color(1.0f, 0.96f, 0.96f, 1f);
+        Color pupil = new Color(0.14f, 0.04f, 0.20f, 1f);
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 p = new Vector2(x, y);
+                float dx = (x - center.x) / (size * 0.44f);
+                float dy = (y - center.y) / (size * 0.36f);
+                float distBody = Mathf.Sqrt(dx * dx + dy * dy);
+
+                // Crown / horns at top
+                bool inCrown = y >= size * 0.72f && y <= size * 0.93f && Mathf.Abs(x - center.x) <= size * 0.28f &&
+                               (((x - center.x) > -20f && (x - center.x) < -6f) ||
+                                (Mathf.Abs(x - center.x) <= 7f) ||
+                                ((x - center.x) > 6f && (x - center.x) < 20f));
+
+                if (distBody > 1.0f && !inCrown)
+                {
+                    tex.SetPixel(x, y, Color.clear);
+                    continue;
+                }
+
+                Color c = Color.Lerp(bodyBright, bodyDark, Mathf.Clamp01(distBody * 0.85f));
+                if (distBody > 0.86f && !inCrown) c = bodyDark * 0.72f;
+                c.a = 1f;
+
+                if (inCrown && distBody > 0.85f)
+                {
+                    c = crownGold;
+                }
+
+                // Angry glowing eyes
+                float leftEye = Vector2.Distance(p, new Vector2(size * 0.36f, size * 0.50f));
+                float rightEye = Vector2.Distance(p, new Vector2(size * 0.64f, size * 0.50f));
+                if (leftEye < 11f || rightEye < 11f)
+                {
+                    c = (leftEye < 5f || rightEye < 5f) ? pupil : eyeWhite;
+                }
+
+                // Toothy boss grin
+                if (y >= size * 0.24f && y <= size * 0.34f && Mathf.Abs(x - center.x) < size * 0.22f)
+                {
+                    c = ((x / 10) % 2 == 0 && y > size * 0.29f) ? Color.white : pupil;
+                }
 
                 tex.SetPixel(x, y, c);
             }

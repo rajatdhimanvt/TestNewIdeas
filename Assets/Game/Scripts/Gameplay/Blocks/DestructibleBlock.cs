@@ -66,6 +66,15 @@ public class DestructibleBlock : MonoBehaviour
     private readonly List<Transform> windStreaks = new List<Transform>();
     private readonly List<SpriteRenderer> windStreakRenderers = new List<SpriteRenderer>();
 
+    // Boss Monster state
+    private int bossMinMergeTier = 3;
+    private int bossFreezeIntervalDrops = 3;
+    private int dropsUntilFreeze = 3;
+    private bool bossSubscribed = false;
+    private Transform bossHPFillTf;
+    private float bossHPBarWidth = 1.32f;
+    private TextMeshPro bossBarText;
+
     public BlockDefinitionSO Definition => definition;
     public BlockBehaviorType BehaviorType => behaviorType;
     public int MaxHP => maxHP;
@@ -116,6 +125,7 @@ public class DestructibleBlock : MonoBehaviour
             ? placement.customColor
             : (def != null ? def.baseColor : Color.white);
 
+        SetupBossState(def);
         BuildVisualHierarchy();
         UpdateDamageVisuals();
     }
@@ -229,9 +239,90 @@ public class DestructibleBlock : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (bossSubscribed)
+        {
+            bossSubscribed = false;
+            GameEvents.OnBallDropped -= HandleBossBallDropped;
+        }
         if (Application.isPlaying && behaviorType == BlockBehaviorType.WindZoneFan && ContainerEnvironmentController.HasInstance)
         {
             ContainerEnvironmentController.Instance.UnregisterWindZone(this);
+        }
+    }
+
+    private void SetupBossState(BlockDefinitionSO def)
+    {
+        if (bossSubscribed)
+        {
+            bossSubscribed = false;
+            GameEvents.OnBallDropped -= HandleBossBallDropped;
+        }
+
+        if (behaviorType != BlockBehaviorType.BossMonster) return;
+
+        bossMinMergeTier = def != null ? Mathf.Max(1, def.bossMinMergeTierToDamage) : 3;
+        bossFreezeIntervalDrops = def != null ? Mathf.Max(1, def.bossFreezeIntervalDrops) : 3;
+        dropsUntilFreeze = bossFreezeIntervalDrops;
+
+        if (Application.isPlaying)
+        {
+            bossSubscribed = true;
+            GameEvents.OnBallDropped += HandleBossBallDropped;
+            GameEvents.OnBossUpdated?.Invoke(GetBossDisplayName(), currentHP, maxHP, dropsUntilFreeze);
+        }
+    }
+
+    private string GetBossDisplayName()
+    {
+        return definition != null && !string.IsNullOrEmpty(definition.displayName)
+            ? definition.displayName.ToUpper()
+            : "JELLY BOSS";
+    }
+
+    private void HandleBossBallDropped()
+    {
+        if (!Application.isPlaying || isDestroyed || behaviorType != BlockBehaviorType.BossMonster) return;
+
+        dropsUntilFreeze--;
+        if (dropsUntilFreeze <= 0)
+        {
+            dropsUntilFreeze = bossFreezeIntervalDrops;
+            FreezeClosestActiveBall();
+        }
+
+        UpdateBossBarVisuals();
+        GameEvents.OnBossUpdated?.Invoke(GetBossDisplayName(), currentHP, maxHP, dropsUntilFreeze);
+    }
+
+    private void FreezeClosestActiveBall()
+    {
+        Ball closest = null;
+        float bestDistSqr = float.MaxValue;
+        Vector3 bossPos = transform.position;
+
+        var balls = Ball.ActiveBalls;
+        for (int i = 0; i < balls.Count; i++)
+        {
+            Ball b = balls[i];
+            if (b == null || !b.IsDropped || b.IsMerging || b.IsFrozen) continue;
+
+            float dSqr = (b.GetWorldCenter() - bossPos).sqrMagnitude;
+            if (dSqr < bestDistSqr)
+            {
+                bestDistSqr = dSqr;
+                closest = b;
+            }
+        }
+
+        if (closest != null)
+        {
+            closest.SetFrozen(true);
+            Vector3 targetPos = closest.GetWorldCenter();
+            BlockRuntimeVisuals.SpawnShockwaveRing(bossPos, Mathf.Max(blockSize.x, blockSize.y) * 0.95f, new Color(0.45f, 0.92f, 1f, 0.85f), 0.28f);
+            BlockRuntimeVisuals.SpawnShockwaveRing(targetPos, (closest.Data != null ? closest.Data.radius : 0.45f) * 2.1f, new Color(0.55f, 0.95f, 1f, 0.92f), 0.30f);
+            BlockRuntimeVisuals.SpawnFloatingTag("BOSS FREEZE!", targetPos + Vector3.up * 0.42f, new Color(0.55f, 0.94f, 1f), 4.0f);
+            PlayHitAnimation();
+            GameEvents.OnPlaySFX?.Invoke("BossFreeze");
         }
     }
 
@@ -298,6 +389,13 @@ public class DestructibleBlock : MonoBehaviour
         if (behaviorType == BlockBehaviorType.WindZoneFan && windStreaks.Count > 0)
         {
             AnimateWindZoneVisuals();
+        }
+
+        if (behaviorType == BlockBehaviorType.BossMonster && visualRoot != null && mainRenderer != null)
+        {
+            float breathe = 1f + 0.045f * Mathf.Sin(Time.time * 3.2f);
+            Vector2 animatedSize = new Vector2(blockSize.x * breathe, blockSize.y * (2f - breathe));
+            FitRendererToSize(mainRenderer, animatedSize);
         }
     }
 
@@ -381,6 +479,8 @@ public class DestructibleBlock : MonoBehaviour
         windStreamRoot = null;
         windStreaks.Clear();
         windStreakRenderers.Clear();
+        bossHPFillTf = null;
+        bossBarText = null;
 
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
@@ -463,10 +563,72 @@ public class DestructibleBlock : MonoBehaviour
             BuildAttachedShelf();
         }
 
-        // Crisp world-space HP badge (unrotated & unstretched)
-        if (IsDestructible && (definition == null || definition.showHPBadge))
+        // Crisp world-space HP badge or Boss Monster HP bar
+        if (behaviorType == BlockBehaviorType.BossMonster)
+        {
+            BuildBossHPBar();
+        }
+        else if (IsDestructible && (definition == null || definition.showHPBadge))
         {
             BuildHPBadge();
+        }
+    }
+
+    private void BuildBossHPBar()
+    {
+        bossHPBarWidth = Mathf.Clamp(blockSize.x * 1.18f, 1.15f, 2.2f);
+        float barHeight = 0.20f;
+
+        GameObject barRoot = new GameObject("BossHPBar");
+        barRoot.transform.SetParent(transform, false);
+        barRoot.transform.localPosition = new Vector3(0f, blockSize.y * 0.5f + 0.25f, -0.06f);
+        barRoot.transform.rotation = Quaternion.identity;
+
+        SpriteRenderer bg = barRoot.AddComponent<SpriteRenderer>();
+        bg.sprite = BlockRuntimeVisuals.GetChipSprite();
+        bg.color = new Color(0.08f, 0.07f, 0.14f, 0.92f);
+        bg.sortingOrder = 16;
+        FitRendererToSize(bg, new Vector2(bossHPBarWidth + 0.08f, barHeight + 0.06f));
+
+        GameObject fillAnchor = new GameObject("FillAnchor");
+        fillAnchor.transform.SetParent(transform, false);
+        fillAnchor.transform.localPosition = new Vector3(-bossHPBarWidth * 0.5f, blockSize.y * 0.5f + 0.25f, -0.07f);
+        bossHPFillTf = fillAnchor.transform;
+
+        GameObject fillVis = new GameObject("FillBar");
+        fillVis.transform.SetParent(fillAnchor.transform, false);
+        fillVis.transform.localPosition = new Vector3(bossHPBarWidth * 0.5f, 0f, 0f);
+        SpriteRenderer fillSr = fillVis.AddComponent<SpriteRenderer>();
+        fillSr.sprite = BlockRuntimeVisuals.GetChipSprite();
+        fillSr.color = new Color(0.95f, 0.22f, 0.42f, 1f);
+        fillSr.sortingOrder = 17;
+        FitRendererToSize(fillSr, new Vector2(bossHPBarWidth, barHeight));
+
+        GameObject txtObj = new GameObject("BossBarText");
+        txtObj.transform.SetParent(transform, false);
+        txtObj.transform.localPosition = new Vector3(0f, blockSize.y * 0.5f + 0.25f, -0.08f);
+        bossBarText = txtObj.AddComponent<TextMeshPro>();
+        bossBarText.alignment = TextAlignmentOptions.Center;
+        bossBarText.fontStyle = FontStyles.Bold;
+        bossBarText.fontSize = 2.4f;
+        bossBarText.color = Color.white;
+        bossBarText.sortingOrder = 18;
+        bossBarText.GetComponent<RectTransform>().sizeDelta = new Vector2(2.4f, 0.6f);
+    }
+
+    private void UpdateBossBarVisuals()
+    {
+        if (behaviorType != BlockBehaviorType.BossMonster) return;
+
+        if (bossHPFillTf != null)
+        {
+            float ratio = maxHP > 0 ? Mathf.Clamp01((float)currentHP / maxHP) : 0f;
+            bossHPFillTf.localScale = new Vector3(ratio, 1f, 1f);
+        }
+
+        if (bossBarText != null)
+        {
+            bossBarText.text = $"BOSS {currentHP}/{maxHP}";
         }
     }
 
@@ -572,7 +734,7 @@ public class DestructibleBlock : MonoBehaviour
         sr.transform.localScale = new Vector3(sx, sy, 1f);
     }
 
-    public bool CanTakeDamageFromMerge(Vector2 mergeCenter, float baseBlastRadius)
+    public bool CanTakeDamageFromMerge(Vector2 mergeCenter, float baseBlastRadius, int mergedTier = 99)
     {
         if (isDestroyed || !IsDestructible) return false;
         if (definition != null && !definition.damageOnNearbyMerge) return false;
@@ -583,7 +745,16 @@ public class DestructibleBlock : MonoBehaviour
 
         Vector2 closest = boxCollider.ClosestPoint(mergeCenter);
         float distSqr = (closest - mergeCenter).sqrMagnitude;
-        return distSqr <= (effectiveRadius * effectiveRadius);
+        if (distSqr > (effectiveRadius * effectiveRadius)) return false;
+
+        if (behaviorType == BlockBehaviorType.BossMonster && mergedTier < bossMinMergeTier)
+        {
+            BlockRuntimeVisuals.SpawnFloatingTag($"NEED TIER {bossMinMergeTier}+!", transform.position + Vector3.up * (blockSize.y * 0.5f + 0.52f), new Color(1f, 0.78f, 0.28f), 3.6f);
+            GameEvents.OnPlaySFX?.Invoke("LockedClink");
+            return false;
+        }
+
+        return true;
     }
 
     public void TakeDamage(int amount, Vector2 hitSourcePosition, bool isExplosion = false)
@@ -622,8 +793,15 @@ public class DestructibleBlock : MonoBehaviour
 
             string sfx = behaviorType == BlockBehaviorType.IceFrozen
                 ? "IceCrack"
-                : (definition != null && !string.IsNullOrEmpty(definition.hitSoundKey) ? definition.hitSoundKey : "BlockHit");
+                : (behaviorType == BlockBehaviorType.BossMonster
+                    ? "BossHit"
+                    : (definition != null && !string.IsNullOrEmpty(definition.hitSoundKey) ? definition.hitSoundKey : "BlockHit"));
             GameEvents.OnPlaySFX?.Invoke(sfx);
+
+            if (behaviorType == BlockBehaviorType.BossMonster)
+            {
+                GameEvents.OnBossUpdated?.Invoke(GetBossDisplayName(), currentHP, maxHP, dropsUntilFreeze);
+            }
         }
     }
 
@@ -664,6 +842,8 @@ public class DestructibleBlock : MonoBehaviour
 
     private void UpdateDamageVisuals()
     {
+        UpdateBossBarVisuals();
+
         if (hpBadgeObj != null && hpText != null)
         {
             hpText.text = currentHP.ToString();
@@ -755,11 +935,26 @@ public class DestructibleBlock : MonoBehaviour
 
         string destroySfx = behaviorType == BlockBehaviorType.IceFrozen
             ? "IceCrack"
-            : (definition != null && !string.IsNullOrEmpty(definition.destroySoundKey) ? definition.destroySoundKey : "BlockBreak");
+            : (behaviorType == BlockBehaviorType.BossMonster
+                ? "BossDefeat"
+                : (definition != null && !string.IsNullOrEmpty(definition.destroySoundKey) ? definition.destroySoundKey : "BlockBreak"));
         GameEvents.OnPlaySFX?.Invoke(destroySfx);
 
+        bool isBoss = behaviorType == BlockBehaviorType.BossMonster;
         bool isBomb = behaviorType == BlockBehaviorType.ExplosiveBomb || (definition != null && definition.explodeOnDestroy);
-        CameraShake2D.TriggerShake(isBomb ? 0.22f : 0.08f, isBomb ? 0.28f : 0.14f);
+        CameraShake2D.TriggerShake((isBomb || isBoss) ? 0.24f : 0.08f, (isBomb || isBoss) ? 0.28f : 0.14f);
+
+        if (bossSubscribed)
+        {
+            bossSubscribed = false;
+            GameEvents.OnBallDropped -= HandleBossBallDropped;
+        }
+        if (isBoss)
+        {
+            BlockRuntimeVisuals.SpawnFloatingTag("BOSS DEFEATED!", pos + Vector3.up * 0.55f, new Color(1f, 0.88f, 0.24f), 4.8f);
+            BlockRuntimeVisuals.SpawnShockwaveRing(pos, 2.4f, new Color(1f, 0.38f, 0.72f, 0.92f), 0.42f);
+            GameEvents.OnBossUpdated?.Invoke(string.Empty, 0, 0, 0);
+        }
 
         if (LevelBlockManager.HasInstance)
         {

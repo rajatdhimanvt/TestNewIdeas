@@ -872,8 +872,66 @@ public partial class BallMergeLevelEditorWindow : EditorWindow
             MarkCurrentLevelDirty();
         }
 
+        if (currentLevel.winCondition == LevelWinCondition.CraftRecipe)
+        {
+            DrawRecipeGoalsInspector();
+        }
+
         EditorGUILayout.EndVertical();
         EditorGUILayout.Space(6);
+    }
+
+    private void DrawRecipeGoalsInspector()
+    {
+        EditorGUILayout.Space(6);
+        GUILayout.Label("Craft Recipe Goals", EditorStyles.boldLabel);
+
+        if (currentLevel.recipeGoals == null)
+        {
+            currentLevel.recipeGoals = new List<BallRecipeRequirement>();
+        }
+
+        for (int i = 0; i < currentLevel.recipeGoals.Count; i++)
+        {
+            BallRecipeRequirement goal = currentLevel.recipeGoals[i];
+            if (goal == null) continue;
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.BeginHorizontal();
+            string tierPreview = currentLevel.GetRecipeTierName(goal.targetTier, goal.labelOverride);
+            GUILayout.Label($"Goal #{i + 1}: {tierPreview}", EditorStyles.miniBoldLabel);
+            if (GUILayout.Button("X", EditorStyles.miniButton, GUILayout.Width(24)))
+            {
+                RecordLevelUndo("Remove Recipe Goal");
+                currentLevel.recipeGoals.RemoveAt(i);
+                MarkCurrentLevelDirty();
+                EditorGUILayout.EndHorizontal();
+                EditorGUILayout.EndVertical();
+                break;
+            }
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUI.BeginChangeCheck();
+            int tierVal = EditorGUILayout.IntSlider("Target Tier", goal.targetTier, 1, 10);
+            int reqVal = EditorGUILayout.IntSlider("Required Count", goal.requiredCount, 1, 10);
+            string lblVal = EditorGUILayout.TextField("Label Override", goal.labelOverride);
+            if (EditorGUI.EndChangeCheck())
+            {
+                RecordLevelUndo("Edit Recipe Goal");
+                goal.targetTier = tierVal;
+                goal.requiredCount = reqVal;
+                goal.labelOverride = lblVal;
+                MarkCurrentLevelDirty();
+            }
+            EditorGUILayout.EndVertical();
+        }
+
+        if (GUILayout.Button("+ Add Recipe Goal"))
+        {
+            RecordLevelUndo("Add Recipe Goal");
+            currentLevel.recipeGoals.Add(new BallRecipeRequirement { targetTier = 3, requiredCount = 2 });
+            MarkCurrentLevelDirty();
+        }
     }
 
     private void DrawLevelStatsSummary()

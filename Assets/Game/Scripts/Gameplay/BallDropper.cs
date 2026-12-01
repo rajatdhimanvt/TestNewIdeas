@@ -15,9 +15,6 @@ public class BallDropper : MonoBehaviour
     [SerializeField] private bool showAimGuide = true;
     [SerializeField] private float aimGuideWidth = 0.045f;
 
-    [Header("Ghost Landing Preview")]
-    [SerializeField] private bool showGhostPreview = true;
-
     [Header("Dropper State")]
     [SerializeField] private Ball currentBall;
     [SerializeField] private BallDataSO nextBallData;
@@ -30,9 +27,8 @@ public class BallDropper : MonoBehaviour
     private float maxX = 2f;
     private float currentAimX = 0f;
     private LineRenderer aimLineRenderer;
-    private GameObject ghostPreviewRoot;
-    private SpriteRenderer ghostRingRenderer;
     private Coroutine cooldownCoroutine;
+    private System.Random seededDropRng;
 
     public Ball CurrentBall => currentBall;
     public BallDataSO NextBallData => nextBallData;
@@ -108,6 +104,9 @@ public class BallDropper : MonoBehaviour
         ClearHeldBall();
         isHammerModeActive = false;
         levelData = data;
+        seededDropRng = (data != null && data.isDailyChallenge && data.dailyChallengeSeed != 0)
+            ? new System.Random(data.dailyChallengeSeed)
+            : null;
         ignoreInputTimer = 0.25f;
         UpdateBoundaries();
         PrepareInitialBalls();
@@ -120,6 +119,7 @@ public class BallDropper : MonoBehaviour
             Destroy(currentBall.gameObject);
             currentBall = null;
         }
+        EyesControl.SetSharedTarget(transform);
         canDrop = false;
         UpdateAimGuide();
         RefreshTargetHighlights();
@@ -142,7 +142,7 @@ public class BallDropper : MonoBehaviour
     {
         if (levelData == null) return;
 
-        nextBallData = levelData.GetRandomDroppableTier();
+        nextBallData = levelData.GetRandomDroppableTier(seededDropRng);
         SpawnNextBallToDropper();
     }
 
@@ -163,8 +163,8 @@ public class BallDropper : MonoBehaviour
             }
         }
 
-        BallDataSO dataToSpawn = nextBallData ?? levelData.GetRandomDroppableTier();
-        nextBallData = levelData.GetRandomDroppableTier();
+        BallDataSO dataToSpawn = nextBallData ?? levelData.GetRandomDroppableTier(seededDropRng);
+        nextBallData = levelData.GetRandomDroppableTier(seededDropRng);
         if (dataToSpawn == null)
         {
             Debug.LogWarning("[BallDropper] No droppable BallDataSO found on active LevelDataSO!");
@@ -176,6 +176,7 @@ public class BallDropper : MonoBehaviour
         Vector3 spawnPos = new Vector3(currentAimX, levelData.dropHeight, 0f);
         currentBall = BallMergeManager.Instance.InstantiateBall(dataToSpawn, spawnPos);
         currentBall.HoldInDropper(spawnPos);
+        EyesControl.SetSharedTarget(currentBall.transform);
 
         canDrop = true;
         UpdateAimGuide();
@@ -265,6 +266,7 @@ public class BallDropper : MonoBehaviour
         canDrop = false;
         currentBall.Drop();
         currentBall = null;
+        EyesControl.SetSharedTarget(transform);
         UpdateAimGuide();
         RefreshTargetHighlights();
 
@@ -382,29 +384,20 @@ public class BallDropper : MonoBehaviour
     {
         var balls = Ball.ActiveBalls;
         bool showHammerTargets = isHammerModeActive && isInputActive;
-        bool showMergeTargets = !isHammerModeActive && isInputActive && currentBall != null && !currentBall.IsDropped && currentBall.Data != null;
 
         for (int i = 0; i < balls.Count; i++)
         {
             Ball b = balls[i];
             if (b == null) continue;
 
+            b.SetMergeHighlight(false);
             if (showHammerTargets)
             {
                 bool canSmash = b.IsDropped && !b.IsMerging;
-                b.SetMergeHighlight(false);
                 b.SetHammerTargetHighlight(canSmash);
-            }
-            else if (showMergeTargets)
-            {
-                b.SetHammerTargetHighlight(false);
-                bool validTarget = b.IsDropped && !b.IsMerging && b != currentBall;
-                bool matches = validTarget && (currentBall.IsWildcard || (b.Data != null && b.Data.tier == currentBall.Data.tier));
-                b.SetMergeHighlight(matches);
             }
             else
             {
-                b.SetMergeHighlight(false);
                 b.SetHammerTargetHighlight(false);
             }
         }
@@ -424,24 +417,6 @@ public class BallDropper : MonoBehaviour
     private void HideAimAndGhost()
     {
         if (aimLineRenderer != null && aimLineRenderer.enabled) aimLineRenderer.enabled = false;
-        if (ghostPreviewRoot != null && ghostPreviewRoot.activeSelf) ghostPreviewRoot.SetActive(false);
-    }
-
-    private void EnsureGhostPreview()
-    {
-        if (ghostPreviewRoot != null) return;
-
-        ghostPreviewRoot = new GameObject("DropperGhostPreview");
-        ghostPreviewRoot.transform.localScale = Vector3.one;
-
-        GameObject ringObj = new GameObject("GhostRing");
-        ringObj.transform.SetParent(ghostPreviewRoot.transform, false);
-        ringObj.transform.localPosition = new Vector3(0f, 0f, -0.01f);
-        ghostRingRenderer = ringObj.AddComponent<SpriteRenderer>();
-        ghostRingRenderer.sprite = BlockRuntimeVisuals.GetRingSprite();
-        ghostRingRenderer.sortingOrder = 3;
-
-        ghostPreviewRoot.SetActive(false);
     }
 
     private void EnsureAimLine()
@@ -468,7 +443,6 @@ public class BallDropper : MonoBehaviour
     private void UpdateAimGuide()
     {
         if (aimLineRenderer == null) EnsureAimLine();
-        if (ghostPreviewRoot == null) EnsureGhostPreview();
         if (aimLineRenderer == null) return;
 
         if (!showAimGuide || !isInputActive || isHammerModeActive || currentBall == null || currentBall.IsDropped || levelData == null)
@@ -479,8 +453,7 @@ public class BallDropper : MonoBehaviour
 
         float ballRadius = currentBall.Data != null ? currentBall.Data.radius : 0.35f;
         Vector2 startPoint = new Vector2(currentAimX, levelData.dropHeight);
-        Vector2 ghostCenter = new Vector2(currentAimX, -4f + ballRadius);
-        bool mergeReadyOnImpact = false;
+        Vector2 landingCenter = new Vector2(currentAimX, -4f + ballRadius);
 
         RaycastHit2D[] hits = Physics2D.CircleCastAll(startPoint, ballRadius * 0.92f, Vector2.down, 14f);
         for (int i = 0; i < hits.Length; i++)
@@ -491,17 +464,12 @@ public class BallDropper : MonoBehaviour
             Ball hitBall = col.GetComponentInParent<Ball>();
             if (hitBall == currentBall) continue;
 
-            ghostCenter = hits[i].centroid;
-            if (hitBall != null && hitBall.IsDropped && !hitBall.IsMerging)
-            {
-                mergeReadyOnImpact = currentBall.IsWildcard ||
-                    (hitBall.Data != null && currentBall.Data != null && hitBall.Data.tier == currentBall.Data.tier);
-            }
+            landingCenter = hits[i].centroid;
             break;
         }
 
         float lineStartY = levelData.dropHeight - ballRadius - 0.04f;
-        float lineEndY = Mathf.Min(lineStartY, ghostCenter.y);
+        float lineEndY = Mathf.Min(lineStartY, landingCenter.y);
 
         aimLineRenderer.enabled = true;
         aimLineRenderer.SetPosition(0, new Vector3(currentAimX, lineStartY, 0.1f));
@@ -512,21 +480,5 @@ public class BallDropper : MonoBehaviour
             : (currentBall.Data != null ? currentBall.Data.ballColor : Color.white);
         aimLineRenderer.startColor = new Color(c.r, c.g, c.b, 0.50f);
         aimLineRenderer.endColor = new Color(c.r, c.g, c.b, 0.08f);
-
-        if (showGhostPreview && ghostPreviewRoot != null)
-        {
-            ghostPreviewRoot.SetActive(true);
-            ghostPreviewRoot.transform.position = new Vector3(ghostCenter.x, ghostCenter.y, 0.05f);
-
-            if (ghostRingRenderer != null)
-            {
-                float pulse = 1f + 0.07f * Mathf.Sin(Time.time * (mergeReadyOnImpact ? 9f : 4.5f));
-                ghostRingRenderer.transform.localScale = Vector3.one * (ballRadius * 2.08f * pulse);
-                Color ringCol = mergeReadyOnImpact
-                    ? new Color(0.32f, 1f, 0.56f, 0.95f)
-                    : (currentBall.IsWildcard ? new Color(c.r, c.g, c.b, 0.90f) : new Color(c.r, c.g, c.b, 0.72f));
-                ghostRingRenderer.color = ringCol;
-            }
-        }
     }
 }

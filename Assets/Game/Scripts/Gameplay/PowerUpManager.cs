@@ -113,6 +113,7 @@ public class PowerUpManager : Singleton<PowerUpManager>
             }
             GameEvents.OnPlaySFX?.Invoke("PowerUp");
             BlockRuntimeVisuals.SpawnFloatingTag("SWAPPED!", dropper.transform.position + Vector3.down * 0.55f, new Color(0.35f, 0.92f, 1f), 3.8f);
+            MissionManager.EnsureInstance().ReportPowerUpUsed("Swap");
             return true;
         }
 
@@ -150,6 +151,7 @@ public class PowerUpManager : Singleton<PowerUpManager>
             dropper.CurrentBall.transform.DOPunchScale(baseScale * 0.26f, 0.26f, 6, 0.5f).SetLink(dropper.CurrentBall.gameObject);
             GameEvents.OnPlaySFX?.Invoke("Rainbow");
             BlockRuntimeVisuals.SpawnFloatingTag("RAINBOW BALL!", dropper.transform.position + Vector3.down * 0.6f, new Color(1f, 0.72f, 0.96f), 4.2f);
+            MissionManager.EnsureInstance().ReportPowerUpUsed("Rainbow");
             return true;
         }
 
@@ -244,6 +246,7 @@ public class PowerUpManager : Singleton<PowerUpManager>
         GameEvents.OnPlaySFX?.Invoke("Earthquake");
         BlockRuntimeVisuals.SpawnShockwaveRing(new Vector3(0f, -1.5f, 0f), 2.8f, new Color(1f, 0.78f, 0.25f, 0.75f), 0.35f);
         BlockRuntimeVisuals.SpawnFloatingTag("EARTHQUAKE!", new Vector3(0f, 0.4f, 0f), new Color(1f, 0.78f, 0.25f), 4.6f);
+        MissionManager.EnsureInstance().ReportPowerUpUsed("Shake");
         GameEvents.OnPowerUpsStateChanged?.Invoke();
         return true;
     }
@@ -297,6 +300,7 @@ public class PowerUpManager : Singleton<PowerUpManager>
         BlockRuntimeVisuals.SpawnFloatingTag("SMASH!", popPos + Vector3.up * 0.3f, new Color(1f, 0.42f, 0.25f), 4.4f);
         CameraShake2D.TriggerShake(0.14f, 0.16f);
         GameEvents.OnPlaySFX?.Invoke("Hammer");
+        MissionManager.EnsureInstance().ReportPowerUpUsed("Hammer");
 
         CancelHammerMode();
     }

@@ -30,7 +30,8 @@ public enum BlockBehaviorType
     PortalEntry = 9,
     PortalExit = 10,
     GravitySwitch = 11,
-    WindZoneFan = 12
+    WindZoneFan = 12,
+    BossMonster = 13
 }
 
 /// <summary>
@@ -129,6 +130,12 @@ public class BlockDefinitionSO : ScriptableObject
     public float defaultWindRange = 3.8f;
     [Range(0.5f, 25f)]
     public float defaultWindForce = 6.5f;
+
+    [Header("Boss Monster Defaults")]
+    [Min(1)]
+    public int bossMinMergeTierToDamage = 3;
+    [Min(1)]
+    public int bossFreezeIntervalDrops = 3;
 
     [Header("Default Transform & Physics")]
     public Vector2 defaultSize = new Vector2(0.85f, 0.85f);

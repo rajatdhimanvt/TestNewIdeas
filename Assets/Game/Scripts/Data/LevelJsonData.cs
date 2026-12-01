@@ -29,6 +29,7 @@ public class LevelJsonData
     public int mergeBaseDamage = 1;
     public bool scaleDamageWithTier = false;
 
+    public List<BallRecipeRequirement> recipeGoals = new List<BallRecipeRequirement>();
     public List<BlockJsonData> blocks = new List<BlockJsonData>();
 
     public static string ToJson(LevelDataSO level, bool prettyPrint = true)
@@ -53,6 +54,7 @@ public class LevelJsonData
             mergeBlastRadius = level.mergeBlastRadius,
             mergeBaseDamage = level.mergeBaseDamage,
             scaleDamageWithTier = level.scaleDamageWithTier,
+            recipeGoals = level.recipeGoals != null ? new List<BallRecipeRequirement>(level.recipeGoals) : new List<BallRecipeRequirement>(),
             blocks = new List<BlockJsonData>()
         };
 
@@ -122,6 +124,7 @@ public class LevelJsonData
         targetLevel.mergeBlastRadius = dto.mergeBlastRadius > 0.1f ? dto.mergeBlastRadius : 1.15f;
         targetLevel.mergeBaseDamage = Mathf.Max(1, dto.mergeBaseDamage);
         targetLevel.scaleDamageWithTier = dto.scaleDamageWithTier;
+        targetLevel.recipeGoals = dto.recipeGoals != null ? new List<BallRecipeRequirement>(dto.recipeGoals) : new List<BallRecipeRequirement>();
 
         if (targetLevel.blocks == null)
         {

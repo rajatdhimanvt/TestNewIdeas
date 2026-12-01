@@ -49,11 +49,11 @@ public class BallKitSO : ScriptableObject
     /// <summary>
     /// Returns a random droppable tier from this kit.
     /// </summary>
-    public BallDataSO GetRandomDroppableTier()
+    public BallDataSO GetRandomDroppableTier(System.Random seededRng = null)
     {
         if (droppableTiers != null && droppableTiers.Count > 0)
         {
-            int randomIndex = Random.Range(0, droppableTiers.Count);
+            int randomIndex = seededRng != null ? seededRng.Next(0, droppableTiers.Count) : Random.Range(0, droppableTiers.Count);
             return droppableTiers[randomIndex];
         }
 

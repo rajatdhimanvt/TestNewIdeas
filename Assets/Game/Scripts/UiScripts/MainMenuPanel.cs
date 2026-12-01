@@ -45,8 +45,19 @@ public class MainMenuPanel : UIBasePanel
     [SerializeField] private Transform logoContainer;
     [SerializeField] private List<Transform> decorativeBalls = new List<Transform>();
 
+    [Header("Daily Seed & Mini Missions")]
+    [SerializeField] private Button dailySeedButton;
+    [SerializeField] private TMP_Text dailySeedSubText;
+    [SerializeField] private GameObject dailySeedBadge;
+    [SerializeField] private Button missionsButton;
+    [SerializeField] private TMP_Text missionsSubText;
+    [SerializeField] private GameObject missionsBadge;
+    [SerializeField] private TMP_Text missionsBadgeText;
+
     private Vector2 logoRestAnchoredPos;
     private bool hasCachedRestPos = false;
+    private bool extraHomeButtonsHooked = false;
+    private JellyMascotBackdrop jellyBackdrop;
     private readonly List<Vector2> ballRestPos = new List<Vector2>();
 
     public override void Init(UIManager manager)
@@ -64,8 +75,109 @@ public class MainMenuPanel : UIBasePanel
         if (switchGameButton != null) switchGameButton.onClick.AddListener(OnSwitchGameClicked);
         if (coinPlusButton != null) coinPlusButton.onClick.AddListener(OnDailyRewardClicked);
 
+        ApplyRuntimeLayoutFixIfNeeded();
+        EnsureJellyBackdrop();
         CacheRestPositions();
+        EnsureExtraHomeButtons();
         PlayerDataManager.OnCoinsChanged += UpdateCoinDisplay;
+        GameEvents.OnMissionsChanged += HandleMissionsChangedCelebrate;
+        GameEvents.OnDailyChallengeCompleted += HandleDailySeedCompleted;
+    }
+
+    private void EnsureJellyBackdrop()
+    {
+        if (!Application.isPlaying) return;
+        jellyBackdrop = JellyMascotBackdrop.AttachTo(
+            transform,
+            new Vector2(0f, 268f),
+            new Vector2(1060f, 960f),
+            visualScale: 0.98f,
+            opacity: 0.72f,
+            interactiveTap: true,
+            insertSiblingIndex: 1
+        );
+    }
+
+    private void HandleMissionsChangedCelebrate()
+    {
+        RefreshExtraHomeBadges();
+        if (MissionManager.HasInstance && MissionManager.Instance.GetClaimableCount() > 0)
+        {
+            jellyBackdrop?.TriggerCelebrateReaction();
+        }
+    }
+
+    private void ApplyRuntimeLayoutFixIfNeeded()
+    {
+        // Always ensure Quit button is hidden & bottom dock cleanly centered across 2 cards
+        Transform dockTf = transform.Find("BottomDock");
+        if (dockTf != null)
+        {
+            SetRect(dockTf, new Vector2(0f, -636f), new Vector2(930f, 158f));
+            Transform quitChild = dockTf.Find("QuitButton");
+            if (quitChild != null) quitChild.gameObject.SetActive(false);
+            if (quitButton != null) quitButton.gameObject.SetActive(false);
+
+            SetRect(dockTf.Find("BallKitsButton"), new Vector2(-234f, 0f), new Vector2(454f, 154f));
+            SetRect(dockTf.Find("ThemesButton"), new Vector2(234f, 0f), new Vector2(454f, 154f));
+        }
+        else if (quitButton != null)
+        {
+            quitButton.gameObject.SetActive(false);
+        }
+
+        SetRect(transform.Find("SwitchGameButton"), new Vector2(0f, -784f), new Vector2(580f, 74f));
+
+        // Ensure open unobstructed Cosmic Jelly Cat stage [+154 .. +608] whenever Hero/Logo still occupy old Y coords
+        Transform heroCheck = transform.Find("HeroPlayContainer");
+        bool needsJellyStageLayout =
+            (heroCheck is RectTransform hRt && hRt.anchoredPosition.y > 96f) ||
+            (logoContainer is RectTransform lRtCheck && lRtCheck.anchoredPosition.y < 700f) ||
+            transform.Find("FeatureModesRow") == null;
+        if (!needsJellyStageLayout) return;
+
+        Transform bgTf = transform.Find("Background");
+        if (bgTf is RectTransform bgRt)
+        {
+            bgRt.anchorMin = Vector2.zero;
+            bgRt.anchorMax = Vector2.one;
+            bgRt.offsetMin = new Vector2(-90f, -140f);
+            bgRt.offsetMax = new Vector2(90f, 140f);
+        }
+
+        SetRect(transform.Find("TopStatusBar"), new Vector2(0f, 856f), new Vector2(980f, 102f));
+        if (logoContainer is RectTransform logoRt)
+        {
+            logoRt.anchoredPosition = new Vector2(0f, 712f);
+            logoRt.sizeDelta = new Vector2(940f, 196f);
+            SetRect(logoRt.Find("MainLogo"), new Vector2(0f, 16f), new Vector2(380f, 178f));
+            SetRect(logoRt.Find("SubtitlePill"), new Vector2(0f, -86f), new Vector2(310f, 36f));
+            SetRect(logoRt.Find("DecorBall_Cherry"), new Vector2(-348f, 10f), new Vector2(110f, 110f));
+            SetRect(logoRt.Find("DecorBall_Watermelon"), new Vector2(348f, 10f), new Vector2(116f, 116f));
+            Transform orange = logoRt.Find("DecorBall_Orange");
+            if (orange != null) orange.gameObject.SetActive(false);
+            Transform plum = logoRt.Find("DecorBall_Plum");
+            if (plum != null) plum.gameObject.SetActive(false);
+        }
+
+        SetRect(heroCheck, new Vector2(0f, 88f), new Vector2(840f, 132f));
+        if (heroCheck != null)
+        {
+            SetRect(heroCheck.Find("PlayEndlessButton"), Vector2.zero, new Vector2(840f, 132f));
+        }
+
+        SetRect(transform.Find("CampaignCard"), new Vector2(0f, -118f), new Vector2(930f, 226f));
+        SetRect(transform.Find("DailyCard"), new Vector2(0f, -318f), new Vector2(930f, 132f));
+        SetRect(transform.Find("FeatureModesRow"), new Vector2(0f, -470f), new Vector2(930f, 130f));
+    }
+
+    private static void SetRect(Transform tf, Vector2 pos, Vector2 size)
+    {
+        if (tf is RectTransform rt)
+        {
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
     }
 
     protected override void OnDestroy()
@@ -73,11 +185,15 @@ public class MainMenuPanel : UIBasePanel
         base.OnDestroy();
         StopIdleAnimations();
         PlayerDataManager.OnCoinsChanged -= UpdateCoinDisplay;
+        GameEvents.OnMissionsChanged -= HandleMissionsChangedCelebrate;
+        GameEvents.OnDailyChallengeCompleted -= HandleDailySeedCompleted;
     }
 
     public override void OnShow()
     {
         base.OnShow();
+        EnsureJellyBackdrop();
+        EnsureExtraHomeButtons();
         UpdateDisplayInfo();
         StartIdleAnimations();
     }
@@ -171,6 +287,26 @@ public class MainMenuPanel : UIBasePanel
                 .SetUpdate(true)
                 .SetLink(gameObject);
         }
+
+        if (dailySeedBadge != null && dailySeedBadge.activeSelf)
+        {
+            dailySeedBadge.transform.localScale = Vector3.one;
+            dailySeedBadge.transform.DOScale(1.09f, 0.58f)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetEase(Ease.InOutSine)
+                .SetUpdate(true)
+                .SetLink(gameObject);
+        }
+
+        if (missionsBadge != null && missionsBadge.activeSelf)
+        {
+            missionsBadge.transform.localScale = Vector3.one;
+            missionsBadge.transform.DOScale(1.09f, 0.58f)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetEase(Ease.InOutSine)
+                .SetUpdate(true)
+                .SetLink(gameObject);
+        }
     }
 
     private void StopIdleAnimations()
@@ -183,6 +319,10 @@ public class MainMenuPanel : UIBasePanel
         if (logoContainer != null)
         {
             logoContainer.DOKill();
+            if (hasCachedRestPos && logoContainer is RectTransform logoRt)
+            {
+                logoRt.anchoredPosition = logoRestAnchoredPos;
+            }
         }
         for (int i = 0; i < decorativeBalls.Count; i++)
         {
@@ -190,12 +330,26 @@ public class MainMenuPanel : UIBasePanel
             {
                 decorativeBalls[i].DOKill();
                 decorativeBalls[i].localScale = Vector3.one;
+                if (hasCachedRestPos && decorativeBalls[i] is RectTransform brt && i < ballRestPos.Count)
+                {
+                    brt.anchoredPosition = ballRestPos[i];
+                }
             }
         }
         if (dailyNotificationBadge != null)
         {
             dailyNotificationBadge.transform.DOKill();
             dailyNotificationBadge.transform.localScale = Vector3.one;
+        }
+        if (dailySeedBadge != null)
+        {
+            dailySeedBadge.transform.DOKill();
+            dailySeedBadge.transform.localScale = Vector3.one;
+        }
+        if (missionsBadge != null)
+        {
+            missionsBadge.transform.DOKill();
+            missionsBadge.transform.localScale = Vector3.one;
         }
     }
 
@@ -222,6 +376,228 @@ public class MainMenuPanel : UIBasePanel
             if (dailyNotificationBadge != null) dailyNotificationBadge.SetActive(dailyReady);
             if (dailyBadgeText != null) dailyBadgeText.text = "FREE!";
         }
+
+        RefreshExtraHomeBadges();
+    }
+
+    private void HandleDailySeedCompleted(int _, bool __)
+    {
+        RefreshExtraHomeBadges();
+    }
+
+    private void EnsureExtraHomeButtons()
+    {
+        if (dailySeedButton == null)
+        {
+            Transform existingDaily = transform.Find("FeatureModesRow/DailySeedCardButton") ?? transform.Find("DailySeedCardButton");
+            if (existingDaily != null)
+            {
+                dailySeedButton = existingDaily.GetComponent<Button>();
+                dailySeedSubText = existingDaily.Find("Subtitle")?.GetComponent<TMP_Text>();
+                dailySeedBadge = existingDaily.Find("NotificationPill")?.gameObject;
+            }
+        }
+
+        if (missionsButton == null)
+        {
+            Transform existingMissions = transform.Find("FeatureModesRow/MissionsCardButton") ?? transform.Find("MissionsCardButton");
+            if (existingMissions != null)
+            {
+                missionsButton = existingMissions.GetComponent<Button>();
+                missionsSubText = existingMissions.Find("Subtitle")?.GetComponent<TMP_Text>();
+                missionsBadge = existingMissions.Find("NotificationPill")?.gameObject;
+                missionsBadgeText = existingMissions.Find("NotificationPill/BadgeText")?.GetComponent<TMP_Text>();
+            }
+        }
+
+        TMP_FontAsset fontRef = playLevelButtonText != null && playLevelButtonText.font != null ? playLevelButtonText.font : BallMergeUITheme.GetFont();
+
+        if (dailySeedButton == null)
+        {
+            dailySeedButton = CreateHomeActionCard(
+                transform,
+                "DailySeedCardButton",
+                new Vector2(-234f, -470f),
+                new Vector2(454f, 126f),
+                new Color(0.11f, 0.36f, 0.72f, 0.96f),
+                new Color(0.32f, 0.78f, 1f, 0.9f),
+                "DAILY SEED",
+                "1 TRY TODAY",
+                fontRef,
+                out dailySeedSubText,
+                out dailySeedBadge,
+                out _);
+        }
+
+        if (missionsButton == null)
+        {
+            missionsButton = CreateHomeActionCard(
+                transform,
+                "MissionsCardButton",
+                new Vector2(234f, -470f),
+                new Vector2(454f, 126f),
+                new Color(0.34f, 0.16f, 0.58f, 0.96f),
+                new Color(1f, 0.74f, 0.24f, 0.92f),
+                "MINI MISSIONS",
+                "3 ACTIVE QUESTS",
+                fontRef,
+                out missionsSubText,
+                out missionsBadge,
+                out missionsBadgeText);
+        }
+
+        if (!extraHomeButtonsHooked)
+        {
+            extraHomeButtonsHooked = true;
+            if (dailySeedButton != null)
+            {
+                dailySeedButton.onClick.RemoveListener(OnDailySeedClicked);
+                dailySeedButton.onClick.AddListener(OnDailySeedClicked);
+            }
+            if (missionsButton != null)
+            {
+                missionsButton.onClick.RemoveListener(OnMissionsClicked);
+                missionsButton.onClick.AddListener(OnMissionsClicked);
+            }
+        }
+    }
+
+    private static Button CreateHomeActionCard(
+        Transform parent,
+        string name,
+        Vector2 anchoredPos,
+        Vector2 size,
+        Color bgColor,
+        Color outlineColor,
+        string title,
+        string subtitle,
+        TMP_FontAsset font,
+        out TMP_Text subTmp,
+        out GameObject badgeObj,
+        out TMP_Text badgeTmp)
+    {
+        GameObject obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        RectTransform rt = obj.AddComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = anchoredPos;
+        rt.sizeDelta = size;
+
+        Image img = obj.AddComponent<Image>();
+        img.color = bgColor;
+
+        Outline outline = obj.AddComponent<Outline>();
+        outline.effectColor = outlineColor;
+        outline.effectDistance = new Vector2(3f, -3f);
+
+        Button btn = obj.AddComponent<Button>();
+        btn.targetGraphic = img;
+
+        GameObject titleObj = new GameObject("Title");
+        titleObj.transform.SetParent(obj.transform, false);
+        RectTransform trt = titleObj.AddComponent<RectTransform>();
+        trt.anchoredPosition = new Vector2(0f, 16f);
+        trt.sizeDelta = new Vector2(size.x - 30f, 38f);
+        TMP_Text titleTmp = titleObj.AddComponent<TextMeshProUGUI>();
+        if (font != null) titleTmp.font = font;
+        titleTmp.text = title;
+        titleTmp.fontSize = 28f;
+        titleTmp.fontStyle = FontStyles.Bold;
+        titleTmp.color = Color.white;
+        titleTmp.alignment = TextAlignmentOptions.Center;
+        titleTmp.raycastTarget = false;
+
+        GameObject subObj = new GameObject("Subtitle");
+        subObj.transform.SetParent(obj.transform, false);
+        RectTransform srt = subObj.AddComponent<RectTransform>();
+        srt.anchoredPosition = new Vector2(0f, -20f);
+        srt.sizeDelta = new Vector2(size.x - 30f, 28f);
+        subTmp = subObj.AddComponent<TextMeshProUGUI>();
+        if (font != null) subTmp.font = font;
+        subTmp.text = subtitle;
+        subTmp.fontSize = 20f;
+        subTmp.fontStyle = FontStyles.Bold;
+        subTmp.color = new Color(1f, 0.88f, 0.34f);
+        subTmp.alignment = TextAlignmentOptions.Center;
+        subTmp.raycastTarget = false;
+
+        badgeObj = new GameObject("NotificationPill");
+        badgeObj.transform.SetParent(obj.transform, false);
+        RectTransform brt = badgeObj.AddComponent<RectTransform>();
+        brt.anchoredPosition = new Vector2(size.x * 0.5f - 46f, size.y * 0.5f - 8f);
+        brt.sizeDelta = new Vector2(88f, 30f);
+        Image bImg = badgeObj.AddComponent<Image>();
+        bImg.color = new Color(0.18f, 0.84f, 0.36f, 1f);
+        bImg.raycastTarget = false;
+
+        GameObject bTxtObj = new GameObject("BadgeText");
+        bTxtObj.transform.SetParent(badgeObj.transform, false);
+        RectTransform btrt = bTxtObj.AddComponent<RectTransform>();
+        btrt.anchorMin = Vector2.zero;
+        btrt.anchorMax = Vector2.one;
+        btrt.offsetMin = Vector2.zero;
+        btrt.offsetMax = Vector2.zero;
+        badgeTmp = bTxtObj.AddComponent<TextMeshProUGUI>();
+        if (font != null) badgeTmp.font = font;
+        badgeTmp.text = "NEW!";
+        badgeTmp.fontSize = 18f;
+        badgeTmp.fontStyle = FontStyles.Bold;
+        badgeTmp.color = Color.white;
+        badgeTmp.alignment = TextAlignmentOptions.Center;
+        badgeTmp.raycastTarget = false;
+
+        return btn;
+    }
+
+    private void RefreshExtraHomeBadges()
+    {
+        if (dailySeedButton != null)
+        {
+            DailyChallengeManager dm = DailyChallengeManager.EnsureInstance();
+            bool canTry = dm.CanAttemptToday;
+            if (dailySeedSubText != null)
+            {
+                dailySeedSubText.text = canTry
+                    ? $"SEED #{dm.GetTodaysSeed()}"
+                    : $"RANK #{dm.GetPlayerRank()}  •  {dm.GetTodaysBestScore()} PTS";
+                dailySeedSubText.color = canTry ? new Color(0.55f, 1f, 0.65f) : new Color(1f, 0.86f, 0.32f);
+            }
+            if (dailySeedBadge != null) dailySeedBadge.SetActive(canTry);
+        }
+
+        if (missionsButton != null)
+        {
+            MissionManager mm = MissionManager.EnsureInstance();
+            int claimable = mm.GetClaimableCount();
+            if (missionsSubText != null)
+            {
+                missionsSubText.text = claimable > 0
+                    ? $"{claimable} REWARD READY!"
+                    : "3 ACTIVE QUESTS";
+                missionsSubText.color = claimable > 0 ? new Color(0.45f, 1f, 0.58f) : new Color(0.84f, 0.90f, 1f);
+            }
+            if (missionsBadge != null)
+            {
+                missionsBadge.SetActive(claimable > 0);
+                if (missionsBadgeText != null) missionsBadgeText.text = claimable > 0 ? $"{claimable} CLAIM" : "";
+            }
+        }
+    }
+
+    private void OnDailySeedClicked()
+    {
+        GameEvents.OnPlaySFX?.Invoke("Click");
+        jellyBackdrop?.TriggerCelebrateReaction();
+        DailyChallengeModal.Show(transform.root);
+    }
+
+    private void OnMissionsClicked()
+    {
+        GameEvents.OnPlaySFX?.Invoke("Click");
+        jellyBackdrop?.TriggerCelebrateReaction();
+        MissionsModal.Show(transform.root, RefreshExtraHomeBadges);
     }
 
     private void UpdateCoinDisplay(int coins)

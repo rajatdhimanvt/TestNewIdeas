@@ -552,6 +552,8 @@ public static class BallMergeAssetCreator
     private static Sprite s_iconCoinWheel;
     private static Sprite s_iconPlusGreen;
     private static Sprite s_iconTrophy;
+    private static Sprite s_iconRankTrophy;
+    private static Sprite s_iconTasksClipboard;
     private static Sprite s_iconChest;
     private static Sprite s_iconChestOpen;
     private static Sprite s_iconGift;
@@ -787,6 +789,8 @@ public static class BallMergeAssetCreator
         s_iconCoinWheel = LoadUISprite("Icon_Coin_Wheel.png") ?? s_iconCoin;
         s_iconPlusGreen = LoadUISprite("Btn_Plus_Green.png");
         s_iconTrophy = LoadUISprite("Icon_Trophy_Gold.png") ?? LoadUISprite("Icon_Trophy_Sparkle.png");
+        s_iconRankTrophy = LoadUISprite("Icon_Rank_Trophy.png") ?? s_iconTrophy;
+        s_iconTasksClipboard = LoadUISprite("Icon_Tasks_Clipboard.png") ?? s_iconTick;
         s_iconChest = LoadUISprite("Chest_Closed.png");
         s_iconChestOpen = LoadUISprite("Chest_Open.png");
         s_iconGift = LoadUISprite("Gift_Red_Small.png") ?? LoadUISprite("Gift_Red_Large.png");
@@ -1034,8 +1038,13 @@ public static class BallMergeAssetCreator
         MainMenuPanel panel = EnsurePanel<MainMenuPanel>(parent);
         ClearChildren(panel.gameObject);
 
-        // 1. Deep Cosmic Starry Backdrop
-        Image bg = CreateUIImage(panel.gameObject, "Background", Vector2.zero, new Vector2(1080, 1920), new Color(0.06f, 0.08f, 0.16f, 1f));
+        // 1. Deep Cosmic Starry Backdrop (full-bleed across all aspect ratios)
+        Image bg = CreateUIImage(panel.gameObject, "Background", Vector2.zero, Vector2.zero, new Color(0.06f, 0.08f, 0.16f, 1f));
+        RectTransform bgRt = bg.rectTransform;
+        bgRt.anchorMin = Vector2.zero;
+        bgRt.anchorMax = Vector2.one;
+        bgRt.offsetMin = new Vector2(-90f, -140f);
+        bgRt.offsetMax = new Vector2(90f, 140f);
         if (s_bgCosmicMenu != null)
         {
             bg.sprite = s_bgCosmicMenu;
@@ -1044,188 +1053,227 @@ public static class BallMergeAssetCreator
         bg.raycastTarget = false;
 
         // -------------------------------------------------------------
-        // 2. TOP STATUS BAR (Y = 835)
+        // 2. TOP STATUS BAR (Y = +852, height 108 -> [+798 .. +906])
         // -------------------------------------------------------------
         GameObject topBar = new GameObject("TopStatusBar");
         topBar.transform.SetParent(panel.transform, false);
         RectTransform topBarRect = topBar.AddComponent<RectTransform>();
-        topBarRect.anchoredPosition = new Vector2(0, 835);
-        topBarRect.sizeDelta = new Vector2(1000, 120);
+        topBarRect.anchoredPosition = new Vector2(0, 852);
+        topBarRect.sizeDelta = new Vector2(980, 108);
 
-        // Settings Glossy Blue Round Button (Left)
-        Button settingsBtn = CreateIconOnlyButton(topBar, "SettingsButton", s_iconGear, new Vector2(-430, 0), new Vector2(114, 114), s_btnBlue);
+        // Settings Glossy Blue Round Button (Left: -480 .. -372)
+        Button settingsBtn = CreateIconOnlyButton(topBar, "SettingsButton", s_iconGear, new Vector2(-426, 0), new Vector2(104, 104), s_btnBlue);
 
-        // HighScore Pill Badge (Center)
-        GameObject hsBadge = CreateUICard(topBar, "HighScoreBadge", new Vector2(-40, 0), new Vector2(400, 82), new Color(0.14f, 0.16f, 0.28f, 0.95f), s_pillGoldDark != null ? s_pillGoldDark : s_frameCyan, 2.2f);
+        // HighScore Pill Badge (Center-Left: -312 .. +92)
+        GameObject hsBadge = CreateUICard(topBar, "HighScoreBadge", new Vector2(-110, 0), new Vector2(404, 78), new Color(0.14f, 0.16f, 0.28f, 0.95f), s_pillGoldDark != null ? s_pillGoldDark : s_frameCyan, 2.2f);
         if (s_iconTrophy != null)
         {
-            CreateUISpriteImage(hsBadge, "TrophyIcon", s_iconTrophy, new Vector2(-175, 4), new Vector2(86, 86), Color.white);
+            CreateUISpriteImage(hsBadge, "TrophyIcon", s_iconTrophy, new Vector2(-178, 2), new Vector2(80, 80), Color.white);
         }
-        TMP_Text highScoreTxt = CreateUIText(hsBadge, "HighScoreText", "BEST: 0", new Vector2(22, 0), new Vector2(290, 66), 30, new Color(1.0f, 0.90f, 0.28f), TextAlignmentOptions.Center);
+        TMP_Text highScoreTxt = CreateUIText(hsBadge, "HighScoreText", "BEST: 0", new Vector2(22, 0), new Vector2(296, 58), 30, new Color(1.0f, 0.90f, 0.28f), TextAlignmentOptions.Center);
         highScoreTxt.fontStyle = FontStyles.Bold;
 
-        // Coin Counter Pill Badge (Right) with interactive '+' Button
-        GameObject coinBadge = CreateUICard(topBar, "CoinBadge", new Vector2(342, 0), new Vector2(315, 82), new Color(0.14f, 0.16f, 0.28f, 0.95f), s_pillGoldDark != null ? s_pillGoldDark : s_frameCyan, 2.2f);
+        // Coin Counter Pill Badge (Right: +118 .. +482)
+        GameObject coinBadge = CreateUICard(topBar, "CoinBadge", new Vector2(300, 0), new Vector2(364, 78), new Color(0.14f, 0.16f, 0.28f, 0.95f), s_pillGoldDark != null ? s_pillGoldDark : s_frameCyan, 2.2f);
         if (s_iconCoin != null)
         {
-            CreateUISpriteImage(coinBadge, "CoinIcon", s_iconCoin, new Vector2(-132, 0), new Vector2(82, 82), Color.white);
+            CreateUISpriteImage(coinBadge, "CoinIcon", s_iconCoin, new Vector2(-146, 0), new Vector2(76, 76), Color.white);
         }
-        TMP_Text coinBalanceText = CreateUIText(coinBadge, "CoinBalanceText", "0", new Vector2(-8, 0), new Vector2(170, 66), 34, Color.white, TextAlignmentOptions.Center);
+        TMP_Text coinBalanceText = CreateUIText(coinBadge, "CoinBalanceText", "0", new Vector2(-8, 0), new Vector2(176, 58), 32, Color.white, TextAlignmentOptions.Center);
         coinBalanceText.fontStyle = FontStyles.Bold;
-        Button coinPlusBtn = CreateIconOnlyButton(coinBadge, "CoinPlusButton", s_iconPlusGreen, new Vector2(128, 0), new Vector2(68, 68), s_btnGreen);
+        Button coinPlusBtn = CreateIconOnlyButton(coinBadge, "CoinPlusButton", s_iconPlusGreen, new Vector2(142, 0), new Vector2(64, 64), s_btnGreen);
 
         // -------------------------------------------------------------
-        // 3. HERO GAME LOGO, SUBTITLE PILL & KAWAII FRUIT MASCOTS (Y = 530)
+        // 3. COMPACT TOP LOGO & SIDE FRUITS (Y = +712 -> [+608 .. +804])
+        //    Leaves [+154 .. +608] completely open for the Cosmic Jelly Cat!
         // -------------------------------------------------------------
         GameObject logoContainer = new GameObject("LogoContainer");
         logoContainer.transform.SetParent(panel.transform, false);
         RectTransform logoRect = logoContainer.AddComponent<RectTransform>();
-        logoRect.anchoredPosition = new Vector2(0, 535);
-        logoRect.sizeDelta = new Vector2(960, 380);
+        logoRect.anchoredPosition = new Vector2(0, 712);
+        logoRect.sizeDelta = new Vector2(940, 196);
 
         if (s_logoBallMerge != null)
         {
-            CreateUISpriteImage(logoContainer, "MainLogo", s_logoBallMerge, new Vector2(0, 52), new Vector2(640, 385), Color.white);
+            CreateUISpriteImage(logoContainer, "MainLogo", s_logoBallMerge, new Vector2(0, 16), new Vector2(380, 178), Color.white);
         }
         else
         {
-            TMP_Text mainTitle = CreateUIText(logoContainer, "TitleText", "BALL MERGE", new Vector2(0, 52), new Vector2(850, 120), 90, new Color(1.0f, 0.86f, 0.18f), TextAlignmentOptions.Center);
+            TMP_Text mainTitle = CreateUIText(logoContainer, "TitleText", "BALL MERGE", new Vector2(0, 16), new Vector2(760, 96), 74, new Color(1.0f, 0.86f, 0.18f), TextAlignmentOptions.Center);
             mainTitle.fontStyle = FontStyles.Bold;
         }
 
-        GameObject subPill = CreateUICard(logoContainer, "SubtitlePill", new Vector2(0, -108), new Vector2(430, 56), new Color(0.12f, 0.18f, 0.34f, 0.95f), s_pillCyanDark != null ? s_pillCyanDark : s_frameCyan, 1.5f);
-        TMP_Text subTitle = CreateUIText(subPill, "SubtitleText", "2D PHYSICS PUZZLE", Vector2.zero, new Vector2(400, 48), 23, Color.white, TextAlignmentOptions.Center);
+        GameObject subPill = CreateUICard(logoContainer, "SubtitlePill", new Vector2(0, -86), new Vector2(310, 36), new Color(0.12f, 0.18f, 0.34f, 0.95f), s_pillCyanDark != null ? s_pillCyanDark : s_frameCyan, 1.5f);
+        TMP_Text subTitle = CreateUIText(subPill, "SubtitleText", "2D PHYSICS PUZZLE", Vector2.zero, new Vector2(290, 32), 18, Color.white, TextAlignmentOptions.Center);
         subTitle.fontStyle = FontStyles.Bold;
 
         List<Transform> decorBalls = new List<Transform>();
         if (s_fruitCherry != null)
         {
-            Image cImg = CreateUISpriteImage(logoContainer, "DecorBall_Cherry", s_fruitCherry, new Vector2(-360, -105), new Vector2(180, 180), Color.white);
+            Image cImg = CreateUISpriteImage(logoContainer, "DecorBall_Cherry", s_fruitCherry, new Vector2(-348, 10), new Vector2(110, 110), Color.white);
             decorBalls.Add(cImg.transform);
         }
         if (s_fruitWatermelon != null)
         {
-            Image wImg = CreateUISpriteImage(logoContainer, "DecorBall_Watermelon", s_fruitWatermelon, new Vector2(0, -190), new Vector2(196, 196), Color.white);
+            Image wImg = CreateUISpriteImage(logoContainer, "DecorBall_Watermelon", s_fruitWatermelon, new Vector2(348, 10), new Vector2(116, 116), Color.white);
             decorBalls.Add(wImg.transform);
-        }
-        if (s_fruitOrange != null)
-        {
-            Image oImg = CreateUISpriteImage(logoContainer, "DecorBall_Orange", s_fruitOrange, new Vector2(360, -105), new Vector2(180, 180), Color.white);
-            decorBalls.Add(oImg.transform);
         }
 
         // -------------------------------------------------------------
-        // 4. GIANT HERO "PLAY NOW" BUTTON (Y = 185)
+        // 4. GIANT HERO "PLAY NOW" BUTTON (Y = +88, height 132 -> [+22 .. +154])
         // -------------------------------------------------------------
         GameObject heroPlayBox = new GameObject("HeroPlayContainer");
         heroPlayBox.transform.SetParent(panel.transform, false);
         RectTransform heroPlayRect = heroPlayBox.AddComponent<RectTransform>();
-        heroPlayRect.anchoredPosition = new Vector2(0, 185);
-        heroPlayRect.sizeDelta = new Vector2(820, 195);
+        heroPlayRect.anchoredPosition = new Vector2(0, 88);
+        heroPlayRect.sizeDelta = new Vector2(840, 132);
 
-        Button playEndlessBtn = CreateUIButton(heroPlayBox, "PlayEndlessButton", "", Vector2.zero, new Vector2(820, 195), new Color(0.18f, 0.8f, 0.44f), Color.white, s_btnGreen, 1.4f);
-        TMP_Text playMainTxt = CreateUIText(playEndlessBtn.gameObject, "PlayTitle", "PLAY NOW", new Vector2(0, 22), new Vector2(740, 88), 72, new Color(1f, 0.97f, 0.72f), TextAlignmentOptions.Center);
+        Button playEndlessBtn = CreateUIButton(heroPlayBox, "PlayEndlessButton", "", Vector2.zero, new Vector2(840, 132), new Color(0.18f, 0.8f, 0.44f), Color.white, s_btnGreen, 1.4f);
+        TMP_Text playMainTxt = CreateUIText(playEndlessBtn.gameObject, "PlayTitle", "PLAY NOW", new Vector2(0, 15), new Vector2(760, 70), 54, new Color(1f, 0.97f, 0.72f), TextAlignmentOptions.Center);
         playMainTxt.fontStyle = FontStyles.Bold;
-        TMP_Text playSubTxt = CreateUIText(playEndlessBtn.gameObject, "PlaySub", "ENDLESS HIGHSCORE MODE", new Vector2(0, -40), new Vector2(740, 42), 23, Color.white, TextAlignmentOptions.Center);
+        TMP_Text playSubTxt = CreateUIText(playEndlessBtn.gameObject, "PlaySub", "ENDLESS HIGHSCORE MODE", new Vector2(0, -32), new Vector2(720, 32), 19, Color.white, TextAlignmentOptions.Center);
         playSubTxt.fontStyle = FontStyles.Bold;
 
         // -------------------------------------------------------------
-        // 5. CAMPAIGN ADVENTURE GOLD-FRAMED CARD (Y = -85)
+        // 5. CAMPAIGN ADVENTURE GOLD-FRAMED CARD (Y = -118, height 226 -> [-231 .. -5])
         // -------------------------------------------------------------
-        GameObject campaignCard = CreateUICard(panel.gameObject, "CampaignCard", new Vector2(0, -85), new Vector2(930, 290), new Color(0.28f, 0.14f, 0.56f, 0.98f), s_framePurpleGoldCard != null ? s_framePurpleGoldCard : s_frameGoldPanel, 1.0f);
+        GameObject campaignCard = CreateUICard(panel.gameObject, "CampaignCard", new Vector2(0, -118), new Vector2(930, 226), new Color(0.28f, 0.14f, 0.56f, 0.95f), s_framePurpleGoldCard != null ? s_framePurpleGoldCard : s_frameGoldPanel, 1.0f);
 
-        TMP_Text campTitle = CreateUIText(campaignCard, "CampTitle", "CAMPAIGN\nADVENTURE", new Vector2(-175, 62), new Vector2(490, 108), 44, new Color(1.0f, 0.84f, 0.22f), TextAlignmentOptions.Left);
+        TMP_Text campTitle = CreateUIText(campaignCard, "CampTitle", "CAMPAIGN\nADVENTURE", new Vector2(-174, 48), new Vector2(470, 86), 36, new Color(1.0f, 0.84f, 0.22f), TextAlignmentOptions.Left);
         campTitle.fontStyle = FontStyles.Bold;
 
         // Shield Level Badge
         GameObject shieldObj = new GameObject("LevelShield");
         shieldObj.transform.SetParent(campaignCard.transform, false);
         RectTransform shieldRt = shieldObj.AddComponent<RectTransform>();
-        shieldRt.anchoredPosition = new Vector2(-345, -55);
-        shieldRt.sizeDelta = new Vector2(126, 136);
+        shieldRt.anchoredPosition = new Vector2(-348, -42);
+        shieldRt.sizeDelta = new Vector2(106, 112);
         Image shieldImg = shieldObj.AddComponent<Image>();
         shieldImg.sprite = s_badgeShieldPurple != null ? s_badgeShieldPurple : GetCircleSprite();
         shieldImg.preserveAspect = true;
         shieldImg.raycastTarget = false;
-        CreateUIText(shieldObj, "ShieldTop", "LEVEL", new Vector2(0, 26), new Vector2(110, 28), 18, new Color(1f, 0.88f, 0.3f), TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
-        TMP_Text campLvlTxt = CreateUIText(shieldObj, "CampaignLevelText", "1", new Vector2(0, -14), new Vector2(110, 56), 44, Color.white, TextAlignmentOptions.Center);
+        CreateUIText(shieldObj, "ShieldTop", "LEVEL", new Vector2(0, 22), new Vector2(96, 24), 16, new Color(1f, 0.88f, 0.3f), TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
+        TMP_Text campLvlTxt = CreateUIText(shieldObj, "CampaignLevelText", "1", new Vector2(0, -12), new Vector2(96, 46), 36, Color.white, TextAlignmentOptions.Center);
         campLvlTxt.fontStyle = FontStyles.Bold;
 
         // Star Progress Pill inside Campaign Card
-        GameObject campStarPill = CreateUICard(campaignCard, "StarProgressPill", new Vector2(-120, -55), new Vector2(265, 58), new Color(0.10f, 0.14f, 0.28f, 0.95f), s_pillCyanDark != null ? s_pillCyanDark : s_frameCyan, 1.5f);
+        GameObject campStarPill = CreateUICard(campaignCard, "StarProgressPill", new Vector2(-124, -42), new Vector2(282, 54), new Color(0.10f, 0.14f, 0.28f, 0.95f), s_pillCyanDark != null ? s_pillCyanDark : s_frameCyan, 1.5f);
         if (s_iconStar != null)
         {
-            CreateUISpriteImage(campStarPill, "CampaignStarIcon", s_iconStar, new Vector2(-115, 2), new Vector2(72, 72), Color.white);
+            CreateUISpriteImage(campStarPill, "CampaignStarIcon", s_iconStar, new Vector2(-108, 2), new Vector2(58, 58), Color.white);
         }
-        TMP_Text campStarsTxt = CreateUIText(campStarPill, "CampaignStarsText", "0 / 150", new Vector2(18, 0), new Vector2(185, 48), 28, Color.white, TextAlignmentOptions.Center);
+        TMP_Text campStarsTxt = CreateUIText(campStarPill, "CampaignStarsText", "0 / 150", new Vector2(22, 0), new Vector2(190, 42), 25, Color.white, TextAlignmentOptions.Center);
         campStarsTxt.fontStyle = FontStyles.Bold;
 
         // Right MAP & PLAY LVL Buttons
-        Button mapBtn = CreateUIButton(campaignCard, "LevelMapButton", "MAP", new Vector2(260, 56), new Vector2(300, 96), new Color(0.2f, 0.6f, 0.92f), Color.white, s_btnBlue, 2.2f);
+        Button mapBtn = CreateUIButton(campaignCard, "LevelMapButton", "MAP", new Vector2(262, 46), new Vector2(292, 82), new Color(0.2f, 0.6f, 0.92f), Color.white, s_btnBlue, 2.2f);
         TMP_Text mapBtnTxt = mapBtn.GetComponentInChildren<TMP_Text>();
-        if (mapBtnTxt != null) mapBtnTxt.fontSize = 36;
-        if (s_iconMapPin != null) AddButtonIcon(mapBtn, s_iconMapPin, new Vector2(68, 0), new Vector2(40, 40), Color.white, -24f);
+        if (mapBtnTxt != null) mapBtnTxt.fontSize = 32;
+        if (s_iconMapPin != null) AddButtonIcon(mapBtn, s_iconMapPin, new Vector2(68, 0), new Vector2(34, 34), Color.white, -20f);
 
-        Button playCampaignBtn = CreateUIButton(campaignCard, "PlayCampaignButton", "PLAY LVL 1", new Vector2(260, -58), new Vector2(300, 102), new Color(0.18f, 0.8f, 0.44f), Color.white, s_btnGreen, 2.2f);
+        Button playCampaignBtn = CreateUIButton(campaignCard, "PlayCampaignButton", "PLAY LVL 1", new Vector2(262, -46), new Vector2(292, 84), new Color(0.18f, 0.8f, 0.44f), Color.white, s_btnGreen, 2.2f);
         TMP_Text playCampaignBtnTxt = playCampaignBtn.GetComponentInChildren<TMP_Text>();
-        if (playCampaignBtnTxt != null) playCampaignBtnTxt.fontSize = 30;
-        if (s_iconPlayTri != null) AddButtonIcon(playCampaignBtn, s_iconPlayTri, new Vector2(106, 0), new Vector2(34, 34), Color.white, -20f);
+        if (playCampaignBtnTxt != null) playCampaignBtnTxt.fontSize = 26;
+        if (s_iconPlayTri != null) AddButtonIcon(playCampaignBtn, s_iconPlayTri, new Vector2(106, 0), new Vector2(30, 30), Color.white, -16f);
 
         // -------------------------------------------------------------
-        // 6. DAILY REWARDS & SPIN WHEEL BANNER (Y = -345)
+        // 6. DAILY REWARDS & SPIN WHEEL BANNER (Y = -318, height 132 -> [-384 .. -252])
         // -------------------------------------------------------------
-        GameObject dailyCard = CreateUICard(panel.gameObject, "DailyCard", new Vector2(0, -345), new Vector2(930, 165), new Color(0.22f, 0.15f, 0.34f, 0.98f), s_pillCyanDark != null ? s_pillCyanDark : s_framePurple, 1.5f);
-        dailyCard.GetComponent<Image>().color = new Color(0.68f, 0.56f, 0.95f, 0.95f);
+        GameObject dailyCard = CreateUICard(panel.gameObject, "DailyCard", new Vector2(0, -318), new Vector2(930, 132), new Color(0.22f, 0.15f, 0.34f, 0.95f), s_pillCyanDark != null ? s_pillCyanDark : s_framePurple, 1.5f);
+        dailyCard.GetComponent<Image>().color = new Color(0.68f, 0.56f, 0.95f, 0.94f);
 
-        TMP_Text dailyTitle = CreateUIText(dailyCard, "DailyTitle", "DAILY REWARD\n& SPIN WHEEL", new Vector2(-240, 0), new Vector2(390, 110), 32, Color.white, TextAlignmentOptions.Left);
+        TMP_Text dailyTitle = CreateUIText(dailyCard, "DailyTitle", "DAILY REWARD\n& SPIN WHEEL", new Vector2(-236, 0), new Vector2(376, 88), 29, Color.white, TextAlignmentOptions.Left);
         dailyTitle.fontStyle = FontStyles.Bold;
 
         if (s_iconGift != null)
         {
-            CreateUISpriteImage(dailyCard, "GiftIcon", s_iconGift, new Vector2(-4, -2), new Vector2(110, 110), Color.white);
+            CreateUISpriteImage(dailyCard, "GiftIcon", s_iconGift, new Vector2(22, 0), new Vector2(88, 88), Color.white);
         }
         if (s_spinWheelBase != null)
         {
-            CreateUISpriteImage(dailyCard, "WheelMiniIcon", s_spinWheelBase, new Vector2(64, -10), new Vector2(94, 94), Color.white);
+            CreateUISpriteImage(dailyCard, "WheelMiniIcon", s_spinWheelBase, new Vector2(80, -6), new Vector2(76, 76), Color.white);
         }
 
-        Button dailyRewardBtn = CreateUIButton(dailyCard, "DailyRewardButton", "SPIN &\nCLAIM", new Vector2(288, -2), new Vector2(280, 108), new Color(0.96f, 0.68f, 0.12f), Color.white, s_btnYellow, 2.1f);
+        Button dailyRewardBtn = CreateUIButton(dailyCard, "DailyRewardButton", "SPIN &\nCLAIM", new Vector2(286, 0), new Vector2(264, 88), new Color(0.96f, 0.68f, 0.12f), Color.white, s_btnYellow, 2.1f);
         TMP_Text dailyBtnTxt = dailyRewardBtn.GetComponentInChildren<TMP_Text>();
-        if (dailyBtnTxt != null) dailyBtnTxt.fontSize = 27;
+        if (dailyBtnTxt != null) dailyBtnTxt.fontSize = 24;
 
         GameObject notifBadge = new GameObject("DailyNotificationBadge");
         notifBadge.transform.SetParent(dailyCard.transform, false);
         RectTransform notifRt = notifBadge.AddComponent<RectTransform>();
-        notifRt.anchoredPosition = new Vector2(405, 52);
-        notifRt.sizeDelta = new Vector2(142, 56);
+        notifRt.anchoredPosition = new Vector2(396, 40);
+        notifRt.sizeDelta = new Vector2(126, 48);
         notifRt.localRotation = Quaternion.Euler(0f, 0f, -12f);
         Image notifImg = notifBadge.AddComponent<Image>();
         notifImg.sprite = s_bannerFreeRibbon != null ? s_bannerFreeRibbon : s_btnRed;
         notifImg.preserveAspect = true;
         notifImg.raycastTarget = false;
-        TMP_Text notifTxt = CreateUIText(notifBadge, "BadgeText", s_bannerFreeRibbon != null ? "" : "FREE!", Vector2.zero, new Vector2(120, 44), 20, Color.white, TextAlignmentOptions.Center);
+        TMP_Text notifTxt = CreateUIText(notifBadge, "BadgeText", s_bannerFreeRibbon != null ? "" : "FREE!", Vector2.zero, new Vector2(108, 36), 18, Color.white, TextAlignmentOptions.Center);
         notifTxt.fontStyle = FontStyles.Bold;
 
         // -------------------------------------------------------------
-        // 7. BOTTOM 3 GLOSSY DOCK BUTTONS (Y = -565)
+        // 7. DAILY SEEDED CHALLENGE & MINI MISSIONS ROW (Y = -470, height 130 -> [-535 .. -405])
+        // -------------------------------------------------------------
+        GameObject featureRow = new GameObject("FeatureModesRow");
+        featureRow.transform.SetParent(panel.transform, false);
+        RectTransform featureRt = featureRow.AddComponent<RectTransform>();
+        featureRt.anchoredPosition = new Vector2(0, -470);
+        featureRt.sizeDelta = new Vector2(930, 130);
+
+        Button dailySeedBtn = CreateFeatureModeCard(
+            featureRow,
+            "DailySeedCardButton",
+            new Vector2(-234, 0),
+            new Vector2(454, 126),
+            s_btnBlue,
+            new Color(0.11f, 0.36f, 0.72f, 0.96f),
+            s_iconRankTrophy,
+            "DAILY SEED",
+            "1 TRY TODAY",
+            new Color(1.0f, 0.90f, 0.32f),
+            "NEW!",
+            1.9f,
+            out TMP_Text dailySeedSubTxt,
+            out GameObject dailySeedPill,
+            out _);
+
+        Button missionsBtn = CreateFeatureModeCard(
+            featureRow,
+            "MissionsCardButton",
+            new Vector2(234, 0),
+            new Vector2(454, 126),
+            s_btnSquarePurple != null ? s_btnSquarePurple : s_framePurpleGoldCard,
+            new Color(0.36f, 0.18f, 0.62f, 0.96f),
+            s_iconTasksClipboard,
+            "MINI MISSIONS",
+            "3 ACTIVE QUESTS",
+            new Color(0.68f, 0.94f, 1.0f),
+            "CLAIM",
+            1.6f,
+            out TMP_Text missionsSubTxt,
+            out GameObject missionsPill,
+            out TMP_Text missionsPillTxt);
+
+        // -------------------------------------------------------------
+        // 8. BOTTOM 2 GLOSSY DOCK BUTTONS (Y = -636, height 158 -> [-715 .. -557])
+        //    Cleanly aligned under Daily Seed (-234) & Mini Missions (+234)
         // -------------------------------------------------------------
         GameObject bottomDock = new GameObject("BottomDock");
         bottomDock.transform.SetParent(panel.transform, false);
         RectTransform dockRt = bottomDock.AddComponent<RectTransform>();
-        dockRt.anchoredPosition = new Vector2(0, -565);
-        dockRt.sizeDelta = new Vector2(940, 215);
+        dockRt.anchoredPosition = new Vector2(0, -636);
+        dockRt.sizeDelta = new Vector2(930, 158);
 
-        Button ballKitsBtn = CreateDockSquareButton(bottomDock, "BallKitsButton", "BALL KITS", s_btnSquareBlue, s_iconBallKitsTrio, new Vector2(-315, 0), new Vector2(286, 205), new Vector2(138, 104));
-        Button themesBtn = CreateDockSquareButton(bottomDock, "ThemesButton", "THEMES", s_btnSquarePurple, s_iconThemesCards, new Vector2(0, 0), new Vector2(286, 205), new Vector2(132, 104));
-        Button quitBtn = CreateDockSquareButton(bottomDock, "QuitButton", "QUIT", s_btnSquareRed, s_iconQuitDoor, new Vector2(315, 0), new Vector2(286, 205), new Vector2(118, 104));
+        Button ballKitsBtn = CreateDockSquareButton(bottomDock, "BallKitsButton", "BALL KITS", s_btnSquareBlue, s_iconBallKitsTrio, new Vector2(-234, 0), new Vector2(454, 154), new Vector2(118, 82));
+        Button themesBtn = CreateDockSquareButton(bottomDock, "ThemesButton", "THEMES", s_btnSquarePurple, s_iconThemesCards, new Vector2(234, 0), new Vector2(454, 154), new Vector2(114, 82));
 
-        // Quick Game Switch Pill Button cleanly below dock
-        Button switchGameBtn = CreateUIButton(panel.gameObject, "SwitchGameButton", "SWITCH GAME: TILT MAZE", new Vector2(0, -755), new Vector2(540, 74), new Color(0.95f, 0.65f, 0.12f), Color.white, s_btnYellow, 2.4f);
+        // Quick Game Switch Pill Button cleanly anchored with generous bottom safe margin
+        Button switchGameBtn = CreateUIButton(panel.gameObject, "SwitchGameButton", "SWITCH GAME: TILT MAZE", new Vector2(0, -784), new Vector2(580, 74), new Color(0.95f, 0.65f, 0.12f), Color.white, s_btnYellow, 2.4f);
         TMP_Text switchTxt = switchGameBtn.GetComponentInChildren<TMP_Text>();
-        if (switchTxt != null) switchTxt.fontSize = 23;
+        if (switchTxt != null) switchTxt.fontSize = 24;
 
         // -------------------------------------------------------------
-        // 8. AUTO-WIRE SERIALIZED OBJECT PROPERTIES
+        // 9. AUTO-WIRE SERIALIZED OBJECT PROPERTIES
         // -------------------------------------------------------------
         SerializedObject so = new SerializedObject(panel);
         SafeSetProperty(so, "playEndlessButton", playEndlessBtn);
@@ -1236,10 +1284,17 @@ public static class BallMergeAssetCreator
         SafeSetProperty(so, "dailyRewardButton", dailyRewardBtn);
         SafeSetProperty(so, "dailyNotificationBadge", notifBadge);
         SafeSetProperty(so, "dailyBadgeText", notifTxt);
+        SafeSetProperty(so, "dailySeedButton", dailySeedBtn);
+        SafeSetProperty(so, "dailySeedSubText", dailySeedSubTxt);
+        SafeSetProperty(so, "dailySeedBadge", dailySeedPill);
+        SafeSetProperty(so, "missionsButton", missionsBtn);
+        SafeSetProperty(so, "missionsSubText", missionsSubTxt);
+        SafeSetProperty(so, "missionsBadge", missionsPill);
+        SafeSetProperty(so, "missionsBadgeText", missionsPillTxt);
         SafeSetProperty(so, "ballKitsButton", ballKitsBtn);
         SafeSetProperty(so, "themesButton", themesBtn);
         SafeSetProperty(so, "settingsButton", settingsBtn);
-        SafeSetProperty(so, "quitButton", quitBtn);
+        SafeSetProperty(so, "quitButton", null);
         SafeSetProperty(so, "switchGameButton", switchGameBtn);
         SafeSetProperty(so, "highScoreText", highScoreTxt);
         SafeSetProperty(so, "coinBalanceText", coinBalanceText);
@@ -1253,14 +1308,71 @@ public static class BallMergeAssetCreator
         so.ApplyModifiedProperties();
     }
 
+    private static Button CreateFeatureModeCard(
+        GameObject parent,
+        string name,
+        Vector2 pos,
+        Vector2 size,
+        Sprite bgSprite,
+        Color fallbackColor,
+        Sprite iconSprite,
+        string title,
+        string subtitle,
+        Color subColor,
+        string badgeLabel,
+        float ppuMultiplier,
+        out TMP_Text subTxt,
+        out GameObject badgeObj,
+        out TMP_Text badgeTxt)
+    {
+        Button btn = CreateUIButton(parent, name, "", pos, size, fallbackColor, Color.white, bgSprite, ppuMultiplier);
+
+        if (iconSprite != null)
+        {
+            CreateUISpriteImage(btn.gameObject, "Icon", iconSprite, new Vector2(-148, 2), new Vector2(76, 76), Color.white);
+        }
+
+        TMP_Text titleTxt = CreateUIText(btn.gameObject, "Title", title, new Vector2(46, 18), new Vector2(278, 42), 27, Color.white, TextAlignmentOptions.Left);
+        titleTxt.fontStyle = FontStyles.Bold;
+
+        subTxt = CreateUIText(btn.gameObject, "Subtitle", subtitle, new Vector2(46, -20), new Vector2(278, 34), 19, subColor, TextAlignmentOptions.Left);
+        subTxt.fontStyle = FontStyles.Bold;
+
+        badgeObj = new GameObject("NotificationPill");
+        badgeObj.transform.SetParent(btn.transform, false);
+        RectTransform brt = badgeObj.AddComponent<RectTransform>();
+        brt.anchoredPosition = new Vector2(162, size.y * 0.5f - 21f);
+        brt.sizeDelta = new Vector2(104, 32);
+        Image bImg = badgeObj.AddComponent<Image>();
+        if (s_btnGreen != null)
+        {
+            bImg.sprite = s_btnGreen;
+            bImg.type = Image.Type.Sliced;
+            bImg.pixelsPerUnitMultiplier = 2.8f;
+            bImg.color = Color.white;
+        }
+        else
+        {
+            bImg.color = new Color(0.18f, 0.82f, 0.36f, 1f);
+        }
+        bImg.raycastTarget = false;
+
+        badgeTxt = CreateUIText(badgeObj, "BadgeText", badgeLabel, Vector2.zero, new Vector2(96, 28), 16, Color.white, TextAlignmentOptions.Center);
+        badgeTxt.fontStyle = FontStyles.Bold;
+        return btn;
+    }
+
     private static Button CreateDockSquareButton(GameObject parent, string name, string label, Sprite bgSprite, Sprite iconSprite, Vector2 pos, Vector2 size, Vector2 iconSize)
     {
         Button btn = CreateUIButton(parent, name, "", pos, size, new Color(0.25f, 0.55f, 0.9f), Color.white, bgSprite, 1.4f);
+        float iconY = size.y * 0.14f;
+        float labelY = -size.y * 0.30f;
+        float labelFont = Mathf.Clamp(size.y * 0.19f, 24f, 32f);
         if (iconSprite != null)
         {
-            CreateUISpriteImage(btn.gameObject, "Icon", iconSprite, new Vector2(0, 26), iconSize, Color.white);
+            CreateUISpriteImage(btn.gameObject, "Icon", iconSprite, new Vector2(0, iconY), iconSize, Color.white);
         }
-        TMP_Text txt = CreateUIText(btn.gameObject, "Label", label, new Vector2(0, -64), new Vector2(size.x - 20f, 48), 32, Color.white, TextAlignmentOptions.Center);
+        TMP_Text txt = CreateUIText(btn.gameObject, "Label", label, new Vector2(0, labelY), new Vector2(size.x - 24f, 44), labelFont, Color.white, TextAlignmentOptions.Center);
         txt.fontStyle = FontStyles.Bold;
         return btn;
     }

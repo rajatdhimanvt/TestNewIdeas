@@ -40,18 +40,30 @@ public class GameOverPanel : UIBasePanel
         GameplayController gc = FindAnyObjectByType<GameplayController>();
         if (gc != null)
         {
+            bool wasDaily = gc.LastRunWasDailyChallenge;
             if (finalScoreText != null) finalScoreText.text = $"SCORE: {gc.CurrentScore}";
-            if (highScoreText != null) highScoreText.text = $"BEST: {gc.HighScore}";
 
-            if (titleText != null)
+            if (wasDaily)
             {
-                if (gc.ActiveLevelData != null && gc.ActiveLevelData.gameMode == GameMode.Level)
+                int rank = DailyChallengeManager.HasInstance ? DailyChallengeManager.Instance.GetPlayerRank() : 1;
+                if (highScoreText != null) highScoreText.text = $"DAILY RANK #{rank}  •  +{gc.LastDailyCoinsEarned} COINS";
+                if (titleText != null) titleText.text = "DAILY SEED DONE!";
+                if (restartButton != null) restartButton.gameObject.SetActive(false);
+            }
+            else
+            {
+                if (highScoreText != null) highScoreText.text = $"BEST: {gc.HighScore}";
+                if (restartButton != null) restartButton.gameObject.SetActive(true);
+                if (titleText != null)
                 {
-                    titleText.text = "LEVEL FAILED";
-                }
-                else
-                {
-                    titleText.text = "GAME OVER";
+                    if (gc.ActiveLevelData != null && gc.ActiveLevelData.gameMode == GameMode.Level)
+                    {
+                        titleText.text = "LEVEL FAILED";
+                    }
+                    else
+                    {
+                        titleText.text = "GAME OVER";
+                    }
                 }
             }
         }

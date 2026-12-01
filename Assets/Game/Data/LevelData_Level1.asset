@@ -17,6 +17,9 @@ MonoBehaviour:
   winCondition: 0
   targetScore: 500
   maxDrops: 30
+  recipeGoals: []
+  isDailyChallenge: 0
+  dailyChallengeSeed: 0
   levelName: 'Level 1: Target 500'
   dropCooldown: 0.5
   dropHeight: 3.8

@@ -40,6 +40,8 @@ MonoBehaviour:
   gravityFlipDuration: 5
   defaultWindRange: 3.8
   defaultWindForce: 6.5
+  bossMinMergeTierToDamage: 3
+  bossFreezeIntervalDrops: 3
   defaultSize: {x: 0.84, y: 0.84}
   defaultRotation: 0
   bounciness: 0.25

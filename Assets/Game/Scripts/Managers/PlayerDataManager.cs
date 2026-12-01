@@ -129,6 +129,24 @@ public class PlayerDataManager : Singleton<PlayerDataManager>
         return PlayerPrefs.GetInt(PREF_MILESTONE_CLAIMED_PREFIX + levelNum, 0) == 1;
     }
 
+    public int GetRequiredStarsForMilestone(int milestoneLevel)
+    {
+        return Mathf.Max(0, milestoneLevel * 2);
+    }
+
+    public bool HasBeatenLevel(int levelNum)
+    {
+        return GetLevelStars(levelNum) > 0 || HighestUnlockedLevel > levelNum;
+    }
+
+    public bool CanUnlockMilestoneChest(int milestoneLevel)
+    {
+        if (!IsMilestoneLevel(milestoneLevel) || IsMilestoneChestClaimed(milestoneLevel)) return false;
+        if (!HasBeatenLevel(milestoneLevel)) return false;
+        int totalEarned = GetTotalStarsEarned(Mathf.Max(50, HighestUnlockedLevel));
+        return totalEarned >= GetRequiredStarsForMilestone(milestoneLevel);
+    }
+
     /// <summary>
     /// Evaluates performance and saves level completion results (Stars, Unlocks, Coins).
     /// Returns calculated star rating (1, 2, or 3).
@@ -140,15 +158,25 @@ public class PlayerDataManager : Singleton<PlayerDataManager>
 
     public LevelRewardSummary SaveLevelCompletionWithBreakdown(int levelNum, int scoreAchieved, int dropsRemaining, int maxDrops, int targetScore)
     {
-        // 1. Calculate Stars
+        // 1. Calculate Stars primarily from RemainingDrops efficiency
         int stars = 1;
-        float dropsRatio = maxDrops > 0 ? (float)dropsRemaining / maxDrops : 1f;
-
-        if (scoreAchieved >= targetScore * 1.4f || dropsRatio >= 0.5f)
+        if (maxDrops > 0)
+        {
+            float dropsRatio = (float)Mathf.Max(0, dropsRemaining) / maxDrops;
+            if (dropsRatio >= 0.4f)
+            {
+                stars = 3;
+            }
+            else if (dropsRatio >= 0.2f)
+            {
+                stars = 2;
+            }
+        }
+        else if (scoreAchieved >= targetScore * 1.4f)
         {
             stars = 3;
         }
-        else if (scoreAchieved >= targetScore * 1.15f || dropsRatio >= 0.25f)
+        else if (scoreAchieved >= targetScore * 1.15f)
         {
             stars = 2;
         }
@@ -193,7 +221,7 @@ public class PlayerDataManager : Singleton<PlayerDataManager>
             unusedDrops = unusedDrops,
             unusedDropsBonusCoins = unusedBonus,
             totalCoinsEarned = totalEarned,
-            hasUnclaimedMilestoneChest = IsMilestoneLevel(levelNum) && !IsMilestoneChestClaimed(levelNum)
+            hasUnclaimedMilestoneChest = CanUnlockMilestoneChest(levelNum)
         };
     }
 

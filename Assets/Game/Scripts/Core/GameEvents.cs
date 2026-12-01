@@ -34,9 +34,18 @@ public static class GameEvents
 
     // Merge & Block Destruction Events
     public static Action<Vector3, float, int> OnBallsMerged; // (midpoint, mergedBallRadius, mergedTier)
+    public static Action<BallDataSO> OnBallCrafted; // fired when merging produces a next-tier ball
     public static Action<int, Vector3> OnComboAchieved; // (comboCount, worldPosition)
     public static Action<int, int> OnBlocksRemainingChanged; // (remainingTargets, totalTargets)
     public static Action<DestructibleBlock> OnBlockDestroyed;
+
+    // Recipe, Boss, Danger, Daily & Mission Events
+    public static Action OnRecipeProgressChanged;
+    public static Action<string, int, int, int> OnBossUpdated; // (bossName, currentHP, maxHP, dropsUntilFreeze)
+    public static Action<bool, float, float> OnOverflowWarningUpdated; // (isActive, remainingSec, totalSec)
+    public static Action<string> OnMissionCompleted; // (missionTitle)
+    public static Action OnMissionsChanged;
+    public static Action<int, bool> OnDailyChallengeCompleted; // (score, isNewBest)
 
     // Power-Ups & Container Environment Events
     public static Action<bool> OnHammerModeChanged;
@@ -70,9 +79,16 @@ public static class GameEvents
         OnLevelStarted = null;
         OnLevelCompleted = null;
         OnBallsMerged = null;
+        OnBallCrafted = null;
         OnComboAchieved = null;
         OnBlocksRemainingChanged = null;
         OnBlockDestroyed = null;
+        OnRecipeProgressChanged = null;
+        OnBossUpdated = null;
+        OnOverflowWarningUpdated = null;
+        OnMissionCompleted = null;
+        OnMissionsChanged = null;
+        OnDailyChallengeCompleted = null;
         OnHammerModeChanged = null;
         OnPowerUpsStateChanged = null;
         OnGravityShiftUpdated = null;

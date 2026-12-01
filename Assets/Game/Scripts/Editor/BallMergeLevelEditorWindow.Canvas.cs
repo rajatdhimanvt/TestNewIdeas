@@ -373,9 +373,9 @@ public partial class BallMergeLevelEditorWindow
                 if (p.IsDestructible(def))
                 {
                     int hp = p.GetEffectiveHP(def);
-                    Rect pillRect = new Rect(center.x - 13, center.y - 10, 26, 20);
+                    Rect pillRect = new Rect(center.x - (bType == BlockBehaviorType.BossMonster ? 24 : 13), center.y - 10, bType == BlockBehaviorType.BossMonster ? 48 : 26, 20);
                     EditorGUI.DrawRect(pillRect, new Color(0.06f, 0.08f, 0.12f, 0.85f));
-                    GUI.Label(pillRect, hp.ToString(), badgeStyle);
+                    GUI.Label(pillRect, bType == BlockBehaviorType.BossMonster ? $"BOSS {hp}" : hp.ToString(), badgeStyle);
                 }
                 else
                 {
@@ -384,8 +384,9 @@ public partial class BallMergeLevelEditorWindow
                                      : (bType == BlockBehaviorType.BumperPad ? "BOUNCE"
                                      : (bType == BlockBehaviorType.GravitySwitch ? "GRAVITY"
                                      : (bType == BlockBehaviorType.WindZoneFan ? "WIND"
+                                     : (bType == BlockBehaviorType.BossMonster ? "BOSS"
                                      : (bType == BlockBehaviorType.PortalEntry ? "IN"
-                                     : (bType == BlockBehaviorType.PortalExit ? "OUT" : "LEDGE"))))));
+                                     : (bType == BlockBehaviorType.PortalExit ? "OUT" : "LEDGE")))))));
                     Rect tagRect = new Rect(center.x - 26, center.y - 8, 52, 16);
                     GUI.Label(tagRect, staticTag, new GUIStyle(EditorStyles.miniBoldLabel)
                     {

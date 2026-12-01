@@ -135,6 +135,16 @@ public class LevelWinPanel : UIBasePanel
             ? $"Base +{reward.baseLevelCoins}  |  {reward.unusedDrops} Drops x 20 = +{reward.unusedDropsBonusCoins}"
             : $"Level Reward";
 
+        if (!reward.hasUnclaimedMilestoneChest &&
+            PlayerDataManager.HasInstance &&
+            PlayerDataManager.Instance.IsMilestoneLevel(reward.levelNumber) &&
+            !PlayerDataManager.Instance.IsMilestoneChestClaimed(reward.levelNumber))
+        {
+            int earnedStars = PlayerDataManager.Instance.GetTotalStarsEarned(Mathf.Max(50, PlayerDataManager.Instance.HighestUnlockedLevel));
+            int reqStars = PlayerDataManager.Instance.GetRequiredStarsForMilestone(reward.levelNumber);
+            detail += $"  •  Chest Needs {earnedStars}/{reqStars}★";
+        }
+
         int displayed = 0;
         int lastTick = -1;
         coinBonusText.text = $"{detail}\n+0 COINS";

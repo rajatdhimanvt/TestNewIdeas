@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,7 +9,24 @@ public enum LevelWinCondition
 {
     TargetScore = 0,
     DestroyAllBlocks = 1,
-    BlocksAndScore = 2
+    BlocksAndScore = 2,
+    CraftRecipe = 3,
+    DailyScoreAttack = 4
+}
+
+[Serializable]
+public class BallRecipeRequirement
+{
+    [Tooltip("Ball tier index (e.g. 3 = Apple/Crab/Airship, 5 = Watermelon/Whale/Star)")]
+    [Min(0)]
+    public int targetTier = 3;
+
+    [Tooltip("How many balls of this tier must be crafted via merges")]
+    [Min(1)]
+    public int requiredCount = 1;
+
+    [Tooltip("Optional custom display name; leave empty to use active Ball Kit tier name")]
+    public string labelOverride;
 }
 
 /// <summary>
@@ -33,6 +51,13 @@ public class LevelDataSO : ScriptableObject
 
     [Tooltip("Maximum allowed ball drops (Level mode). Set to 0 for unlimited.")]
     public int maxDrops = 30;
+
+    [Header("Craft Recipe Goals (when Win Condition = CraftRecipe)")]
+    public List<BallRecipeRequirement> recipeGoals = new List<BallRecipeRequirement>();
+
+    [Header("Daily Seeded Challenge Metadata")]
+    [HideInInspector] public bool isDailyChallenge = false;
+    [HideInInspector] public int dailyChallengeSeed = 0;
 
     [Header("Level Info")]
     public string levelName = "Default Level";
@@ -160,17 +185,17 @@ public class LevelDataSO : ScriptableObject
     /// <summary>
     /// Picks a random droppable tier for the player's next ball.
     /// </summary>
-    public BallDataSO GetRandomDroppableTier()
+    public BallDataSO GetRandomDroppableTier(System.Random seededRng = null)
     {
         BallKitSO activeKit = GetActiveKit();
         if (activeKit != null)
         {
-            return activeKit.GetRandomDroppableTier();
+            return activeKit.GetRandomDroppableTier(seededRng);
         }
 
         if (droppableTiers != null && droppableTiers.Count > 0)
         {
-            int randomIndex = Random.Range(0, droppableTiers.Count);
+            int randomIndex = seededRng != null ? seededRng.Next(0, droppableTiers.Count) : UnityEngine.Random.Range(0, droppableTiers.Count);
             return droppableTiers[randomIndex];
         }
 
@@ -180,5 +205,39 @@ public class LevelDataSO : ScriptableObject
         }
 
         return null;
+    }
+
+    public BallDataSO GetTierDataByIndex(int tierIndex)
+    {
+        BallKitSO activeKit = GetActiveKit();
+        if (activeKit != null && activeKit.ballTiers != null)
+        {
+            for (int i = 0; i < activeKit.ballTiers.Count; i++)
+            {
+                if (activeKit.ballTiers[i] != null && activeKit.ballTiers[i].tier == tierIndex)
+                    return activeKit.ballTiers[i];
+            }
+            if (tierIndex >= 0 && tierIndex < activeKit.ballTiers.Count)
+                return activeKit.ballTiers[tierIndex];
+        }
+
+        if (allTiers != null)
+        {
+            for (int i = 0; i < allTiers.Count; i++)
+            {
+                if (allTiers[i] != null && allTiers[i].tier == tierIndex)
+                    return allTiers[i];
+            }
+            if (tierIndex >= 0 && tierIndex < allTiers.Count)
+                return allTiers[tierIndex];
+        }
+        return null;
+    }
+
+    public string GetRecipeTierName(int tierIndex, string overrideLabel = null)
+    {
+        if (!string.IsNullOrEmpty(overrideLabel)) return overrideLabel;
+        BallDataSO data = GetTierDataByIndex(tierIndex);
+        return data != null && !string.IsNullOrEmpty(data.ballName) ? data.ballName : $"Tier {tierIndex}";
     }
 }

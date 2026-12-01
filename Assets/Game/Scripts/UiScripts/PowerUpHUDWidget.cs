@@ -17,10 +17,16 @@ public class PowerUpHUDWidget : MonoBehaviour
         public Button button;
         public Image bgImage;
         public Image iconImage;
+        public Image socketImage;
         public TMP_Text titleText;
         public TMP_Text costText;
         public Image costBadge;
     }
+
+    private static readonly Color SWAP_COLOR = new Color(0.16f, 0.56f, 0.94f, 1f);
+    private static readonly Color RAINBOW_COLOR = new Color(0.76f, 0.28f, 0.88f, 1f);
+    private static readonly Color HAMMER_COLOR = new Color(0.92f, 0.36f, 0.20f, 1f);
+    private static readonly Color SHAKE_COLOR = new Color(0.16f, 0.72f, 0.46f, 1f);
 
     private RectTransform rootRect;
     private GameObject bottomBarObj;
@@ -44,7 +50,9 @@ public class PowerUpHUDWidget : MonoBehaviour
 
     private static Sprite cachedPanelSprite;
     private static Sprite cachedRoundedRect;
+    private static Sprite cachedBoosterCardSprite;
     private static Sprite cachedSwapIcon;
+    private static Sprite cachedRainbowIcon;
     private static Sprite cachedHammerIcon;
     private static Sprite cachedShakeIcon;
     private static Sprite cachedCoinIcon;
@@ -109,8 +117,9 @@ public class PowerUpHUDWidget : MonoBehaviour
         initialized = true;
         rootRect = GetComponent<RectTransform>();
 
-        BuildBottomBoosterBar(customBottomOffset ?? new Vector2(0f, 80f));
-        BuildHammerHintBanner((customBottomOffset ?? new Vector2(0f, 80f)) + new Vector2(0f, 92f));
+        Vector2 barPos = customBottomOffset ?? new Vector2(0f, 82f);
+        BuildBottomBoosterBar(barPos);
+        BuildHammerHintBanner(barPos + new Vector2(0f, 98f));
         BuildEnvironmentStatusPill();
         if (showCoinsBadge)
         {
@@ -127,17 +136,24 @@ public class PowerUpHUDWidget : MonoBehaviour
         barRt.anchorMax = new Vector2(0.5f, 0f);
         barRt.pivot = new Vector2(0.5f, 0.5f);
         barRt.anchoredPosition = anchoredPos;
-        barRt.sizeDelta = new Vector2(996f, 128f);
+        barRt.sizeDelta = new Vector2(1012f, 146f);
 
         Image barBg = bottomBarObj.AddComponent<Image>();
         Sprite panelSpr = GetPanelSprite();
         barBg.sprite = panelSpr;
         barBg.type = Image.Type.Sliced;
-        barBg.color = new Color(0.08f, 0.11f, 0.18f, 0.92f);
+        barBg.pixelsPerUnitMultiplier = 1.65f;
+        barBg.color = panelSpr != cachedRoundedRect
+            ? new Color(0.86f, 0.90f, 1f, 0.98f)
+            : new Color(0.08f, 0.12f, 0.22f, 0.96f);
+
+        Outline barOutline = bottomBarObj.AddComponent<Outline>();
+        barOutline.effectColor = new Color(0.03f, 0.05f, 0.10f, 0.88f);
+        barOutline.effectDistance = new Vector2(3f, -4f);
 
         HorizontalLayoutGroup hlg = bottomBarObj.AddComponent<HorizontalLayoutGroup>();
-        hlg.padding = new RectOffset(16, 16, 12, 12);
-        hlg.spacing = 14f;
+        hlg.padding = new RectOffset(22, 22, 16, 18);
+        hlg.spacing = 12f;
         hlg.childAlignment = TextAnchor.MiddleCenter;
         hlg.childForceExpandWidth = true;
         hlg.childForceExpandHeight = true;
@@ -145,13 +161,13 @@ public class PowerUpHUDWidget : MonoBehaviour
         hlg.childControlHeight = true;
 
         swapBtn = CreateBoosterButton(bottomBarObj.transform, "SwapBooster", "SWAP", GetSwapIcon(),
-            new Color(0.16f, 0.54f, 0.88f, 1f), OnSwapClicked);
-        rainbowBtn = CreateBoosterButton(bottomBarObj.transform, "RainbowBooster", "RAINBOW", BallMergeUITheme.GetStarSprite(),
-            new Color(0.76f, 0.28f, 0.84f, 1f), OnRainbowClicked);
+            SWAP_COLOR, new Color(0.75f, 0.96f, 1f), OnSwapClicked);
+        rainbowBtn = CreateBoosterButton(bottomBarObj.transform, "RainbowBooster", "RAINBOW", GetRainbowIcon(),
+            RAINBOW_COLOR, Color.white, OnRainbowClicked);
         hammerBtn = CreateBoosterButton(bottomBarObj.transform, "HammerBooster", "HAMMER", GetHammerIcon(),
-            new Color(0.88f, 0.36f, 0.20f, 1f), OnHammerClicked);
+            HAMMER_COLOR, Color.white, OnHammerClicked);
         shakeBtn = CreateBoosterButton(bottomBarObj.transform, "ShakeBooster", "SHAKE", GetShakeIcon(),
-            new Color(0.18f, 0.68f, 0.48f, 1f), OnShakeClicked);
+            SHAKE_COLOR, new Color(0.92f, 1f, 0.72f), OnShakeClicked);
     }
 
     private BoosterButtonRefs CreateBoosterButton(
@@ -160,6 +176,7 @@ public class PowerUpHUDWidget : MonoBehaviour
         string label,
         Sprite iconSprite,
         Color baseColor,
+        Color iconTint,
         UnityEngine.Events.UnityAction onClick)
     {
         GameObject btnObj = new GameObject(objName);
@@ -167,12 +184,21 @@ public class PowerUpHUDWidget : MonoBehaviour
         btnObj.AddComponent<RectTransform>();
 
         Image bg = btnObj.AddComponent<Image>();
-        bg.sprite = GetRoundedRectSprite();
+        bg.sprite = GetBoosterCardSprite();
         bg.type = Image.Type.Sliced;
+        bg.pixelsPerUnitMultiplier = 1.15f;
         bg.color = baseColor;
+
+        Outline btnOutline = btnObj.AddComponent<Outline>();
+        btnOutline.effectColor = new Color(0.05f, 0.07f, 0.14f, 0.9f);
+        btnOutline.effectDistance = new Vector2(2f, -3f);
 
         Button btn = btnObj.AddComponent<Button>();
         btn.targetGraphic = bg;
+        ColorBlock cb = btn.colors;
+        cb.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f);
+        cb.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+        btn.colors = cb;
         btn.onClick.AddListener(() =>
         {
             btnObj.transform.DOKill();
@@ -181,48 +207,69 @@ public class PowerUpHUDWidget : MonoBehaviour
             onClick?.Invoke();
         });
 
-        // Icon on left
+        // Circular dark medallion socket behind booster icon (left)
+        GameObject socketObj = new GameObject("IconSocket");
+        socketObj.transform.SetParent(btnObj.transform, false);
+        RectTransform socketRt = socketObj.AddComponent<RectTransform>();
+        socketRt.anchorMin = new Vector2(0f, 0.5f);
+        socketRt.anchorMax = new Vector2(0f, 0.5f);
+        socketRt.pivot = new Vector2(0.5f, 0.5f);
+        socketRt.anchoredPosition = new Vector2(44f, 2f);
+        socketRt.sizeDelta = new Vector2(62f, 62f);
+        Image socketImg = socketObj.AddComponent<Image>();
+        socketImg.sprite = BallMergeUITheme.GetCircleSprite();
+        socketImg.color = new Color(0.04f, 0.06f, 0.12f, 0.34f);
+        socketImg.raycastTarget = false;
+
+        // Crisp Icon centered inside medallion socket
         GameObject iconObj = new GameObject("Icon");
-        iconObj.transform.SetParent(btnObj.transform, false);
+        iconObj.transform.SetParent(socketObj.transform, false);
         RectTransform iconRt = iconObj.AddComponent<RectTransform>();
-        iconRt.anchorMin = new Vector2(0f, 0.5f);
-        iconRt.anchorMax = new Vector2(0f, 0.5f);
-        iconRt.pivot = new Vector2(0.5f, 0.5f);
-        iconRt.anchoredPosition = new Vector2(38f, 4f);
+        iconRt.anchorMin = new Vector2(0.5f, 0.5f);
+        iconRt.anchorMax = new Vector2(0.5f, 0.5f);
+        iconRt.anchoredPosition = Vector2.zero;
         iconRt.sizeDelta = new Vector2(46f, 46f);
         Image iconImg = iconObj.AddComponent<Image>();
         iconImg.sprite = iconSprite;
+        iconImg.color = iconTint;
+        iconImg.preserveAspect = true;
         iconImg.raycastTarget = false;
 
-        // Label on top-right
+        // Booster Title Label (top right)
         GameObject titleObj = new GameObject("Title");
         titleObj.transform.SetParent(btnObj.transform, false);
         RectTransform titleRt = titleObj.AddComponent<RectTransform>();
-        titleRt.anchorMin = new Vector2(0f, 0.5f);
+        titleRt.anchorMin = new Vector2(0f, 0.50f);
         titleRt.anchorMax = new Vector2(1f, 1f);
-        titleRt.offsetMin = new Vector2(66f, 0f);
-        titleRt.offsetMax = new Vector2(-10f, -6f);
+        titleRt.offsetMin = new Vector2(78f, 2f);
+        titleRt.offsetMax = new Vector2(-10f, -8f);
         TMP_Text titleTxt = titleObj.AddComponent<TextMeshProUGUI>();
         BallMergeUITheme.ApplyFont(titleTxt);
         titleTxt.text = label;
         titleTxt.fontSize = 23f;
+        titleTxt.enableAutoSizing = true;
+        titleTxt.fontSizeMin = 17f;
+        titleTxt.fontSizeMax = 24f;
         titleTxt.fontStyle = FontStyles.Bold;
         titleTxt.color = Color.white;
         titleTxt.alignment = TextAlignmentOptions.Center;
         titleTxt.raycastTarget = false;
+        Outline txtOutline = titleObj.AddComponent<Outline>();
+        txtOutline.effectColor = new Color(0f, 0f, 0f, 0.65f);
+        txtOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
-        // Cost pill on bottom-right
+        // Dark sleek Cost Pill (bottom right)
         GameObject costObj = new GameObject("CostBadge");
         costObj.transform.SetParent(btnObj.transform, false);
         RectTransform costRt = costObj.AddComponent<RectTransform>();
         costRt.anchorMin = new Vector2(0f, 0f);
-        costRt.anchorMax = new Vector2(1f, 0.5f);
-        costRt.offsetMin = new Vector2(72f, 8f);
-        costRt.offsetMax = new Vector2(-14f, -2f);
+        costRt.anchorMax = new Vector2(1f, 0.48f);
+        costRt.offsetMin = new Vector2(82f, 10f);
+        costRt.offsetMax = new Vector2(-12f, -4f);
         Image costBg = costObj.AddComponent<Image>();
         costBg.sprite = GetRoundedRectSprite();
         costBg.type = Image.Type.Sliced;
-        costBg.color = new Color(0.06f, 0.08f, 0.14f, 0.72f);
+        costBg.color = new Color(0.05f, 0.08f, 0.14f, 0.80f);
         costBg.raycastTarget = false;
 
         GameObject coinIconObj = new GameObject("CoinDot");
@@ -231,10 +278,11 @@ public class PowerUpHUDWidget : MonoBehaviour
         coinIconRt.anchorMin = new Vector2(0f, 0.5f);
         coinIconRt.anchorMax = new Vector2(0f, 0.5f);
         coinIconRt.anchoredPosition = new Vector2(20f, 0f);
-        coinIconRt.sizeDelta = new Vector2(20f, 20f);
+        coinIconRt.sizeDelta = new Vector2(24f, 24f);
         Image coinIconImg = coinIconObj.AddComponent<Image>();
         coinIconImg.sprite = GetCoinIcon();
-        coinIconImg.color = new Color(1f, 0.86f, 0.24f);
+        coinIconImg.color = Color.white;
+        coinIconImg.preserveAspect = true;
         coinIconImg.raycastTarget = false;
 
         GameObject costTxtObj = new GameObject("CostText");
@@ -242,12 +290,15 @@ public class PowerUpHUDWidget : MonoBehaviour
         RectTransform costTxtRt = costTxtObj.AddComponent<RectTransform>();
         costTxtRt.anchorMin = Vector2.zero;
         costTxtRt.anchorMax = Vector2.one;
-        costTxtRt.offsetMin = new Vector2(28f, 0f);
+        costTxtRt.offsetMin = new Vector2(32f, 0f);
         costTxtRt.offsetMax = new Vector2(-6f, 0f);
         TMP_Text costTxt = costTxtObj.AddComponent<TextMeshProUGUI>();
         BallMergeUITheme.ApplyFont(costTxt);
         costTxt.text = "25";
-        costTxt.fontSize = 21f;
+        costTxt.fontSize = 22f;
+        costTxt.enableAutoSizing = true;
+        costTxt.fontSizeMin = 16f;
+        costTxt.fontSizeMax = 22f;
         costTxt.fontStyle = FontStyles.Bold;
         costTxt.color = new Color(1f, 0.90f, 0.35f);
         costTxt.alignment = TextAlignmentOptions.Center;
@@ -258,6 +309,7 @@ public class PowerUpHUDWidget : MonoBehaviour
             button = btn,
             bgImage = bg,
             iconImage = iconImg,
+            socketImage = socketImg,
             titleText = titleTxt,
             costText = costTxt,
             costBadge = costBg
@@ -278,13 +330,16 @@ public class PowerUpHUDWidget : MonoBehaviour
         Image bg = hammerHintObj.AddComponent<Image>();
         bg.sprite = GetRoundedRectSprite();
         bg.type = Image.Type.Sliced;
-        bg.color = new Color(0.88f, 0.24f, 0.16f, 0.94f);
+        bg.color = new Color(0.88f, 0.24f, 0.16f, 0.95f);
         bg.raycastTarget = false;
+
+        Outline hintOutline = hammerHintObj.AddComponent<Outline>();
+        hintOutline.effectColor = new Color(1f, 0.85f, 0.35f, 0.85f);
+        hintOutline.effectDistance = new Vector2(2f, -2f);
 
         GameObject txtObj = new GameObject("HintText");
         txtObj.transform.SetParent(hammerHintObj.transform, false);
         RectTransform txtRt = txtObj.AddComponent<RectTransform>();
-        txtRt.anchorMin = Vector2.zero;
         txtTxtSetup(txtRt);
         TMP_Text tmp = txtObj.AddComponent<TextMeshProUGUI>();
         BallMergeUITheme.ApplyFont(tmp);
@@ -368,24 +423,29 @@ public class PowerUpHUDWidget : MonoBehaviour
         rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = new Vector2(254f, 868f);
-        rt.sizeDelta = new Vector2(204f, 54f);
+        rt.sizeDelta = new Vector2(212f, 56f);
 
         Image bg = coinsBadgeObj.AddComponent<Image>();
         bg.sprite = GetRoundedRectSprite();
         bg.type = Image.Type.Sliced;
-        bg.color = new Color(0.11f, 0.15f, 0.24f, 0.92f);
+        bg.color = new Color(0.10f, 0.14f, 0.25f, 0.94f);
         bg.raycastTarget = false;
+
+        Outline outline = coinsBadgeObj.AddComponent<Outline>();
+        outline.effectColor = new Color(1f, 0.80f, 0.22f, 0.72f);
+        outline.effectDistance = new Vector2(2f, -2f);
 
         GameObject iconObj = new GameObject("CoinIcon");
         iconObj.transform.SetParent(coinsBadgeObj.transform, false);
         RectTransform iconRt = iconObj.AddComponent<RectTransform>();
         iconRt.anchorMin = new Vector2(0f, 0.5f);
         iconRt.anchorMax = new Vector2(0f, 0.5f);
-        iconRt.anchoredPosition = new Vector2(26f, 0f);
-        iconRt.sizeDelta = new Vector2(28f, 28f);
+        iconRt.anchoredPosition = new Vector2(28f, 0f);
+        iconRt.sizeDelta = new Vector2(32f, 32f);
         Image iconImg = iconObj.AddComponent<Image>();
         iconImg.sprite = GetCoinIcon();
-        iconImg.color = new Color(1f, 0.86f, 0.24f);
+        iconImg.color = Color.white;
+        iconImg.preserveAspect = true;
         iconImg.raycastTarget = false;
 
         GameObject txtObj = new GameObject("CoinsText");
@@ -393,7 +453,7 @@ public class PowerUpHUDWidget : MonoBehaviour
         RectTransform txtRt = txtObj.AddComponent<RectTransform>();
         txtRt.anchorMin = Vector2.zero;
         txtRt.anchorMax = Vector2.one;
-        txtRt.offsetMin = new Vector2(46f, 0f);
+        txtRt.offsetMin = new Vector2(48f, 0f);
         txtRt.offsetMax = new Vector2(-10f, 0f);
         coinsText = txtObj.AddComponent<TextMeshProUGUI>();
         BallMergeUITheme.ApplyFont(coinsText);
@@ -444,10 +504,10 @@ public class PowerUpHUDWidget : MonoBehaviour
 
         int coins = PlayerDataManager.HasInstance ? PlayerDataManager.Instance.Coins : 9999;
 
-        UpdateBoosterVisual(swapBtn, swapCost, coins >= swapCost, false, new Color(0.16f, 0.54f, 0.88f, 1f));
-        UpdateBoosterVisual(rainbowBtn, rainbowCost, coins >= rainbowCost, false, new Color(0.76f, 0.28f, 0.84f, 1f));
-        UpdateBoosterVisual(hammerBtn, hammerCost, coins >= hammerCost || hammerActive, hammerActive, new Color(0.88f, 0.36f, 0.20f, 1f));
-        UpdateBoosterVisual(shakeBtn, shakeCost, coins >= shakeCost, false, new Color(0.18f, 0.68f, 0.48f, 1f));
+        UpdateBoosterVisual(swapBtn, swapCost, coins >= swapCost, false, SWAP_COLOR);
+        UpdateBoosterVisual(rainbowBtn, rainbowCost, coins >= rainbowCost, false, RAINBOW_COLOR);
+        UpdateBoosterVisual(hammerBtn, hammerCost, coins >= hammerCost || hammerActive, hammerActive, HAMMER_COLOR);
+        UpdateBoosterVisual(shakeBtn, shakeCost, coins >= shakeCost, false, SHAKE_COLOR);
 
         if (hammerHintObj != null)
         {
@@ -475,8 +535,20 @@ public class PowerUpHUDWidget : MonoBehaviour
             {
                 refs.bgImage.color = affordable
                     ? baseColor
-                    : new Color(baseColor.r * 0.45f, baseColor.g * 0.45f, baseColor.b * 0.45f, 0.72f);
+                    : new Color(baseColor.r * 0.45f, baseColor.g * 0.45f, baseColor.b * 0.45f, 0.78f);
             }
+        }
+
+        if (refs.titleText != null)
+        {
+            refs.titleText.color = affordable || highlighted ? Color.white : new Color(0.85f, 0.88f, 0.95f, 0.75f);
+        }
+
+        if (refs.iconImage != null)
+        {
+            Color ic = refs.iconImage.color;
+            ic.a = affordable || highlighted ? 1f : 0.6f;
+            refs.iconImage.color = ic;
         }
     }
 
@@ -580,6 +652,39 @@ public class PowerUpHUDWidget : MonoBehaviour
         return cachedPanelSprite;
     }
 
+    private static Sprite GetBoosterCardSprite()
+    {
+        if (cachedBoosterCardSprite != null) return cachedBoosterCardSprite;
+
+        const int size = 64;
+        const int radius = 14;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+
+        for (int y = 0; y < size; y++)
+        {
+            float v = (float)y / (size - 1);
+            for (int x = 0; x < size; x++)
+            {
+                int cx = Mathf.Clamp(x, radius, size - 1 - radius);
+                int cy = Mathf.Clamp(y, radius, size - 1 - radius);
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(cx, cy));
+                float a = Mathf.Clamp01((radius - d) * 0.9f + 0.5f);
+
+                // 3D arcade shading: bottom lip darker, middle clean, top rim glossy
+                float shade = Mathf.Lerp(0.70f, 1.02f, Mathf.Clamp01((v - 0.14f) / 0.86f));
+                if (v < 0.15f) shade = 0.58f; // 3D bottom depth lip
+                else if (v > 0.72f) shade += (v - 0.72f) * 0.65f; // Top specular sheen
+
+                Color col = new Color(Mathf.Min(1f, shade), Mathf.Min(1f, shade), Mathf.Min(1f, shade), a);
+                tex.SetPixel(x, y, col);
+            }
+        }
+        tex.Apply();
+        cachedBoosterCardSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(18, 18, 18, 18));
+        return cachedBoosterCardSprite;
+    }
+
     private static Sprite GetRoundedRectSprite()
     {
         if (cachedRoundedRect != null) return cachedRoundedRect;
@@ -608,8 +713,73 @@ public class PowerUpHUDWidget : MonoBehaviour
     private static Sprite GetCoinIcon()
     {
         if (cachedCoinIcon != null) return cachedCoinIcon;
-        cachedCoinIcon = BallMergeUITheme.GetCircleSprite();
+
+        const int s = 64;
+        Texture2D tex = CreateClearTex(s);
+        Vector2 c = new Vector2(s * 0.5f, s * 0.5f);
+        Color rim = new Color(0.84f, 0.48f, 0.04f, 1f);
+        Color bodyBright = new Color(1.0f, 0.88f, 0.20f, 1f);
+        Color bodyWarm = new Color(0.96f, 0.68f, 0.08f, 1f);
+        Color shine = new Color(1.0f, 0.98f, 0.78f, 1f);
+
+        for (int y = 0; y < s; y++)
+        {
+            for (int x = 0; x < s; x++)
+            {
+                Vector2 p = new Vector2(x, y);
+                float dist = Vector2.Distance(p, c);
+                if (dist > 29f) continue;
+
+                float alpha = Mathf.Clamp01(29f - dist);
+                Color col = dist > 23f ? rim : Color.Lerp(bodyWarm, bodyBright, (float)y / s);
+                if (dist >= 16f && dist <= 19f) col = rim;
+                if (Vector2.Distance(p, new Vector2(24f, 40f)) < 5f) col = shine;
+                if (Mathf.Abs(x - 32) <= 2 && Mathf.Abs(y - 32) <= 8) col = shine;
+                col.a = alpha;
+                tex.SetPixel(x, y, col);
+            }
+        }
+        tex.Apply();
+        cachedCoinIcon = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), s);
         return cachedCoinIcon;
+    }
+
+    private static Sprite GetRainbowIcon()
+    {
+        if (cachedRainbowIcon != null) return cachedRainbowIcon;
+
+        const int s = 64;
+        Texture2D tex = CreateClearTex(s);
+        Vector2 center = new Vector2(s * 0.5f, s * 0.5f);
+        float outerR = 26f;
+        float innerR = 12f;
+
+        Vector2[] poly = new Vector2[10];
+        for (int i = 0; i < 10; i++)
+        {
+            float ang = Mathf.Deg2Rad * (90f + i * 36f);
+            float r = (i % 2 == 0) ? outerR : innerR;
+            poly[i] = center + new Vector2(Mathf.Cos(ang) * r, Mathf.Sin(ang) * r);
+        }
+
+        for (int y = 0; y < s; y++)
+        {
+            for (int x = 0; x < s; x++)
+            {
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                if (!PointInPolygon(p, poly)) continue;
+
+                float angle01 = Mathf.Repeat(Mathf.Atan2(p.y - center.y, p.x - center.x) / (Mathf.PI * 2f) + 0.5f, 1f);
+                Color hsv = Color.HSVToRGB(angle01, 0.85f, 1f);
+                float distC = Vector2.Distance(p, center);
+                Color c = distC < 8f ? Color.Lerp(Color.white, hsv, distC / 8f) : hsv;
+                c.a = 1f;
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.Apply();
+        cachedRainbowIcon = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), s);
+        return cachedRainbowIcon;
     }
 
     private static Sprite GetSwapIcon()
@@ -617,13 +787,15 @@ public class PowerUpHUDWidget : MonoBehaviour
         if (cachedSwapIcon != null) return cachedSwapIcon;
         const int s = 64;
         Texture2D tex = CreateClearTex(s);
-        DrawLine(tex, s, new Vector2(14, 42), new Vector2(48, 42), Color.white, 4);
-        DrawLine(tex, s, new Vector2(38, 52), new Vector2(50, 42), Color.white, 4);
-        DrawLine(tex, s, new Vector2(38, 32), new Vector2(50, 42), Color.white, 4);
+        Color glowCol = new Color(0.85f, 0.98f, 1f, 1f);
+        DrawLine(tex, s, new Vector2(12, 43), new Vector2(50, 43), glowCol, 4);
+        DrawLine(tex, s, new Vector2(39, 53), new Vector2(52, 43), glowCol, 4);
+        DrawLine(tex, s, new Vector2(39, 33), new Vector2(52, 43), glowCol, 4);
 
-        DrawLine(tex, s, new Vector2(50, 22), new Vector2(16, 22), Color.white, 4);
-        DrawLine(tex, s, new Vector2(26, 32), new Vector2(14, 22), Color.white, 4);
-        DrawLine(tex, s, new Vector2(26, 12), new Vector2(14, 22), Color.white, 4);
+        Color goldCol = new Color(1f, 0.88f, 0.30f, 1f);
+        DrawLine(tex, s, new Vector2(52, 21), new Vector2(14, 21), goldCol, 4);
+        DrawLine(tex, s, new Vector2(25, 31), new Vector2(12, 21), goldCol, 4);
+        DrawLine(tex, s, new Vector2(25, 11), new Vector2(12, 21), goldCol, 4);
         tex.Apply();
         cachedSwapIcon = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), s);
         return cachedSwapIcon;
@@ -634,10 +806,12 @@ public class PowerUpHUDWidget : MonoBehaviour
         if (cachedHammerIcon != null) return cachedHammerIcon;
         const int s = 64;
         Texture2D tex = CreateClearTex(s);
-        // Handle
-        DrawLine(tex, s, new Vector2(16, 14), new Vector2(40, 38), Color.white, 4);
-        // Head
-        DrawLine(tex, s, new Vector2(26, 48), new Vector2(50, 24), Color.white, 7);
+        // Handle (warm wood)
+        DrawLine(tex, s, new Vector2(13, 12), new Vector2(39, 38), new Color(0.95f, 0.72f, 0.34f, 1f), 4);
+        // Heavy mallet head (metallic silver + gold cap)
+        DrawLine(tex, s, new Vector2(25, 49), new Vector2(51, 23), new Color(0.92f, 0.95f, 1f, 1f), 7);
+        DrawLine(tex, s, new Vector2(23, 51), new Vector2(29, 45), new Color(1f, 0.84f, 0.22f, 1f), 6);
+        DrawLine(tex, s, new Vector2(47, 27), new Vector2(53, 21), new Color(1f, 0.84f, 0.22f, 1f), 6);
         tex.Apply();
         cachedHammerIcon = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), s);
         return cachedHammerIcon;
@@ -648,20 +822,20 @@ public class PowerUpHUDWidget : MonoBehaviour
         if (cachedShakeIcon != null) return cachedShakeIcon;
         const int s = 64;
         Texture2D tex = CreateClearTex(s);
-        // Zigzag seismic wave
         Vector2[] pts =
         {
-            new Vector2(8, 32),
-            new Vector2(18, 32),
-            new Vector2(24, 50),
-            new Vector2(32, 14),
-            new Vector2(40, 48),
-            new Vector2(46, 26),
-            new Vector2(56, 32)
+            new Vector2(6, 32),
+            new Vector2(16, 32),
+            new Vector2(23, 52),
+            new Vector2(32, 12),
+            new Vector2(41, 50),
+            new Vector2(48, 25),
+            new Vector2(58, 32)
         };
+        Color boltCol = new Color(1f, 0.94f, 0.42f, 1f);
         for (int i = 0; i < pts.Length - 1; i++)
         {
-            DrawLine(tex, s, pts[i], pts[i + 1], Color.white, 3);
+            DrawLine(tex, s, pts[i], pts[i + 1], boltCol, 4);
         }
         tex.Apply();
         cachedShakeIcon = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), s);
@@ -699,5 +873,20 @@ public class PowerUpHUDWidget : MonoBehaviour
                 }
             }
         }
+    }
+
+    private static bool PointInPolygon(Vector2 p, Vector2[] poly)
+    {
+        bool inside = false;
+        int n = poly.Length;
+        for (int i = 0, j = n - 1; i < n; j = i++)
+        {
+            if (((poly[i].y > p.y) != (poly[j].y > p.y)) &&
+                (p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y + 1e-6f) + poly[i].x))
+            {
+                inside = !inside;
+            }
+        }
+        return inside;
     }
 }

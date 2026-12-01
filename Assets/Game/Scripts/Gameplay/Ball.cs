@@ -16,6 +16,7 @@ public class Ball : MonoBehaviour
     [SerializeField] private bool isDropped = false;
     [SerializeField] private bool isMerging = false;
     [SerializeField] private bool isWildcard = false;
+    [SerializeField] private bool isFrozen = false;
 
     private static int nextBallId = 1;
     private int ballId;
@@ -38,9 +39,12 @@ public class Ball : MonoBehaviour
 
     private static Sprite defaultCircleSprite;
 
-    // Highlight & Wildcard overlay visuals
+    // Highlight, Frozen & Wildcard overlay visuals
     private SpriteRenderer highlightRingRenderer;
+    private SpriteRenderer frozenOverlayRenderer;
     private GameObject wildcardBadgeObj;
+    private EyesControl eyesControl;
+    private float nextExpressionCheckTime = 0f;
     private bool isMergeHighlighted = false;
     private bool isHammerHighlighted = false;
 
@@ -49,6 +53,7 @@ public class Ball : MonoBehaviour
     public bool IsDropped => isDropped;
     public bool IsMerging => isMerging;
     public bool IsWildcard => isWildcard;
+    public bool IsFrozen => isFrozen;
     public bool IsSoftBodyRig => isSoftBodyRig;
     public Rigidbody2D Rigidbody => rb;
 
@@ -75,6 +80,7 @@ public class Ball : MonoBehaviour
     private void Awake()
     {
         ballId = nextBallId++;
+        eyesControl = GetComponent<EyesControl>();
         circleCollider = GetComponent<CircleCollider2D>();
         rb = GetComponent<Rigidbody2D>();
         spriteRenderer = GetComponent<SpriteRenderer>();
@@ -222,10 +228,13 @@ public class Ball : MonoBehaviour
         isMerging = false;
         isDropped = false;
         isWildcard = false;
+        isFrozen = false;
         isMergeHighlighted = false;
         isHammerHighlighted = false;
         if (wildcardBadgeObj != null) wildcardBadgeObj.SetActive(false);
+        if (frozenOverlayRenderer != null) frozenOverlayRenderer.enabled = false;
         if (highlightRingRenderer != null) highlightRingRenderer.enabled = false;
+        if (eyesControl != null) eyesControl.SetExpressionState(BallExpressionState.Normal);
 
         if (data == null) return;
 
@@ -480,6 +489,112 @@ public class Ball : MonoBehaviour
         HandleCollision2D(collision);
     }
 
+    public void SetFrozen(bool frozen)
+    {
+        if (isFrozen == frozen) return;
+        isFrozen = frozen;
+
+        if (frozen)
+        {
+            EnsureFrozenOverlay();
+            if (frozenOverlayRenderer != null)
+            {
+                frozenOverlayRenderer.enabled = true;
+                Transform parentTf = GetCenterAttachmentTransform();
+                float parentScale = Mathf.Max(0.01f, parentTf.lossyScale.x);
+                float worldDiameter = (ballData != null ? ballData.radius : 0.4f) * 2.15f;
+                frozenOverlayRenderer.transform.localScale = Vector3.one * (worldDiameter / parentScale);
+            }
+            if (spriteRenderer != null && ballData != null && !isWildcard)
+            {
+                spriteRenderer.color = Color.Lerp(ballData.ballColor, new Color(0.55f, 0.92f, 1f, 1f), 0.58f);
+            }
+            if (eyesControl != null)
+            {
+                eyesControl.SetExpressionState(BallExpressionState.Panic);
+            }
+        }
+        else
+        {
+            if (frozenOverlayRenderer != null)
+            {
+                frozenOverlayRenderer.enabled = false;
+            }
+            if (spriteRenderer != null && ballData != null && !isWildcard)
+            {
+                spriteRenderer.color = ballData.ballColor;
+            }
+            if (eyesControl != null)
+            {
+                eyesControl.SetExpressionState(BallExpressionState.Normal);
+            }
+        }
+    }
+
+    private void EnsureFrozenOverlay()
+    {
+        if (frozenOverlayRenderer != null) return;
+        Transform parentTf = GetCenterAttachmentTransform();
+        GameObject iceObj = new GameObject("FrozenIceOverlay");
+        iceObj.transform.SetParent(parentTf, false);
+        iceObj.transform.localPosition = new Vector3(0f, 0f, -0.03f);
+        frozenOverlayRenderer = iceObj.AddComponent<SpriteRenderer>();
+        frozenOverlayRenderer.sprite = BlockRuntimeVisuals.GetRingSprite();
+        frozenOverlayRenderer.color = new Color(0.58f, 0.94f, 1f, 0.82f);
+        frozenOverlayRenderer.sortingOrder = 15;
+    }
+
+    private void UpdateReactiveExpression()
+    {
+        if (eyesControl == null) return;
+        if (!isDropped || isMerging)
+        {
+            eyesControl.SetExpressionState(BallExpressionState.Normal);
+            return;
+        }
+        if (isFrozen)
+        {
+            eyesControl.SetExpressionState(BallExpressionState.Panic);
+            return;
+        }
+
+        float dangerY = 2.5f;
+        if (GameplayController.HasInstance && GameplayController.Instance.ActiveLevelData != null)
+        {
+            dangerY = GameplayController.Instance.ActiveLevelData.dangerLineY;
+        }
+
+        float myRadius = ballData != null ? ballData.radius : 0.4f;
+        Vector3 myCenter = GetWorldCenter();
+
+        // Panic when near/above DangerLine
+        if (myCenter.y + myRadius >= dangerY - 0.55f)
+        {
+            eyesControl.SetExpressionState(BallExpressionState.Panic);
+            return;
+        }
+
+        // Excited when a same-tier ball is nearby (looking toward dropper!)
+        if (ballData != null)
+        {
+            for (int i = 0; i < activeBalls.Count; i++)
+            {
+                Ball other = activeBalls[i];
+                if (other == null || other == this || !other.IsDropped || other.IsMerging || other.IsFrozen) continue;
+                if (other.Data == null || other.Data.tier != ballData.tier) continue;
+
+                float combinedReach = myRadius + other.Data.radius + 0.85f;
+                if ((other.GetWorldCenter() - myCenter).sqrMagnitude <= combinedReach * combinedReach)
+                {
+                    eyesControl.SetExpressionState(BallExpressionState.Excited);
+                    return;
+                }
+            }
+        }
+
+        eyesControl.SetExpressionState(BallExpressionState.Normal);
+    }
+
     public void SetWildcard(bool active)
     {
         isWildcard = active;
@@ -502,9 +617,9 @@ public class Ball : MonoBehaviour
 
     public void SetMergeHighlight(bool active)
     {
-        if (isMergeHighlighted == active) return;
-        isMergeHighlighted = active;
-        if (active) EnsureHighlightRing();
+        // Outer same-tier blinker ring disabled so balls stay crisp without visual noise
+        if (!isMergeHighlighted) return;
+        isMergeHighlighted = false;
         UpdateOverlayVisualState();
     }
 
@@ -622,7 +737,7 @@ public class Ball : MonoBehaviour
     private void UpdateOverlayVisualState()
     {
         if (highlightRingRenderer == null) return;
-        bool shouldShow = !isMerging && (isHammerHighlighted || isWildcard || (isMergeHighlighted && isDropped));
+        bool shouldShow = !isMerging && (isHammerHighlighted || isWildcard);
         highlightRingRenderer.enabled = shouldShow;
     }
 
@@ -631,8 +746,15 @@ public class Ball : MonoBehaviour
         if (isMerging)
         {
             if (highlightRingRenderer != null && highlightRingRenderer.enabled) highlightRingRenderer.enabled = false;
+            if (frozenOverlayRenderer != null && frozenOverlayRenderer.enabled) frozenOverlayRenderer.enabled = false;
             if (wildcardBadgeObj != null && wildcardBadgeObj.activeSelf) wildcardBadgeObj.SetActive(false);
             return;
+        }
+
+        if (eyesControl != null && Time.time >= nextExpressionCheckTime)
+        {
+            nextExpressionCheckTime = Time.time + 0.12f + ((ballId % 5) * 0.015f);
+            UpdateReactiveExpression();
         }
 
         if (isWildcard && spriteRenderer != null)
@@ -646,7 +768,7 @@ public class Ball : MonoBehaviour
             }
         }
 
-        bool showRing = isHammerHighlighted || isWildcard || (isMergeHighlighted && isDropped);
+        bool showRing = isHammerHighlighted || isWildcard;
         if (highlightRingRenderer != null)
         {
             highlightRingRenderer.enabled = showRing;
@@ -670,14 +792,6 @@ public class Ball : MonoBehaviour
                     Color rCol = Color.HSVToRGB(hue, 0.9f, 1f);
                     rCol.a = 0.9f;
                     highlightRingRenderer.color = rCol;
-                }
-                else
-                {
-                    float alpha = 0.55f + 0.35f * (0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
-                    Color baseCol = ballData != null ? ballData.ballColor : new Color(1f, 0.88f, 0.3f);
-                    Color glowCol = Color.Lerp(baseCol, new Color(1f, 0.95f, 0.55f), 0.55f);
-                    glowCol.a = alpha;
-                    highlightRingRenderer.color = glowCol;
                 }
             }
         }
@@ -709,8 +823,8 @@ public class Ball : MonoBehaviour
             return;
         }
 
-        // Check if both balls are of the same tier
-        if (this.ballData != null && otherBall.Data != null && this.ballData.tier == otherBall.Data.tier)
+        // Check if both balls are of the same tier (frozen balls cannot merge until thawed)
+        if (!isFrozen && !otherBall.IsFrozen && this.ballData != null && otherBall.Data != null && this.ballData.tier == otherBall.Data.tier)
         {
             // Atomic lock using unique ballId to prevent both balls triggering merge simultaneously
             if (this.ballId < otherBall.BallId)

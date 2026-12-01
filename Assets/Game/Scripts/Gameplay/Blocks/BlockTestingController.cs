@@ -107,6 +107,12 @@ public class BlockTestingController : MonoBehaviour
         {
             widget.transform.SetSiblingIndex(resultOverlay.transform.GetSiblingIndex());
         }
+
+        GameplayFeatureHUD featureHud = GameplayFeatureHUD.AttachTo(transform);
+        if (featureHud != null && resultOverlay != null)
+        {
+            featureHud.transform.SetSiblingIndex(resultOverlay.transform.GetSiblingIndex());
+        }
     }
 
     private void WireButtons()
@@ -249,7 +255,7 @@ public class BlockTestingController : MonoBehaviour
         if (levelTitleText != null)
         {
             string title = string.IsNullOrEmpty(startLevel.levelName) ? $"LEVEL {startLevel.levelNumber}" : startLevel.levelName;
-            levelTitleText.text = $"LVL {startLevel.levelNumber}: {title}";
+            levelTitleText.text = startLevel.isDailyChallenge ? title : $"LVL {startLevel.levelNumber}: {title}";
         }
 
         if (ThemeManager.HasInstance)

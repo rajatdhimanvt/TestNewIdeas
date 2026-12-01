@@ -59,6 +59,8 @@ public class GameplayHUDPanel : UIBasePanel
         {
             powerUpWidget.RefreshAll();
         }
+
+        GameplayFeatureHUD.AttachTo(transform);
     }
 
     private void EnsureBlocksCounter()
@@ -184,7 +186,12 @@ public class GameplayHUDPanel : UIBasePanel
             {
                 if (levelData.gameMode == GameMode.Level)
                 {
-                    if (modeTitleText != null) modeTitleText.text = $"LEVEL {levelData.levelNumber}";
+                    if (modeTitleText != null)
+                    {
+                        modeTitleText.text = levelData.isDailyChallenge
+                            ? "DAILY SEED"
+                            : (levelData.winCondition == LevelWinCondition.CraftRecipe ? $"LVL {levelData.levelNumber} RECIPE" : $"LEVEL {levelData.levelNumber}");
+                    }
                     if (dropsContainer != null) dropsContainer.SetActive(levelData.maxDrops > 0);
                     UpdateRemainingDrops(gameplayController.RemainingDrops);
 

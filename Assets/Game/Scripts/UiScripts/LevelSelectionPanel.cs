@@ -67,7 +67,24 @@ public class LevelSelectionPanel : UIBasePanel
         if (PlayerDataManager.HasInstance && totalStarsText != null)
         {
             int earned = PlayerDataManager.Instance.GetTotalStarsEarned(TOTAL_LEVELS);
-            totalStarsText.text = $"STARS: {earned} / {TOTAL_LEVELS * 3}";
+            int nextChestLevel = -1;
+            int nextChestStars = 0;
+            for (int m = 5; m <= TOTAL_LEVELS; m += 5)
+            {
+                if (!PlayerDataManager.Instance.IsMilestoneChestClaimed(m))
+                {
+                    nextChestLevel = m;
+                    nextChestStars = PlayerDataManager.Instance.GetRequiredStarsForMilestone(m);
+                    break;
+                }
+            }
+
+            totalStarsText.enableAutoSizing = true;
+            totalStarsText.fontSizeMin = 18f;
+            totalStarsText.fontSizeMax = Mathf.Max(24f, totalStarsText.fontSize);
+            totalStarsText.text = nextChestLevel > 0
+                ? $"STARS: {earned}/{TOTAL_LEVELS * 3}  •  LV.{nextChestLevel} CHEST: {earned}/{nextChestStars}★"
+                : $"STARS: {earned} / {TOTAL_LEVELS * 3}";
         }
 
         EnsureAdventureMap();

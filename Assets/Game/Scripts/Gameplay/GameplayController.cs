@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -29,6 +30,8 @@ public class GameplayController : Singleton<GameplayController>
 
     private Coroutine outOfMovesCoroutine;
     private LevelDataSO runtimeFallbackLevel;
+    private readonly Dictionary<int, int> craftedTierCounts = new Dictionary<int, int>();
+    private bool dailyRecordedThisRun = false;
 
     public int CurrentScore => currentScore;
     public int HighScore => highScore;
@@ -39,6 +42,32 @@ public class GameplayController : Singleton<GameplayController>
     public LevelDataSO ActiveLevelData => levelData;
     public LevelBlockManager BlockManager => blockManager;
     public LevelRewardSummary LastRewardSummary { get; private set; }
+    public bool LastRunWasDailyChallenge { get; private set; }
+    public int LastDailyCoinsEarned { get; private set; }
+
+    public int GetCraftedCount(int tier)
+    {
+        return craftedTierCounts.TryGetValue(tier, out int count) ? count : 0;
+    }
+
+    public bool IsRecipeComplete()
+    {
+        if (levelData == null || levelData.recipeGoals == null || levelData.recipeGoals.Count == 0)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < levelData.recipeGoals.Count; i++)
+        {
+            BallRecipeRequirement goal = levelData.recipeGoals[i];
+            if (goal == null) continue;
+            if (GetCraftedCount(goal.targetTier) < Mathf.Max(1, goal.requiredCount))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
 
     protected override void Awake()
     {
@@ -106,6 +135,10 @@ public class GameplayController : Singleton<GameplayController>
             puObj.transform.SetParent(transform, false);
             puObj.AddComponent<PowerUpManager>();
         }
+
+        HapticManager.EnsureInstance();
+        DailyChallengeManager.EnsureInstance();
+        MissionManager.EnsureInstance();
     }
 
     public void SetGameplayVisible(bool visible)
@@ -165,6 +198,7 @@ public class GameplayController : Singleton<GameplayController>
         GameEvents.OnScoreAdded += HandleScoreAdded;
         GameEvents.OnBallDropped += HandleBallDropped;
         GameEvents.OnBonusDropsEarned += HandleBonusDropsEarned;
+        GameEvents.OnBallCrafted += HandleBallCrafted;
     }
 
     private void OnDisable()
@@ -174,6 +208,7 @@ public class GameplayController : Singleton<GameplayController>
         GameEvents.OnScoreAdded -= HandleScoreAdded;
         GameEvents.OnBallDropped -= HandleBallDropped;
         GameEvents.OnBonusDropsEarned -= HandleBonusDropsEarned;
+        GameEvents.OnBallCrafted -= HandleBallCrafted;
     }
 
     private void HandleGameStateChanged(GameState newState, GameState oldState)
@@ -252,6 +287,20 @@ public class GameplayController : Singleton<GameplayController>
         }
     }
 
+    private void HandleBallCrafted(BallDataSO craftedBall)
+    {
+        if (!isSessionActive || levelCompleted || craftedBall == null) return;
+
+        int tier = craftedBall.tier;
+        craftedTierCounts[tier] = GetCraftedCount(tier) + 1;
+
+        if (levelData != null && levelData.gameMode == GameMode.Level && levelData.winCondition == LevelWinCondition.CraftRecipe)
+        {
+            GameEvents.OnRecipeProgressChanged?.Invoke();
+            CheckLevelCompletionCriteria();
+        }
+    }
+
     private LevelDataSO GetOrCreateRuntimeFallbackLevel(LevelDataSO template)
     {
         if (runtimeFallbackLevel == null)
@@ -296,10 +345,20 @@ public class GameplayController : Singleton<GameplayController>
             // Balanced for classic ball tier scores (2, 4, 8, 16, 32, 64) within drop budget
             fallback.targetScore = Mathf.Min(420, 80 + (levelNum * 15));
             fallback.maxDrops = Mathf.Max(22, 34 - (levelNum / 10));
+            fallback.isDailyChallenge = false;
+            fallback.dailyChallengeSeed = 0;
+            fallback.recipeGoals?.Clear();
             fallback.blocks?.Clear();
             levelData = fallback;
         }
 
+        InitializeLevel(levelData);
+    }
+
+    public void StartDailyChallenge()
+    {
+        DailyChallengeManager dailyMgr = DailyChallengeManager.EnsureInstance();
+        levelData = dailyMgr.BuildTodaysLevelData(levelData);
         InitializeLevel(levelData);
     }
 
@@ -309,6 +368,9 @@ public class GameplayController : Singleton<GameplayController>
         fallback.gameMode = GameMode.Endless;
         fallback.levelNumber = 0;
         fallback.maxDrops = 0;
+        fallback.isDailyChallenge = false;
+        fallback.dailyChallengeSeed = 0;
+        fallback.recipeGoals?.Clear();
         fallback.blocks?.Clear();
         levelData = fallback;
         InitializeLevel(levelData);
@@ -356,6 +418,12 @@ public class GameplayController : Singleton<GameplayController>
                 break;
             case LevelWinCondition.BlocksAndScore:
                 isWin = (hasRequiredBlocks ? blocksCleared : true) && scoreReached;
+                break;
+            case LevelWinCondition.CraftRecipe:
+                isWin = IsRecipeComplete();
+                break;
+            case LevelWinCondition.DailyScoreAttack:
+                isWin = false; // Uses full drop budget for max score
                 break;
             case LevelWinCondition.TargetScore:
             default:
@@ -435,6 +503,10 @@ public class GameplayController : Singleton<GameplayController>
         }
 
         LastRewardSummary = reward;
+        if (reward.stars >= 3)
+        {
+            MissionManager.EnsureInstance().ReportThreeStarsEarned();
+        }
 
         if (UIManager.HasInstance)
         {
@@ -497,10 +569,27 @@ public class GameplayController : Singleton<GameplayController>
 
         if (!isSessionActive || levelCompleted || remainingDrops > 0) yield break;
 
+        if (levelData != null && levelData.isDailyChallenge)
+        {
+            FinalizeDailyChallengeRun();
+            Debug.Log($"[GameplayController] Daily Challenge FINISHED! Score: {currentScore}");
+            GameEvents.OnPlaySFX?.Invoke("LevelWin");
+            TriggerGameOver();
+            yield break;
+        }
+
         Debug.Log($"[GameplayController] Level {levelData.levelNumber} FAILED! Out of drops ({levelData.maxDrops}).");
         GameEvents.OnLevelCompleted?.Invoke(levelData.levelNumber, false);
         GameEvents.OnPlaySFX?.Invoke("LevelLose");
         TriggerGameOver();
+    }
+
+    private void FinalizeDailyChallengeRun()
+    {
+        if (dailyRecordedThisRun) return;
+        dailyRecordedThisRun = true;
+        LastRunWasDailyChallenge = true;
+        LastDailyCoinsEarned = DailyChallengeManager.EnsureInstance().RecordAttempt(currentScore, totalDropsUsed);
     }
 
     /// <summary>
@@ -547,11 +636,16 @@ public class GameplayController : Singleton<GameplayController>
         totalDropsUsed = 0;
         levelCompleted = false;
         isSessionActive = true;
+        craftedTierCounts.Clear();
+        dailyRecordedThisRun = false;
+        LastRunWasDailyChallenge = false;
+        LastDailyCoinsEarned = 0;
 
         if (blockManager == null)
         {
             blockManager = FindAnyObjectByType<LevelBlockManager>();
-            if (blockManager == null && levelData != null && levelData.HasBlocks)
+            bool needsBossManager = levelData != null && levelData.levelNumber > 0 && levelData.levelNumber % 5 == 0 && !levelData.isDailyChallenge;
+            if (blockManager == null && levelData != null && (levelData.HasBlocks || needsBossManager))
             {
                 GameObject bmObj = new GameObject("LevelBlockManager");
                 bmObj.transform.SetParent(transform, false);
@@ -591,6 +685,10 @@ public class GameplayController : Singleton<GameplayController>
 
         GameEvents.OnScoreChanged?.Invoke(0);
         GameEvents.OnHighScoreChanged?.Invoke(highScore);
+        if (levelData != null && levelData.winCondition == LevelWinCondition.CraftRecipe)
+        {
+            GameEvents.OnRecipeProgressChanged?.Invoke();
+        }
     }
 
     /// <summary>
@@ -656,6 +754,16 @@ public class GameplayController : Singleton<GameplayController>
     /// </summary>
     public void TriggerGameOver()
     {
+        if (levelData != null && levelData.isDailyChallenge && isSessionActive)
+        {
+            FinalizeDailyChallengeRun();
+        }
+        else if (levelData == null || !levelData.isDailyChallenge)
+        {
+            LastRunWasDailyChallenge = false;
+            LastDailyCoinsEarned = 0;
+        }
+
         int finalScore = currentScore;
         EndSessionInternal(resetScore: false);
         if (GameManager.HasInstance)

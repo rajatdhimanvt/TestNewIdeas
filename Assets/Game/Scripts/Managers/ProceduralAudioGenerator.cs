@@ -94,6 +94,18 @@ public static class ProceduralAudioGenerator
             case "GravityFlip":
                 return BuildToneSweep("SFX_GravityFlip", 0.26f, 260f, 980f, 0.30f, addNoise: false);
 
+            case "BossHit":
+                return BuildImpact("SFX_BossHit", 0.22f, 160f, 55f, 0.45f, 0.45f);
+
+            case "BossFreeze":
+                return BuildCrystalChime("SFX_BossFreeze", 0.30f);
+
+            case "BossDefeat":
+                return BuildArpeggio("SFX_BossDefeat", new[] { 392f, 523.25f, 659.25f, 783.99f, 1046.5f }, 0.11f, 0.36f);
+
+            case "MissionDone":
+                return BuildArpeggio("SFX_MissionDone", new[] { 659.25f, 880f, 1318.51f }, 0.09f, 0.28f);
+
             default:
                 return BuildToneSweep($"SFX_{key}", 0.08f, 520f, 680f, 0.2f, addNoise: false);
         }

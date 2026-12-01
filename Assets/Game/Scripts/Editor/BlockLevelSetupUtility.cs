@@ -36,8 +36,8 @@ public static class BlockLevelSetupUtility
     private static void AutoInitializeBlockSystemOnce()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (SessionState.GetBool("BallMerge_BlockInitV11Checked", false)) return;
-        SessionState.SetBool("BallMerge_BlockInitV11Checked", true);
+        if (SessionState.GetBool("BallMerge_BlockInitV16Checked", false)) return;
+        SessionState.SetBool("BallMerge_BlockInitV16Checked", true);
 
         BlockLibrarySO existingLib = AssetDatabase.LoadAssetAtPath<BlockLibrarySO>(BLOCK_LIBRARY_PATH);
         bool needsUpgrade = existingLib == null
@@ -47,7 +47,10 @@ public static class BlockLevelSetupUtility
                             || existingLib.GetById("portal_entry") == null
                             || existingLib.GetById("gravity_switch") == null
                             || existingLib.GetById("wind_fan") == null
+                            || existingLib.GetById("boss_jelly_monster") == null
                             || !File.Exists($"{LEVELS_FOLDER}/Level_16.asset")
+                            || !File.Exists($"{LEVELS_FOLDER}/Level_18.asset")
+                            || !File.Exists("Assets/Resources/BallMerge/MissionDatabase.asset")
                             || Level17Needs4WayWindUpgrade()
                             || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Chest_Closed.png")
                             || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Panel_GoldFrame.png");
@@ -105,9 +108,10 @@ public static class BlockLevelSetupUtility
     {
         BlockLibrarySO library = EnsureBlockLibraryAndDefinitions();
         EnsureSampleLevelsAndDatabase(library);
+        EnsureDefaultMissionAssets();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[BlockLevelSetupUtility] Generated block sprites, BlockLibrary, 16 campaign levels, and LevelDatabase!");
+        Debug.Log("[BlockLevelSetupUtility] Generated block sprites, BlockLibrary, MissionDatabase, 18 campaign levels, and LevelDatabase!");
     }
 
     [MenuItem("Tools/Ball Merge/5. Setup Block Testing Scene")]
@@ -335,7 +339,18 @@ public static class BlockLevelSetupUtility
                 baseCol: Color.white,
                 accentCol: new Color(0.35f, 0.92f, 1.0f),
                 particleCol: new Color(0.50f, 0.95f, 1.0f),
-                behavior: BlockBehaviorType.WindZoneFan, friction: 0.30f, bounciness: 0.35f)
+                behavior: BlockBehaviorType.WindZoneFan, friction: 0.30f, bounciness: 0.35f),
+
+            ConfigureBossDefaults(CreateOrUpdateBlockDef("boss_jelly_monster", "Jelly Boss", BlockCategory.Special,
+                "Giant Boss Monster! Damage with Tier 3+ merges; freezes a ball every 3 drops!",
+                isDestructible: true, required: true, hp: 8, score: 300, bonusDrops: 0, explode: false,
+                size: new Vector2(1.45f, 1.35f),
+                sprite: BlockSpriteGenerator.LoadSprite("Block_Boss_Monster.png"),
+                cracks: defaultCracks,
+                baseCol: Color.white,
+                accentCol: new Color(0.95f, 0.32f, 0.84f),
+                particleCol: new Color(0.86f, 0.36f, 1.0f),
+                behavior: BlockBehaviorType.BossMonster, friction: 0.35f, bounciness: 0.45f))
         };
 
         BlockLibrarySO library = AssetDatabase.LoadAssetAtPath<BlockLibrarySO>(BLOCK_LIBRARY_PATH);
@@ -349,6 +364,66 @@ public static class BlockLevelSetupUtility
         EditorUtility.SetDirty(library);
         BlockLibrarySO.ClearCache();
         return library;
+    }
+
+    private static BlockDefinitionSO ConfigureBossDefaults(BlockDefinitionSO def)
+    {
+        if (def == null) return null;
+        def.bossMinMergeTierToDamage = 3;
+        def.bossFreezeIntervalDrops = 3;
+        def.hitSoundKey = "BossHit";
+        def.destroySoundKey = "BossDefeat";
+        EditorUtility.SetDirty(def);
+        return def;
+    }
+
+    public static void EnsureDefaultMissionAssets()
+    {
+        const string missionsFolder = "Assets/Resources/BallMerge/Missions";
+        const string missionDbPath = "Assets/Resources/BallMerge/MissionDatabase.asset";
+        EnsureFolderExists(RESOURCES_ROOT);
+        EnsureFolderExists(missionsFolder);
+
+        MissionDatabaseSO db = AssetDatabase.LoadAssetAtPath<MissionDatabaseSO>(missionDbPath);
+        if (db == null)
+        {
+            db = ScriptableObject.CreateInstance<MissionDatabaseSO>();
+            AssetDatabase.CreateAsset(db, missionDbPath);
+        }
+
+        List<MissionDefinitionSO> defaults = MissionDatabaseSO.BuildDefaultDefinitions();
+        List<MissionDefinitionSO> savedAssets = new List<MissionDefinitionSO>();
+
+        for (int i = 0; i < defaults.Count; i++)
+        {
+            MissionDefinitionSO runtimeDef = defaults[i];
+            if (runtimeDef == null) continue;
+
+            string assetPath = $"{missionsFolder}/Mission_{runtimeDef.missionId}.asset";
+            MissionDefinitionSO asset = AssetDatabase.LoadAssetAtPath<MissionDefinitionSO>(assetPath);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<MissionDefinitionSO>();
+                asset.missionId = runtimeDef.missionId;
+                asset.title = runtimeDef.title;
+                asset.description = runtimeDef.description;
+                asset.eventType = runtimeDef.eventType;
+                asset.targetCount = runtimeDef.targetCount;
+                asset.intParam = runtimeDef.intParam;
+                asset.stringParam = runtimeDef.stringParam;
+                asset.optionalKitId = runtimeDef.optionalKitId;
+                asset.coinReward = runtimeDef.coinReward;
+                asset.sortOrder = runtimeDef.sortOrder;
+                asset.accentColor = runtimeDef.accentColor;
+                AssetDatabase.CreateAsset(asset, assetPath);
+            }
+            savedAssets.Add(asset);
+            UnityEngine.Object.DestroyImmediate(runtimeDef);
+        }
+
+        db.missions = savedAssets;
+        EditorUtility.SetDirty(db);
+        MissionDatabaseSO.ClearCache();
     }
 
     private static BlockDefinitionSO CreateOrUpdateBlockDef(
@@ -707,6 +782,37 @@ public static class BlockLevelSetupUtility
             MakeBlock(bombCrate, new Vector2(0.0f, -2.95f), new Vector2(0.84f, 0.84f), 0f, hp: 1, shelf: false),
             MakeBlock(stoneBlock, new Vector2(1.35f, -3.30f), new Vector2(0.86f, 0.86f), 0f, hp: 3, shelf: false)
         });
+
+        // Level 18: Craft Specific Ball Recipe Mode (2x Tier-3 Apple + 1x Tier-5 Giant/Watermelon within 25 drops)
+        var lvl18CornerLeft = MakeBlock(iceBlock, new Vector2(-1.85f, -3.30f), new Vector2(0.74f, 0.74f), 0f, hp: 1, shelf: false);
+        lvl18CornerLeft.overrideRequiredToClear = true;
+        lvl18CornerLeft.requiredToClear = false;
+        var lvl18CornerRight = MakeBlock(weakCrate, new Vector2(1.85f, -3.30f), new Vector2(0.74f, 0.74f), 0f, hp: 1, shelf: false);
+        lvl18CornerRight.overrideRequiredToClear = true;
+        lvl18CornerRight.requiredToClear = false;
+        var lvl18Bonus = MakeBlock(bonusCrate, new Vector2(0.0f, -3.35f), new Vector2(0.72f, 0.72f), 0f, hp: 1, shelf: false);
+        lvl18Bonus.overrideRequiredToClear = true;
+        lvl18Bonus.requiredToClear = false;
+
+        LevelDataSO lvl18 = CreateSampleLevelIfMissing($"{LEVELS_FOLDER}/Level_18.asset", 18, "Fruit Recipe", 25, 900, classicKit, new List<LevelBlockPlacement>
+        {
+            lvl18CornerLeft,
+            lvl18Bonus,
+            lvl18CornerRight
+        });
+        if (lvl18 != null)
+        {
+            lvl18.winCondition = LevelWinCondition.CraftRecipe;
+            if (lvl18.recipeGoals == null || lvl18.recipeGoals.Count == 0)
+            {
+                lvl18.recipeGoals = new List<BallRecipeRequirement>
+                {
+                    new BallRecipeRequirement { targetTier = 3, requiredCount = 2 },
+                    new BallRecipeRequirement { targetTier = 5, requiredCount = 1 }
+                };
+            }
+            EditorUtility.SetDirty(lvl18);
+        }
 
         return SyncAllLevelsToDatabase();
     }
@@ -1196,6 +1302,16 @@ public static class BlockLevelSetupUtility
             SerializedObject mmSo = new SerializedObject(mm);
             SerializedProperty swProp = mmSo.FindProperty("switchGameButton");
             if (swProp != null && swProp.objectReferenceValue == null) return true;
+            SerializedProperty dsProp = mmSo.FindProperty("dailySeedButton");
+            if (dsProp != null && dsProp.objectReferenceValue == null) return true;
+            SerializedProperty msProp = mmSo.FindProperty("missionsButton");
+            if (msProp != null && msProp.objectReferenceValue == null) return true;
+            if (mm.transform.Find("FeatureModesRow") == null) return true;
+            if (mm.transform.Find("BottomDock/QuitButton") != null) return true;
+            Transform heroTf = mm.transform.Find("HeroPlayContainer");
+            if (heroTf is RectTransform heroRt && heroRt.anchoredPosition.y > 96f) return true;
+            Transform logoTf = mm.transform.Find("LogoContainer");
+            if (logoTf is RectTransform lRt && lRt.anchoredPosition.y < 700f) return true;
         }
 
         return false;
