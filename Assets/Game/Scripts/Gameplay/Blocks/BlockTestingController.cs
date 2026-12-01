@@ -91,9 +91,22 @@ public class BlockTestingController : MonoBehaviour
     {
         WireButtons();
         if (resultOverlay != null) resultOverlay.SetActive(false);
+        SetupPowerUpHUDWidget();
 
         ResolveEditorPlayTestOverride();
         LoadAndPlayCurrentLevel();
+    }
+
+    private void SetupPowerUpHUDWidget()
+    {
+        Transform tip = transform.Find("GameplayTip");
+        if (tip != null) tip.gameObject.SetActive(false);
+
+        PowerUpHUDWidget widget = PowerUpHUDWidget.AttachTo(transform, includeCoinsBadge: false, new Vector2(0f, 76f));
+        if (widget != null && resultOverlay != null)
+        {
+            widget.transform.SetSiblingIndex(resultOverlay.transform.GetSiblingIndex());
+        }
     }
 
     private void WireButtons()

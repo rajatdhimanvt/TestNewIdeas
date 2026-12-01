@@ -310,6 +310,28 @@ public partial class BallMergeLevelEditorWindow
                 Handles.DrawWireDisc(center, Vector3.forward, WorldLengthToCanvas(mRad));
             }
 
+            if (bType == BlockBehaviorType.WindZoneFan)
+            {
+                float wRange = p.GetEffectiveWindRange(def);
+                float wHeight = Mathf.Max(p.size.y, 1.45f);
+                Vector2 dirWorld = RotateVec2(Vector2.right, p.rotation).normalized;
+                Vector2 zoneCenterWorld = p.position + dirWorld * (p.size.x * 0.5f + wRange * 0.5f);
+                Vector2 zoneCenterCanvas = WorldToCanvas(zoneCenterWorld, localBounds);
+                float zwPx = WorldLengthToCanvas(wRange);
+                float zhPx = WorldLengthToCanvas(wHeight);
+                Rect zoneRect = new Rect(zoneCenterCanvas.x - zwPx * 0.5f, zoneCenterCanvas.y - zhPx * 0.5f, zwPx, zhPx);
+
+                Matrix4x4 mWind = GUI.matrix;
+                GUIUtility.RotateAroundPivot(-p.rotation, zoneCenterCanvas);
+                EditorGUI.DrawRect(zoneRect, new Color(0.32f, 0.92f, 1f, 0.14f));
+                GUI.matrix = mWind;
+
+                Vector2 arrowStart = WorldToCanvas(p.position + dirWorld * (p.size.x * 0.5f + 0.15f), localBounds);
+                Vector2 arrowEnd = WorldToCanvas(p.position + dirWorld * (p.size.x * 0.5f + wRange - 0.15f), localBounds);
+                Handles.color = new Color(0.45f, 0.95f, 1f, 0.78f);
+                Handles.DrawDottedLine(new Vector3(arrowStart.x, arrowStart.y, 0f), new Vector3(arrowEnd.x, arrowEnd.y, 0f), 4f);
+            }
+
             if (bType == BlockBehaviorType.LockedGate && def != null && def.lockOverlaySprite != null)
             {
                 float lockPx = Mathf.Clamp(Mathf.Min(wPx, hPx) * 0.55f, 14f, 34f);
@@ -360,8 +382,10 @@ public partial class BallMergeLevelEditorWindow
                     string staticTag = bType == BlockBehaviorType.MovingPlatform ? "MOVE"
                                      : (bType == BlockBehaviorType.MagnetField ? "MAGNET"
                                      : (bType == BlockBehaviorType.BumperPad ? "BOUNCE"
+                                     : (bType == BlockBehaviorType.GravitySwitch ? "GRAVITY"
+                                     : (bType == BlockBehaviorType.WindZoneFan ? "WIND"
                                      : (bType == BlockBehaviorType.PortalEntry ? "IN"
-                                     : (bType == BlockBehaviorType.PortalExit ? "OUT" : "LEDGE"))));
+                                     : (bType == BlockBehaviorType.PortalExit ? "OUT" : "LEDGE"))))));
                     Rect tagRect = new Rect(center.x - 26, center.y - 8, 52, 16);
                     GUI.Label(tagRect, staticTag, new GUIStyle(EditorStyles.miniBoldLabel)
                     {

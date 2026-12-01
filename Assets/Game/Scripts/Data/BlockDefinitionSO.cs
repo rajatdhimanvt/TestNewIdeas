@@ -28,7 +28,21 @@ public enum BlockBehaviorType
     MagnetField = 7,
     BumperPad = 8,
     PortalEntry = 9,
-    PortalExit = 10
+    PortalExit = 10,
+    GravitySwitch = 11,
+    WindZoneFan = 12
+}
+
+/// <summary>
+/// Controls which gravity direction a GravitySwitch block applies when hit.
+/// </summary>
+public enum GravityShiftMode
+{
+    CycleLeftRightUp = 0,
+    TiltLeft = 1,
+    TiltRight = 2,
+    FlipUp = 3,
+    HeavyDown = 4
 }
 
 /// <summary>
@@ -105,6 +119,16 @@ public class BlockDefinitionSO : ScriptableObject
     [Tooltip("Impulse kick applied to balls bouncing off BumperPad blocks")]
     [Range(1f, 20f)]
     public float bumperImpulse = 7.5f;
+
+    [Header("Gravity Switch & Wind Zone Defaults")]
+    public GravityShiftMode defaultGravityMode = GravityShiftMode.CycleLeftRightUp;
+    [Range(1f, 15f)]
+    public float gravityFlipDuration = 5.0f;
+
+    [Range(1f, 8f)]
+    public float defaultWindRange = 3.8f;
+    [Range(0.5f, 25f)]
+    public float defaultWindForce = 6.5f;
 
     [Header("Default Transform & Physics")]
     public Vector2 defaultSize = new Vector2(0.85f, 0.85f);

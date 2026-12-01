@@ -47,6 +47,14 @@ public class LevelBlockPlacement
     public float magnetRadiusOverride = 0f;
     public float magnetForceOverride = 0f;
 
+    [Header("Gravity & Wind Overrides")]
+    public bool overrideGravityMode = false;
+    public GravityShiftMode gravityModeOverride = GravityShiftMode.CycleLeftRightUp;
+    [Tooltip("Set > 0 to override wind reach distance; 0 uses template default")]
+    public float windRangeOverride = 0f;
+    [Tooltip("Set > 0 to override wind push force; 0 uses template default")]
+    public float windForceOverride = 0f;
+
     public void EnsureGuid()
     {
         if (string.IsNullOrEmpty(instanceGuid))
@@ -109,6 +117,27 @@ public class LevelBlockPlacement
         return def != null ? def.defaultLockChannel : 1;
     }
 
+    public GravityShiftMode GetEffectiveGravityMode(BlockDefinitionSO resolvedDef = null)
+    {
+        if (overrideGravityMode) return gravityModeOverride;
+        BlockDefinitionSO def = resolvedDef != null ? resolvedDef : ResolveDefinition();
+        return def != null ? def.defaultGravityMode : GravityShiftMode.CycleLeftRightUp;
+    }
+
+    public float GetEffectiveWindRange(BlockDefinitionSO resolvedDef = null)
+    {
+        if (windRangeOverride > 0.1f) return windRangeOverride;
+        BlockDefinitionSO def = resolvedDef != null ? resolvedDef : ResolveDefinition();
+        return def != null ? Mathf.Max(0.5f, def.defaultWindRange) : 3.8f;
+    }
+
+    public float GetEffectiveWindForce(BlockDefinitionSO resolvedDef = null)
+    {
+        if (windForceOverride > 0.05f) return windForceOverride;
+        BlockDefinitionSO def = resolvedDef != null ? resolvedDef : ResolveDefinition();
+        return def != null ? Mathf.Max(0.5f, def.defaultWindForce) : 6.5f;
+    }
+
     public LevelBlockPlacement Clone(bool newGuid = true)
     {
         return new LevelBlockPlacement
@@ -130,7 +159,11 @@ public class LevelBlockPlacement
             moveSpeed = moveSpeed,
             lockChannelOverride = lockChannelOverride,
             magnetRadiusOverride = magnetRadiusOverride,
-            magnetForceOverride = magnetForceOverride
+            magnetForceOverride = magnetForceOverride,
+            overrideGravityMode = overrideGravityMode,
+            gravityModeOverride = gravityModeOverride,
+            windRangeOverride = windRangeOverride,
+            windForceOverride = windForceOverride
         };
     }
 }

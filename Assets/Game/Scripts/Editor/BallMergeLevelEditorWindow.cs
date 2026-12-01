@@ -677,6 +677,10 @@ public partial class BallMergeLevelEditorWindow : EditorWindow
         int newLockChannel = p.lockChannelOverride;
         float newMagRadius = p.magnetRadiusOverride;
         float newMagForce = p.magnetForceOverride;
+        bool newOverrideGravity = p.overrideGravityMode;
+        GravityShiftMode newGravityMode = p.GetEffectiveGravityMode(newDef);
+        float newWindRange = p.windRangeOverride;
+        float newWindForce = p.windForceOverride;
 
         EditorGUILayout.Space(4);
         bool showMovingUI = bType == BlockBehaviorType.MovingPlatform || p.overrideMovement;
@@ -713,6 +717,26 @@ public partial class BallMergeLevelEditorWindow : EditorWindow
             if (!Mathf.Approximately(fVal, effForce)) newMagForce = fVal;
         }
 
+        if (bType == BlockBehaviorType.GravitySwitch)
+        {
+            GravityShiftMode gVal = (GravityShiftMode)EditorGUILayout.EnumPopup("Gravity Direction", newGravityMode);
+            if (gVal != newGravityMode)
+            {
+                newOverrideGravity = true;
+                newGravityMode = gVal;
+            }
+        }
+
+        if (bType == BlockBehaviorType.WindZoneFan)
+        {
+            float effRange = p.GetEffectiveWindRange(newDef);
+            float effForce = p.GetEffectiveWindForce(newDef);
+            float rVal = EditorGUILayout.Slider("Wind Range", effRange, 1.0f, 7.0f);
+            float fVal = EditorGUILayout.Slider("Wind Force", effForce, 1.0f, 18.0f);
+            if (!Mathf.Approximately(rVal, effRange)) newWindRange = rVal;
+            if (!Mathf.Approximately(fVal, effForce)) newWindForce = fVal;
+        }
+
         if (EditorGUI.EndChangeCheck())
         {
             RecordLevelUndo("Edit Block");
@@ -737,6 +761,10 @@ public partial class BallMergeLevelEditorWindow : EditorWindow
             p.lockChannelOverride = newLockChannel;
             p.magnetRadiusOverride = newMagRadius;
             p.magnetForceOverride = newMagForce;
+            p.overrideGravityMode = newOverrideGravity;
+            p.gravityModeOverride = newGravityMode;
+            p.windRangeOverride = newWindRange;
+            p.windForceOverride = newWindForce;
             MarkCurrentLevelDirty();
         }
 

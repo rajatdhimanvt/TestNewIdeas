@@ -85,7 +85,11 @@ public class LevelJsonData
                     moveSpeed = p.moveSpeed,
                     lockChannelOverride = p.lockChannelOverride,
                     magnetRadiusOverride = p.magnetRadiusOverride,
-                    magnetForceOverride = p.magnetForceOverride
+                    magnetForceOverride = p.magnetForceOverride,
+                    overrideGravityMode = p.overrideGravityMode,
+                    gravityModeOverride = (int)p.gravityModeOverride,
+                    windRangeOverride = p.windRangeOverride,
+                    windForceOverride = p.windForceOverride
                 });
             }
         }
@@ -161,7 +165,11 @@ public class LevelJsonData
                     moveSpeed = b.moveSpeed > 0.05f ? b.moveSpeed : 1.4f,
                     lockChannelOverride = b.lockChannelOverride,
                     magnetRadiusOverride = b.magnetRadiusOverride,
-                    magnetForceOverride = b.magnetForceOverride
+                    magnetForceOverride = b.magnetForceOverride,
+                    overrideGravityMode = b.overrideGravityMode,
+                    gravityModeOverride = (GravityShiftMode)b.gravityModeOverride,
+                    windRangeOverride = b.windRangeOverride,
+                    windForceOverride = b.windForceOverride
                 };
                 targetLevel.blocks.Add(placement);
             }
@@ -194,4 +202,8 @@ public class BlockJsonData
     public int lockChannelOverride;
     public float magnetRadiusOverride;
     public float magnetForceOverride;
+    public bool overrideGravityMode;
+    public int gravityModeOverride;
+    public float windRangeOverride;
+    public float windForceOverride;
 }

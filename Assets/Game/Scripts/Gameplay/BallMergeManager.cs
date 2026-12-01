@@ -73,7 +73,23 @@ public class BallMergeManager : Singleton<BallMergeManager>
         if (ballA == null || ballB == null) return;
 
         Vector3 midpoint = (ballA.GetWorldCenter() + ballB.GetWorldCenter()) * 0.5f;
-        BallDataSO currentTier = ballA.Data;
+        ExecuteMergePair(ballA, ballB, ballA.Data, midpoint, isWildcardUpgrade: false);
+    }
+
+    /// <summary>
+    /// Merges a Rainbow/Wildcard ball with any target ball, upgrading the target ball +1 tier.
+    /// </summary>
+    public void MergeWildcardWithBall(Ball wildcardBall, Ball targetBall)
+    {
+        if (wildcardBall == null || targetBall == null) return;
+
+        Vector3 midpoint = Vector3.Lerp(targetBall.GetWorldCenter(), wildcardBall.GetWorldCenter(), 0.25f);
+        BallDataSO targetTier = targetBall.Data != null ? targetBall.Data : wildcardBall.Data;
+        ExecuteMergePair(wildcardBall, targetBall, targetTier, midpoint, isWildcardUpgrade: true);
+    }
+
+    private void ExecuteMergePair(Ball ballA, Ball ballB, BallDataSO baseTier, Vector3 midpoint, bool isWildcardUpgrade)
+    {
         int tokenAtStart = mergeSessionToken;
         bool handled = false;
         activeMergeCount++;
@@ -90,7 +106,12 @@ public class BallMergeManager : Singleton<BallMergeManager>
 
                 if (ballA != null) Destroy(ballA.gameObject);
                 if (ballB != null) Destroy(ballB.gameObject);
-                SpawnMergedTierBall(currentTier, midpoint);
+                SpawnMergedTierBall(baseTier, midpoint);
+                if (isWildcardUpgrade)
+                {
+                    BlockRuntimeVisuals.SpawnFloatingTag("+1 UPGRADE!", midpoint + Vector3.up * 0.45f, new Color(1f, 0.88f, 0.25f), 4.6f);
+                    BlockRuntimeVisuals.SpawnDebrisBurst(midpoint, new Color(1f, 0.55f, 0.95f), count: 16, speed: 3.8f, scale: 0.13f);
+                }
             })
             .OnKill(() =>
             {

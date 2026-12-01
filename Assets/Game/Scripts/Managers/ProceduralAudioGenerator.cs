@@ -79,6 +79,21 @@ public static class ProceduralAudioGenerator
             case "LevelLose":
                 return BuildArpeggio("SFX_LevelLose", new[] { 392f, 349.23f, 293.66f }, 0.16f, 0.28f);
 
+            case "PowerUp":
+                return BuildArpeggio("SFX_PowerUp", new[] { 659.25f, 880f, 1174.66f }, 0.065f, 0.28f);
+
+            case "Rainbow":
+                return BuildArpeggio("SFX_Rainbow", new[] { 587.33f, 783.99f, 987.77f, 1318.51f, 1567.98f }, 0.06f, 0.30f);
+
+            case "Hammer":
+                return BuildImpact("SFX_Hammer", 0.18f, 320f, 75f, 0.48f, 0.40f);
+
+            case "Earthquake":
+                return BuildImpact("SFX_Earthquake", 0.45f, 95f, 38f, 0.60f, 0.42f);
+
+            case "GravityFlip":
+                return BuildToneSweep("SFX_GravityFlip", 0.26f, 260f, 980f, 0.30f, addNoise: false);
+
             default:
                 return BuildToneSweep($"SFX_{key}", 0.08f, 520f, 680f, 0.2f, addNoise: false);
         }

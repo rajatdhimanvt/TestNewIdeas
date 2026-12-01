@@ -70,6 +70,10 @@ public static class BlockSpriteGenerator
             CreatePortalSprite("Block_Portal_Entry.png", new Color(0.15f, 0.82f, 1.0f), new Color(0.06f, 0.32f, 0.72f), 128);
         if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Portal_Exit.png"))
             CreatePortalSprite("Block_Portal_Exit.png", new Color(1.0f, 0.45f, 0.92f), new Color(0.45f, 0.14f, 0.65f), 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Gravity_Switch.png"))
+            CreateGravitySwitchSprite("Block_Gravity_Switch.png", 128);
+        if (!ShouldPreserveCustomArt($"{SPRITES_FOLDER}/Block_Wind_Fan.png"))
+            CreateWindFanSprite("Block_Wind_Fan.png", 128);
         if (!ShouldPreserveCustomArt($"{UI_RESOURCES_FOLDER}/Chest_Closed.png"))
             CreateChestSprite($"{UI_RESOURCES_FOLDER}/Chest_Closed.png", isOpen: false, 160);
         if (!ShouldPreserveCustomArt($"{UI_RESOURCES_FOLDER}/Chest_Open.png"))
@@ -576,6 +580,72 @@ public static class BlockSpriteGenerator
             }
         }
         SaveAndConfigureSprite(tex, fullAssetPath, size);
+    }
+
+    private static void CreateGravitySwitchSprite(string fileName, int size)
+    {
+        string path = $"{SPRITES_FOLDER}/{fileName}";
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Vector2 center = new Vector2(size * 0.5f, size * 0.5f);
+
+        Color outerRim = new Color(0.38f, 0.18f, 0.68f, 1f);
+        Color body = new Color(0.22f, 0.14f, 0.42f, 1f);
+        Color glow = new Color(0.75f, 0.42f, 1.0f, 1f);
+        Color arrow = new Color(0.35f, 0.94f, 1.0f, 1f);
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                bool border = x < 9 || x >= size - 9 || y < 9 || y >= size - 9;
+                float dist = Vector2.Distance(new Vector2(x, y), center);
+                Vector2 rel = new Vector2(x, y) - center;
+
+                Color c = body;
+                if (border) c = outerRim;
+                else if (dist > 36f && dist < 44f) c = glow;
+                else if (Mathf.Abs(rel.x) < 6f && Mathf.Abs(rel.y) < 26f) c = arrow;
+                else if (rel.y >= 12f && rel.y <= 30f && Mathf.Abs(rel.x) <= (30f - rel.y) * 1.15f) c = arrow;
+                else if (rel.y <= -12f && rel.y >= -30f && Mathf.Abs(rel.x) <= (30f + rel.y) * 1.15f) c = glow;
+
+                tex.SetPixel(x, y, c);
+            }
+        }
+        SaveAndConfigureSprite(tex, path, size);
+    }
+
+    private static void CreateWindFanSprite(string fileName, int size)
+    {
+        string path = $"{SPRITES_FOLDER}/{fileName}";
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Vector2 center = new Vector2(size * 0.5f, size * 0.5f);
+
+        Color frame = new Color(0.16f, 0.36f, 0.48f, 1f);
+        Color inner = new Color(0.10f, 0.20f, 0.30f, 1f);
+        Color blade = new Color(0.42f, 0.92f, 1.0f, 1f);
+        Color vent = new Color(0.82f, 0.96f, 1.0f, 1f);
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                bool border = x < 9 || x >= size - 9 || y < 9 || y >= size - 9;
+                bool rightGrille = x >= size - 16 && x < size - 8 && ((y / 14) % 2 == 0);
+                Vector2 rel = new Vector2(x, y) - center;
+                float dist = rel.magnitude;
+                float angle = Mathf.Atan2(rel.y, rel.x);
+                bool isBlade = dist > 10f && dist < 42f && Mathf.Sin(angle * 3f + dist * 0.06f) > 0.35f;
+
+                Color c = inner;
+                if (rightGrille) c = vent;
+                else if (border) c = frame;
+                else if (dist < 10f) c = vent;
+                else if (isBlade) c = blade;
+
+                tex.SetPixel(x, y, c);
+            }
+        }
+        SaveAndConfigureSprite(tex, path, size);
     }
 
     private static void CreateSolidWhiteSprite(string fileName, int size)

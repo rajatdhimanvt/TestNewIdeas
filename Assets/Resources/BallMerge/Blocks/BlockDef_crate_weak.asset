@@ -35,6 +35,10 @@ MonoBehaviour:
   magnetRadius: 2.4
   magnetForce: 8.5
   bumperImpulse: 7.5
+  defaultGravityMode: 0
+  gravityFlipDuration: 5
+  defaultWindRange: 3.8
+  defaultWindForce: 6.5
   defaultSize: {x: 0.82, y: 0.82}
   defaultRotation: 0
   bounciness: 0.25

@@ -16,6 +16,7 @@ public static class BlockRuntimeVisuals
     private static Sprite chipSprite;
     private static Sprite padlockSprite;
     private static Sprite softGlowSprite;
+    private static Material cachedParticleMaterial;
     private static readonly List<Sprite> defaultCracks = new List<Sprite>();
 
     public static Sprite GetDefaultCrateSprite()
@@ -231,10 +232,13 @@ public static class BlockRuntimeVisuals
     public static void SpawnDebrisBurst(Vector3 position, Color color, int count = 14, float speed = 3.5f, float scale = 0.14f)
     {
         GameObject fxObj = new GameObject("BlockDebrisFX");
+        fxObj.SetActive(false);
         fxObj.transform.position = new Vector3(position.x, position.y, -0.3f);
 
         ParticleSystem ps = fxObj.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var main = ps.main;
+        main.playOnAwake = false;
         main.duration = 0.5f;
         main.loop = false;
         main.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.55f);
@@ -262,13 +266,21 @@ public static class BlockRuntimeVisuals
         sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, curve);
 
         ParticleSystemRenderer pr = fxObj.GetComponent<ParticleSystemRenderer>();
-        Shader spriteShader = Shader.Find("Sprites/Default");
-        if (spriteShader != null)
+        if (cachedParticleMaterial == null)
         {
-            pr.sharedMaterial = new Material(spriteShader);
+            Shader spriteShader = Shader.Find("Sprites/Default");
+            if (spriteShader != null)
+            {
+                cachedParticleMaterial = new Material(spriteShader);
+            }
+        }
+        if (cachedParticleMaterial != null)
+        {
+            pr.sharedMaterial = cachedParticleMaterial;
         }
         pr.sortingOrder = 30;
 
+        fxObj.SetActive(true);
         ps.Play();
     }
 

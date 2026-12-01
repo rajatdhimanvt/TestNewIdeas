@@ -1,16 +1,21 @@
+using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 
 /// <summary>
 /// Represents a physics-driven ball (single-body or bone-rigged softbody slime) in the merge game.
-/// Handles visual setup, physical properties, drop state, and collision merge triggers.
+/// Handles visual setup, physical properties, drop state, wildcard mode, highlights, and collision merge triggers.
 /// </summary>
 public class Ball : MonoBehaviour
 {
+    private static readonly List<Ball> activeBalls = new List<Ball>();
+    public static IReadOnlyList<Ball> ActiveBalls => activeBalls;
+
     [Header("State")]
     [SerializeField] private BallDataSO ballData;
     [SerializeField] private bool isDropped = false;
     [SerializeField] private bool isMerging = false;
+    [SerializeField] private bool isWildcard = false;
 
     private static int nextBallId = 1;
     private int ballId;
@@ -33,12 +38,32 @@ public class Ball : MonoBehaviour
 
     private static Sprite defaultCircleSprite;
 
+    // Highlight & Wildcard overlay visuals
+    private SpriteRenderer highlightRingRenderer;
+    private GameObject wildcardBadgeObj;
+    private bool isMergeHighlighted = false;
+    private bool isHammerHighlighted = false;
+
     public int BallId => ballId;
     public BallDataSO Data => ballData;
     public bool IsDropped => isDropped;
     public bool IsMerging => isMerging;
+    public bool IsWildcard => isWildcard;
     public bool IsSoftBodyRig => isSoftBodyRig;
     public Rigidbody2D Rigidbody => rb;
+
+    private void OnEnable()
+    {
+        if (!activeBalls.Contains(this))
+        {
+            activeBalls.Add(this);
+        }
+    }
+
+    private void OnDisable()
+    {
+        activeBalls.Remove(this);
+    }
 
     public bool CanUsePortal() => isDropped && !isMerging && Time.time >= portalCooldownUntil;
 
@@ -196,6 +221,11 @@ public class Ball : MonoBehaviour
         ballData = data;
         isMerging = false;
         isDropped = false;
+        isWildcard = false;
+        isMergeHighlighted = false;
+        isHammerHighlighted = false;
+        if (wildcardBadgeObj != null) wildcardBadgeObj.SetActive(false);
+        if (highlightRingRenderer != null) highlightRingRenderer.enabled = false;
 
         if (data == null) return;
 
@@ -450,12 +480,234 @@ public class Ball : MonoBehaviour
         HandleCollision2D(collision);
     }
 
+    public void SetWildcard(bool active)
+    {
+        isWildcard = active;
+        if (active)
+        {
+            EnsureHighlightRing();
+            EnsureWildcardBadge();
+        }
+        if (wildcardBadgeObj != null)
+        {
+            wildcardBadgeObj.SetActive(active);
+        }
+        UpdateOverlayVisualState();
+
+        if (!active && spriteRenderer != null && ballData != null)
+        {
+            spriteRenderer.color = ballData.ballColor;
+        }
+    }
+
+    public void SetMergeHighlight(bool active)
+    {
+        if (isMergeHighlighted == active) return;
+        isMergeHighlighted = active;
+        if (active) EnsureHighlightRing();
+        UpdateOverlayVisualState();
+    }
+
+    public void SetHammerTargetHighlight(bool active)
+    {
+        if (isHammerHighlighted == active) return;
+        isHammerHighlighted = active;
+        if (active) EnsureHighlightRing();
+        UpdateOverlayVisualState();
+    }
+
+    public Sprite GetVisualSprite()
+    {
+        if (spriteRenderer != null && spriteRenderer.sprite != null)
+        {
+            return spriteRenderer.sprite;
+        }
+        if (ballData != null && ballData.ballSprite != null)
+        {
+            return ballData.ballSprite;
+        }
+        return GetOrCreateCircleSprite();
+    }
+
+    public void ApplyExternalForce(Vector2 totalForce, ForceMode2D mode)
+    {
+        if (!isDropped || isMerging) return;
+
+        if (isSoftBodyRig && allRigidbodies != null && allRigidbodies.Length > 0)
+        {
+            int validCount = 0;
+            for (int i = 0; i < allRigidbodies.Length; i++)
+            {
+                if (allRigidbodies[i] != null && allRigidbodies[i].simulated) validCount++;
+            }
+            if (validCount <= 0) return;
+
+            Vector2 perBodyForce = totalForce / validCount;
+            for (int i = 0; i < allRigidbodies.Length; i++)
+            {
+                Rigidbody2D body = allRigidbodies[i];
+                if (body != null && body.simulated)
+                {
+                    body.AddForce(perBodyForce, mode);
+                }
+            }
+        }
+        else if (rb != null && rb.simulated)
+        {
+            rb.AddForce(totalForce, mode);
+        }
+    }
+
+    public void TriggerEarthquakeImpulse(Vector2 velocityDelta)
+    {
+        if (!isDropped || isMerging) return;
+
+        if (isSoftBodyRig && allRigidbodies != null && allRigidbodies.Length > 0)
+        {
+            for (int i = 0; i < allRigidbodies.Length; i++)
+            {
+                Rigidbody2D body = allRigidbodies[i];
+                if (body != null && body.simulated)
+                {
+                    body.linearVelocity += velocityDelta;
+                }
+            }
+        }
+        else if (rb != null && rb.simulated)
+        {
+            rb.linearVelocity += velocityDelta;
+        }
+    }
+
+    private Transform GetCenterAttachmentTransform()
+    {
+        return (isSoftBodyRig && rb != null) ? rb.transform : transform;
+    }
+
+    private void EnsureHighlightRing()
+    {
+        if (highlightRingRenderer != null) return;
+
+        Transform parentTf = GetCenterAttachmentTransform();
+        GameObject ringObj = new GameObject("BallOverlayRing");
+        ringObj.transform.SetParent(parentTf, false);
+        ringObj.transform.localPosition = new Vector3(0f, 0f, -0.02f);
+
+        highlightRingRenderer = ringObj.AddComponent<SpriteRenderer>();
+        highlightRingRenderer.sprite = BlockRuntimeVisuals.GetRingSprite();
+        highlightRingRenderer.sortingOrder = 14;
+        highlightRingRenderer.enabled = false;
+    }
+
+    private void EnsureWildcardBadge()
+    {
+        if (wildcardBadgeObj != null) return;
+
+        Transform parentTf = GetCenterAttachmentTransform();
+        wildcardBadgeObj = new GameObject("WildcardStarBadge");
+        wildcardBadgeObj.transform.SetParent(parentTf, false);
+        wildcardBadgeObj.transform.localPosition = new Vector3(0f, 0f, -0.04f);
+
+        SpriteRenderer starSr = wildcardBadgeObj.AddComponent<SpriteRenderer>();
+        starSr.sprite = BallMergeUITheme.GetStarSprite();
+        starSr.color = new Color(1f, 0.98f, 0.85f, 0.96f);
+        starSr.sortingOrder = 16;
+
+        float parentScale = Mathf.Max(0.01f, parentTf.lossyScale.x);
+        float worldSize = (ballData != null ? ballData.radius : 0.4f) * 0.92f;
+        wildcardBadgeObj.transform.localScale = Vector3.one * (worldSize / parentScale);
+        wildcardBadgeObj.SetActive(false);
+    }
+
+    private void UpdateOverlayVisualState()
+    {
+        if (highlightRingRenderer == null) return;
+        bool shouldShow = !isMerging && (isHammerHighlighted || isWildcard || (isMergeHighlighted && isDropped));
+        highlightRingRenderer.enabled = shouldShow;
+    }
+
+    private void Update()
+    {
+        if (isMerging)
+        {
+            if (highlightRingRenderer != null && highlightRingRenderer.enabled) highlightRingRenderer.enabled = false;
+            if (wildcardBadgeObj != null && wildcardBadgeObj.activeSelf) wildcardBadgeObj.SetActive(false);
+            return;
+        }
+
+        if (isWildcard && spriteRenderer != null)
+        {
+            float hue = Mathf.Repeat(Time.time * 0.75f, 1f);
+            Color rainbow = Color.HSVToRGB(hue, 0.82f, 1f);
+            spriteRenderer.color = rainbow;
+            if (wildcardBadgeObj != null)
+            {
+                wildcardBadgeObj.transform.Rotate(0f, 0f, 95f * Time.deltaTime);
+            }
+        }
+
+        bool showRing = isHammerHighlighted || isWildcard || (isMergeHighlighted && isDropped);
+        if (highlightRingRenderer != null)
+        {
+            highlightRingRenderer.enabled = showRing;
+            if (showRing)
+            {
+                Transform parentTf = GetCenterAttachmentTransform();
+                float parentScale = Mathf.Max(0.01f, parentTf.lossyScale.x);
+                float baseRadius = ballData != null ? ballData.radius : 0.4f;
+                float pulse = 1f + 0.08f * Mathf.Sin(Time.time * (isHammerHighlighted ? 9f : 6f));
+                float worldDiameter = baseRadius * (isHammerHighlighted ? 2.42f : 2.30f) * pulse;
+                highlightRingRenderer.transform.localScale = Vector3.one * (worldDiameter / parentScale);
+
+                if (isHammerHighlighted)
+                {
+                    float alpha = 0.65f + 0.30f * Mathf.Sin(Time.time * 9f);
+                    highlightRingRenderer.color = new Color(1f, 0.28f, 0.18f, alpha);
+                }
+                else if (isWildcard)
+                {
+                    float hue = Mathf.Repeat(Time.time * 0.75f + 0.2f, 1f);
+                    Color rCol = Color.HSVToRGB(hue, 0.9f, 1f);
+                    rCol.a = 0.9f;
+                    highlightRingRenderer.color = rCol;
+                }
+                else
+                {
+                    float alpha = 0.55f + 0.35f * (0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
+                    Color baseCol = ballData != null ? ballData.ballColor : new Color(1f, 0.88f, 0.3f);
+                    Color glowCol = Color.Lerp(baseCol, new Color(1f, 0.95f, 0.55f), 0.55f);
+                    glowCol.a = alpha;
+                    highlightRingRenderer.color = glowCol;
+                }
+            }
+        }
+    }
+
     public void HandleCollision2D(Collision2D collision)
     {
         if (!isDropped || isMerging) return;
 
         Ball otherBall = collision.gameObject.GetComponentInParent<Ball>();
         if (otherBall == null || otherBall == this || !otherBall.IsDropped || otherBall.IsMerging) return;
+
+        // Wildcard / Rainbow ball merges with ANY tier ball and upgrades it +1 tier
+        if (this.isWildcard || otherBall.IsWildcard)
+        {
+            if (this.ballId < otherBall.BallId)
+            {
+                Ball wildcardBall = this.isWildcard ? this : otherBall;
+                Ball targetBall = (wildcardBall == this) ? otherBall : this;
+
+                this.MarkAsMerging();
+                otherBall.MarkAsMerging();
+
+                if (BallMergeManager.HasInstance)
+                {
+                    BallMergeManager.Instance.MergeWildcardWithBall(wildcardBall, targetBall);
+                }
+            }
+            return;
+        }
 
         // Check if both balls are of the same tier
         if (this.ballData != null && otherBall.Data != null && this.ballData.tier == otherBall.Data.tier)

@@ -1,0 +1,263 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7ead9bd80c99f84db722a3727d61b79, type: 3}
+  m_Name: Level_17
+  m_EditorClassIdentifier: 
+  gameMode: 1
+  levelNumber: 17
+  winCondition: 1
+  targetScore: 1800
+  maxDrops: 32
+  levelName: Gravity & Wind Lab
+  dropCooldown: 0.5
+  dropHeight: 3.8
+  containerWidth: 5.5
+  containerHeight: 8.5
+  wallThickness: 0.5
+  defaultKit: {fileID: 11400000, guid: 10dc499d3e8d36246a1fd039d0ef4d79, type: 2}
+  allTiers:
+  - {fileID: 11400000, guid: fb6e83e60ce602949ad21a3f9ae7d815, type: 2}
+  - {fileID: 11400000, guid: c8f2502523d51b84b927137cfa9fd8a6, type: 2}
+  - {fileID: 11400000, guid: acf6c02866bd8024b98b816f1311bc4f, type: 2}
+  - {fileID: 11400000, guid: 6b9ef56a2e4deb24b83cdfa7b5fd6b2c, type: 2}
+  - {fileID: 11400000, guid: 60a84b337b00da3438bcc06078e4bf19, type: 2}
+  - {fileID: 11400000, guid: 05313cfdce5e88a4eadf5bce921f9b28, type: 2}
+  droppableTiers:
+  - {fileID: 11400000, guid: fb6e83e60ce602949ad21a3f9ae7d815, type: 2}
+  - {fileID: 11400000, guid: c8f2502523d51b84b927137cfa9fd8a6, type: 2}
+  - {fileID: 11400000, guid: acf6c02866bd8024b98b816f1311bc4f, type: 2}
+  dangerLineY: 2.5
+  dangerTimeLimit: 3
+  mergeBlastRadius: 1.15
+  mergeBaseDamage: 1
+  scaleDamageWithTier: 0
+  blocks:
+  - instanceGuid: 712e5c34db28418abd27c6e889f1d372
+    blockId: gravity_switch
+    blockDefinition: {fileID: 11400000, guid: 58e18da0af5c95d4d8a02f8f54feea64, type: 2}
+    position: {x: 0, y: 0.35}
+    rotation: 0
+    size: {x: 0.8, y: 0.8}
+    hpOverride: 0
+    overrideRequiredToClear: 0
+    requiredToClear: 0
+    addSupportShelf: 0
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 1
+    gravityModeOverride: 0
+    windRangeOverride: 0
+    windForceOverride: 0
+  - instanceGuid: eda46927d45c4fe295dbfb39ef5adfb1
+    blockId: wind_fan
+    blockDefinition: {fileID: 11400000, guid: 90806acba9d67384cb67ddf37775d76f, type: 2}
+    position: {x: -2.35, y: 0.9}
+    rotation: 0
+    size: {x: 0.64, y: 0.84}
+    hpOverride: 0
+    overrideRequiredToClear: 0
+    requiredToClear: 0
+    addSupportShelf: 0
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 3.8
+    windForceOverride: 6.5
+  - instanceGuid: 464e06e3d4564883bbf60ff9bdeca692
+    blockId: wind_fan
+    blockDefinition: {fileID: 11400000, guid: 90806acba9d67384cb67ddf37775d76f, type: 2}
+    position: {x: 2.35, y: -0.45}
+    rotation: 180
+    size: {x: 0.64, y: 0.84}
+    hpOverride: 0
+    overrideRequiredToClear: 0
+    requiredToClear: 0
+    addSupportShelf: 0
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 3.8
+    windForceOverride: 6.5
+  - instanceGuid: 81c4567b7f5a4f7ca905827285fd0013
+    blockId: wind_fan
+    blockDefinition: {fileID: 11400000, guid: 90806acba9d67384cb67ddf37775d76f, type: 2}
+    position: {x: -1.75, y: -3.56}
+    rotation: 90
+    size: {x: 0.62, y: 0.82}
+    hpOverride: 0
+    overrideRequiredToClear: 0
+    requiredToClear: 0
+    addSupportShelf: 0
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 3.6
+    windForceOverride: 6.2
+  - instanceGuid: a9310f4c762e415bb5a339d84323fd44
+    blockId: wind_fan
+    blockDefinition: {fileID: 11400000, guid: 90806acba9d67384cb67ddf37775d76f, type: 2}
+    position: {x: 1.65, y: 1.55}
+    rotation: -90
+    size: {x: 0.62, y: 0.82}
+    hpOverride: 0
+    overrideRequiredToClear: 0
+    requiredToClear: 0
+    addSupportShelf: 0
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 3.6
+    windForceOverride: 6.2
+  - instanceGuid: f2048b9158a440d9b814e9219a7c2206
+    blockId: crate_weak
+    blockDefinition: {fileID: 11400000, guid: 27974385d0c62004dbca859b7e5dce45, type: 2}
+    position: {x: -0.35, y: 1.45}
+    rotation: 0
+    size: {x: 0.78, y: 0.78}
+    hpOverride: 1
+    overrideRequiredToClear: 0
+    requiredToClear: 1
+    addSupportShelf: 1
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 0
+    windForceOverride: 0
+  - instanceGuid: 38b990cd86194b87853898dc911628cd
+    blockId: crate_normal
+    blockDefinition: {fileID: 11400000, guid: bb6557060c7c32f4db51e0d5cadfacbf, type: 2}
+    position: {x: -1.1, y: -0.75}
+    rotation: 0
+    size: {x: 0.82, y: 0.82}
+    hpOverride: 2
+    overrideRequiredToClear: 0
+    requiredToClear: 1
+    addSupportShelf: 1
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 0
+    windForceOverride: 0
+  - instanceGuid: 93b26ea23219417d9fe215b642f14b9b
+    blockId: crate_normal
+    blockDefinition: {fileID: 11400000, guid: bb6557060c7c32f4db51e0d5cadfacbf, type: 2}
+    position: {x: 1.1, y: -1.75}
+    rotation: 0
+    size: {x: 0.82, y: 0.82}
+    hpOverride: 2
+    overrideRequiredToClear: 0
+    requiredToClear: 1
+    addSupportShelf: 1
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 0
+    windForceOverride: 0
+  - instanceGuid: 05970e9702f646b9a645fca194140a6c
+    blockId: bomb_special
+    blockDefinition: {fileID: 11400000, guid: f042fc90d646bf24a8682b3b90348b5a, type: 2}
+    position: {x: 0, y: -2.95}
+    rotation: 0
+    size: {x: 0.84, y: 0.84}
+    hpOverride: 1
+    overrideRequiredToClear: 0
+    requiredToClear: 1
+    addSupportShelf: 0
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 0
+    windForceOverride: 0
+  - instanceGuid: 886ffb2adac34b80bf49d78d804b4a51
+    blockId: stone_strong
+    blockDefinition: {fileID: 11400000, guid: 30140e57e983075498c45759f2feff4d, type: 2}
+    position: {x: 1.35, y: -3.3}
+    rotation: 0
+    size: {x: 0.86, y: 0.86}
+    hpOverride: 3
+    overrideRequiredToClear: 0
+    requiredToClear: 1
+    addSupportShelf: 0
+    useCustomColor: 0
+    customColor: {r: 1, g: 1, b: 1, a: 1}
+    overrideMovement: 0
+    moveOffset: {x: 1.8, y: 0}
+    moveSpeed: 1.4
+    lockChannelOverride: 0
+    magnetRadiusOverride: 0
+    magnetForceOverride: 0
+    overrideGravityMode: 0
+    gravityModeOverride: 0
+    windRangeOverride: 0
+    windForceOverride: 0

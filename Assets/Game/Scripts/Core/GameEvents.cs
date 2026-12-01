@@ -1,5 +1,15 @@
 using System;
 using UnityEngine;
+
+public enum GravityShiftDirection
+{
+    Normal = 0,
+    Left = 1,
+    Right = 2,
+    Up = 3,
+    Down = 4
+}
+
 /// <summary>
 /// Global type-safe event channels for decoupled game communication.
 /// Systems, Managers, UI, and Gameplay subscribe to events without direct coupling.
@@ -27,6 +37,12 @@ public static class GameEvents
     public static Action<int, Vector3> OnComboAchieved; // (comboCount, worldPosition)
     public static Action<int, int> OnBlocksRemainingChanged; // (remainingTargets, totalTargets)
     public static Action<DestructibleBlock> OnBlockDestroyed;
+
+    // Power-Ups & Container Environment Events
+    public static Action<bool> OnHammerModeChanged;
+    public static Action OnPowerUpsStateChanged;
+    public static Action<GravityShiftDirection, float, float> OnGravityShiftUpdated; // (direction, remainingSec, totalSec)
+    public static Action<int> OnWindZonesCountChanged; // active wind fan count in current level
 
     // Audio Events
     public static Action<string> OnPlaySFX;
@@ -57,6 +73,10 @@ public static class GameEvents
         OnComboAchieved = null;
         OnBlocksRemainingChanged = null;
         OnBlockDestroyed = null;
+        OnHammerModeChanged = null;
+        OnPowerUpsStateChanged = null;
+        OnGravityShiftUpdated = null;
+        OnWindZonesCountChanged = null;
         OnPlaySFX = null;
         OnPlaySFXPitched = null;
         OnPlayMusic = null;

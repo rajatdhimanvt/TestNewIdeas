@@ -92,6 +92,20 @@ public class GameplayController : Singleton<GameplayController>
         {
             mainCam.gameObject.AddComponent<CameraShake2D>();
         }
+
+        if (!ContainerEnvironmentController.HasInstance && FindAnyObjectByType<ContainerEnvironmentController>() == null)
+        {
+            GameObject envObj = new GameObject("ContainerEnvironmentController");
+            envObj.transform.SetParent(transform, false);
+            envObj.AddComponent<ContainerEnvironmentController>();
+        }
+
+        if (!PowerUpManager.HasInstance && FindAnyObjectByType<PowerUpManager>() == null)
+        {
+            GameObject puObj = new GameObject("PowerUpManager");
+            puObj.transform.SetParent(transform, false);
+            puObj.AddComponent<PowerUpManager>();
+        }
     }
 
     public void SetGameplayVisible(bool visible)
@@ -381,6 +395,15 @@ public class GameplayController : Singleton<GameplayController>
             dangerLine.SetSessionActive(false);
         }
 
+        if (ContainerEnvironmentController.HasInstance)
+        {
+            ContainerEnvironmentController.Instance.ResetEnvironment();
+        }
+        if (PowerUpManager.HasInstance)
+        {
+            PowerUpManager.Instance.ResetState();
+        }
+
         Debug.Log($"[GameplayController] Level {levelData.levelNumber} COMPLETED! Score: {currentScore}, Drops Used: {totalDropsUsed}");
 
         int targetForStars = Mathf.Max(100, levelData.targetScore);
@@ -511,6 +534,14 @@ public class GameplayController : Singleton<GameplayController>
         {
             BallMergeManager.Instance.ResetMergeState();
         }
+        if (ContainerEnvironmentController.HasInstance)
+        {
+            ContainerEnvironmentController.Instance.ResetEnvironment();
+        }
+        if (PowerUpManager.HasInstance)
+        {
+            PowerUpManager.Instance.ResetState();
+        }
 
         currentScore = 0;
         totalDropsUsed = 0;
@@ -582,6 +613,14 @@ public class GameplayController : Singleton<GameplayController>
         if (BallMergeManager.HasInstance)
         {
             BallMergeManager.Instance.ResetMergeState();
+        }
+        if (ContainerEnvironmentController.HasInstance)
+        {
+            ContainerEnvironmentController.Instance.ResetEnvironment();
+        }
+        if (PowerUpManager.HasInstance)
+        {
+            PowerUpManager.Instance.ResetState();
         }
 
         if (blockManager != null)

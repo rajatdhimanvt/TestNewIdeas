@@ -187,6 +187,15 @@ public class DangerLine : MonoBehaviour
         // Clean up destroyed or merging balls
         ballsInZone.RemoveWhere(b => b == null || !b.gameObject.activeInHierarchy || b.IsMerging);
 
+        if (ContainerEnvironmentController.HasInstance && ContainerEnvironmentController.Instance.ShouldPauseDangerLine)
+        {
+            if (lineRenderer != null)
+            {
+                lineRenderer.color = normalColor;
+            }
+            return;
+        }
+
         // Check if any settled dropped ball is inside danger zone
         bool hasSettledBallInDanger = HasSettledBallInDanger();
 

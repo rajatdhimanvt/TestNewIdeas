@@ -34,16 +34,30 @@ public class GameplayHUDPanel : UIBasePanel
 
     private BallDropper ballDropper;
     private GameplayController gameplayController;
+    private PowerUpHUDWidget powerUpWidget;
     private Tween comboTween;
 
     public override void Init(UIManager manager)
     {
         base.Init(manager);
         EnsureBlocksCounter();
+        EnsurePowerUpHUD();
 
         if (pauseButton != null)
         {
             pauseButton.onClick.AddListener(OnPauseClicked);
+        }
+    }
+
+    private void EnsurePowerUpHUD()
+    {
+        if (powerUpWidget == null)
+        {
+            powerUpWidget = PowerUpHUDWidget.AttachTo(transform, includeCoinsBadge: true);
+        }
+        else
+        {
+            powerUpWidget.RefreshAll();
         }
     }
 
@@ -153,6 +167,7 @@ public class GameplayHUDPanel : UIBasePanel
         if (gameplayController == null) gameplayController = FindAnyObjectByType<GameplayController>();
         if (ballDropper == null) ballDropper = FindAnyObjectByType<BallDropper>();
 
+        EnsurePowerUpHUD();
         RefreshAllHUD();
     }
 

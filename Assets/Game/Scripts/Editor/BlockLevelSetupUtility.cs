@@ -36,8 +36,8 @@ public static class BlockLevelSetupUtility
     private static void AutoInitializeBlockSystemOnce()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (SessionState.GetBool("BallMerge_BlockInitV9Checked", false)) return;
-        SessionState.SetBool("BallMerge_BlockInitV9Checked", true);
+        if (SessionState.GetBool("BallMerge_BlockInitV11Checked", false)) return;
+        SessionState.SetBool("BallMerge_BlockInitV11Checked", true);
 
         BlockLibrarySO existingLib = AssetDatabase.LoadAssetAtPath<BlockLibrarySO>(BLOCK_LIBRARY_PATH);
         bool needsUpgrade = existingLib == null
@@ -45,7 +45,10 @@ public static class BlockLevelSetupUtility
                             || existingLib.GetById("ice_frozen") == null
                             || existingLib.GetById("magnet_block") == null
                             || existingLib.GetById("portal_entry") == null
+                            || existingLib.GetById("gravity_switch") == null
+                            || existingLib.GetById("wind_fan") == null
                             || !File.Exists($"{LEVELS_FOLDER}/Level_16.asset")
+                            || Level17Needs4WayWindUpgrade()
                             || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Chest_Closed.png")
                             || !File.Exists($"{BlockSpriteGenerator.UI_RESOURCES_FOLDER}/Panel_GoldFrame.png");
 
@@ -310,7 +313,29 @@ public static class BlockLevelSetupUtility
                 baseCol: Color.white,
                 accentCol: new Color(0.96f, 0.42f, 0.92f),
                 particleCol: new Color(1.0f, 0.45f, 0.92f),
-                behavior: BlockBehaviorType.PortalExit)
+                behavior: BlockBehaviorType.PortalExit),
+
+            CreateOrUpdateBlockDef("gravity_switch", "Gravity Switch", BlockCategory.Special,
+                "Hit this switch to shift gravity Left, Right, Up, or Down for 5 seconds!",
+                isDestructible: false, required: false, hp: 1, score: 0, bonusDrops: 0, explode: false,
+                size: new Vector2(0.82f, 0.82f),
+                sprite: BlockSpriteGenerator.LoadSprite("Block_Gravity_Switch.png"),
+                cracks: null,
+                baseCol: Color.white,
+                accentCol: new Color(0.75f, 0.42f, 1.0f),
+                particleCol: new Color(0.78f, 0.45f, 1.0f),
+                behavior: BlockBehaviorType.GravitySwitch, friction: 0.25f, bounciness: 0.65f),
+
+            CreateOrUpdateBlockDef("wind_fan", "Wind Fan", BlockCategory.Special,
+                "Blows a steady breeze across the container (rotate to aim wind direction!).",
+                isDestructible: false, required: false, hp: 1, score: 0, bonusDrops: 0, explode: false,
+                size: new Vector2(0.72f, 0.95f),
+                sprite: BlockSpriteGenerator.LoadSprite("Block_Wind_Fan.png"),
+                cracks: null,
+                baseCol: Color.white,
+                accentCol: new Color(0.35f, 0.92f, 1.0f),
+                particleCol: new Color(0.50f, 0.95f, 1.0f),
+                behavior: BlockBehaviorType.WindZoneFan, friction: 0.30f, bounciness: 0.35f)
         };
 
         BlockLibrarySO library = AssetDatabase.LoadAssetAtPath<BlockLibrarySO>(BLOCK_LIBRARY_PATH);
@@ -635,7 +660,62 @@ public static class BlockLevelSetupUtility
             MakeBlock(ironBlock, new Vector2(0.0f, -2.85f), new Vector2(1.00f, 1.00f), 0f, hp: 6, shelf: false)
         });
 
+        BlockDefinitionSO gravitySwitch = library.GetById("gravity_switch");
+        BlockDefinitionSO windFan = library.GetById("wind_fan");
+
+        // Level 17: Gravity & Wind Lab (4-Way Wind Fans: Left->Right, Right->Left, Up, Down + 4-Way Gravity Switch)
+        string lvl17Path = $"{LEVELS_FOLDER}/Level_17.asset";
+        if (Level17Needs4WayWindUpgrade())
+        {
+            LevelDataSO existingLvl17 = AssetDatabase.LoadAssetAtPath<LevelDataSO>(lvl17Path);
+            if (existingLvl17 != null && existingLvl17.blocks != null)
+            {
+                existingLvl17.blocks.Clear();
+            }
+        }
+
+        var lvl17LeftFan = MakeBlock(windFan, new Vector2(-2.35f, 0.90f), new Vector2(0.64f, 0.84f), 0f, hp: 0, shelf: false);
+        lvl17LeftFan.windRangeOverride = 3.8f;
+        lvl17LeftFan.windForceOverride = 6.5f;
+
+        var lvl17RightFan = MakeBlock(windFan, new Vector2(2.35f, -0.45f), new Vector2(0.64f, 0.84f), 180f, hp: 0, shelf: false);
+        lvl17RightFan.windRangeOverride = 3.8f;
+        lvl17RightFan.windForceOverride = 6.5f;
+
+        var lvl17UpFan = MakeBlock(windFan, new Vector2(-1.75f, -3.56f), new Vector2(0.62f, 0.82f), 90f, hp: 0, shelf: false);
+        lvl17UpFan.windRangeOverride = 3.6f;
+        lvl17UpFan.windForceOverride = 6.2f;
+
+        var lvl17DownFan = MakeBlock(windFan, new Vector2(1.65f, 1.55f), new Vector2(0.62f, 0.82f), -90f, hp: 0, shelf: false);
+        lvl17DownFan.windRangeOverride = 3.6f;
+        lvl17DownFan.windForceOverride = 6.2f;
+
+        var lvl17Switch = MakeBlock(gravitySwitch, new Vector2(0.0f, 0.35f), new Vector2(0.80f, 0.80f), 0f, hp: 0, shelf: false);
+        lvl17Switch.overrideGravityMode = true;
+        lvl17Switch.gravityModeOverride = GravityShiftMode.CycleLeftRightUp;
+
+        CreateSampleLevelIfMissing(lvl17Path, 17, "Gravity & Wind Lab", 32, 1800, classicKit, new List<LevelBlockPlacement>
+        {
+            lvl17Switch,
+            lvl17LeftFan,
+            lvl17RightFan,
+            lvl17UpFan,
+            lvl17DownFan,
+            MakeBlock(weakCrate, new Vector2(-0.35f, 1.45f), new Vector2(0.78f, 0.78f), 0f, hp: 1, shelf: true),
+            MakeBlock(normalCrate, new Vector2(-1.10f, -0.75f), new Vector2(0.82f, 0.82f), 0f, hp: 2, shelf: true),
+            MakeBlock(normalCrate, new Vector2(1.10f, -1.75f), new Vector2(0.82f, 0.82f), 0f, hp: 2, shelf: true),
+            MakeBlock(bombCrate, new Vector2(0.0f, -2.95f), new Vector2(0.84f, 0.84f), 0f, hp: 1, shelf: false),
+            MakeBlock(stoneBlock, new Vector2(1.35f, -3.30f), new Vector2(0.86f, 0.86f), 0f, hp: 3, shelf: false)
+        });
+
         return SyncAllLevelsToDatabase();
+    }
+
+    private static bool Level17Needs4WayWindUpgrade()
+    {
+        LevelDataSO lvl17 = AssetDatabase.LoadAssetAtPath<LevelDataSO>($"{LEVELS_FOLDER}/Level_17.asset");
+        if (lvl17 == null || lvl17.blocks == null) return true;
+        return lvl17.blocks.Count(b => b != null && b.blockId == "wind_fan") < 4;
     }
 
     private static LevelBlockPlacement MakeBlock(BlockDefinitionSO def, Vector2 pos, Vector2 size, float rot, int hp, bool shelf)

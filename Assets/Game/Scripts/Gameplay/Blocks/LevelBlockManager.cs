@@ -118,6 +118,10 @@ public class LevelBlockManager : Singleton<LevelBlockManager>
 
         totalRequiredBlocks = 0;
         remainingRequiredBlocks = 0;
+        if (Application.isPlaying && ContainerEnvironmentController.HasInstance)
+        {
+            ContainerEnvironmentController.Instance.ResetEnvironment();
+        }
     }
 
     private DestructibleBlock CreateBlockInstance(BlockDefinitionSO def, LevelBlockPlacement placement, Vector3 worldPos, Quaternion rot, Transform parent)

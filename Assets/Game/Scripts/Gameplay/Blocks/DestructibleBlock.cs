@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -11,6 +12,7 @@ using UnityEngine;
 public class DestructibleBlock : MonoBehaviour
 {
     private static readonly Collider2D[] magnetOverlapBuffer = new Collider2D[32];
+    private static readonly HashSet<Ball> windBallDedupe = new HashSet<Ball>();
 
     [Header("Runtime State")]
     [SerializeField] private BlockDefinitionSO definition;
@@ -52,6 +54,18 @@ public class DestructibleBlock : MonoBehaviour
     private float bumperImpulse = 7.5f;
     private float lastBumperFlashTime = -10f;
 
+    // Gravity switch state
+    private GravityShiftMode gravityShiftMode = GravityShiftMode.CycleLeftRightUp;
+    private float gravityFlipDuration = 5.0f;
+    private float lastGravityTriggerTime = -10f;
+
+    // Wind zone / fan state
+    private float windRange = 3.8f;
+    private float windForce = 6.5f;
+    private Transform windStreamRoot;
+    private readonly List<Transform> windStreaks = new List<Transform>();
+    private readonly List<SpriteRenderer> windStreakRenderers = new List<SpriteRenderer>();
+
     public BlockDefinitionSO Definition => definition;
     public BlockBehaviorType BehaviorType => behaviorType;
     public int MaxHP => maxHP;
@@ -90,6 +104,7 @@ public class DestructibleBlock : MonoBehaviour
         SetupPhysicsMaterial(def);
         SetupMovingPlatform(placement, def);
         SetupMagnetParameters(placement, def);
+        SetupGravityAndWindParameters(placement, def);
 
         bumperImpulse = def != null ? def.bumperImpulse : 7.5f;
 
@@ -184,6 +199,51 @@ public class DestructibleBlock : MonoBehaviour
             : (def != null ? def.magnetForce : 8.5f);
     }
 
+    private void SetupGravityAndWindParameters(LevelBlockPlacement placement, BlockDefinitionSO def)
+    {
+        gravityShiftMode = placement != null
+            ? placement.GetEffectiveGravityMode(def)
+            : (def != null ? def.defaultGravityMode : GravityShiftMode.CycleLeftRightUp);
+        gravityFlipDuration = def != null ? Mathf.Max(1f, def.gravityFlipDuration) : 5.0f;
+        lastGravityTriggerTime = -10f;
+
+        windRange = placement != null
+            ? placement.GetEffectiveWindRange(def)
+            : (def != null ? def.defaultWindRange : 3.8f);
+        windForce = placement != null
+            ? placement.GetEffectiveWindForce(def)
+            : (def != null ? def.defaultWindForce : 6.5f);
+
+        if (Application.isPlaying)
+        {
+            if (behaviorType == BlockBehaviorType.WindZoneFan)
+            {
+                EnsureEnvironmentController().RegisterWindZone(this);
+            }
+            else if (ContainerEnvironmentController.HasInstance)
+            {
+                ContainerEnvironmentController.Instance.UnregisterWindZone(this);
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (Application.isPlaying && behaviorType == BlockBehaviorType.WindZoneFan && ContainerEnvironmentController.HasInstance)
+        {
+            ContainerEnvironmentController.Instance.UnregisterWindZone(this);
+        }
+    }
+
+    private static ContainerEnvironmentController EnsureEnvironmentController()
+    {
+        if (ContainerEnvironmentController.HasInstance) return ContainerEnvironmentController.Instance;
+        ContainerEnvironmentController existing = FindAnyObjectByType<ContainerEnvironmentController>();
+        if (existing != null) return existing;
+        GameObject obj = new GameObject("ContainerEnvironmentController");
+        return obj.AddComponent<ContainerEnvironmentController>();
+    }
+
     private void FixedUpdate()
     {
         if (!Application.isPlaying || isDestroyed) return;
@@ -199,6 +259,10 @@ public class DestructibleBlock : MonoBehaviour
         if (behaviorType == BlockBehaviorType.MagnetField)
         {
             ApplyMagnetFieldForces();
+        }
+        else if (behaviorType == BlockBehaviorType.WindZoneFan)
+        {
+            ApplyWindZoneForces();
         }
     }
 
@@ -219,6 +283,74 @@ public class DestructibleBlock : MonoBehaviour
         {
             float spinSpeed = behaviorType == BlockBehaviorType.PortalEntry ? -150f : 150f;
             visualRoot.Rotate(0f, 0f, spinSpeed * Time.deltaTime);
+        }
+
+        if (behaviorType == BlockBehaviorType.GravitySwitch && mainRenderer != null)
+        {
+            float glow = 0.5f + 0.5f * Mathf.Sin(Time.time * 4f);
+            bool ready = (Time.time - lastGravityTriggerTime) > 0.75f;
+            Color target = ready
+                ? Color.Lerp(baseTint, new Color(0.68f, 0.45f, 1f, 1f), glow * 0.35f)
+                : Color.Lerp(baseTint, new Color(0.3f, 0.88f, 1f, 1f), 0.4f);
+            mainRenderer.color = target;
+        }
+
+        if (behaviorType == BlockBehaviorType.WindZoneFan && windStreaks.Count > 0)
+        {
+            AnimateWindZoneVisuals();
+        }
+    }
+
+    private void ApplyWindZoneForces()
+    {
+        Vector2 blowDir = ((Vector2)transform.right).normalized;
+        float zoneHeight = Mathf.Max(blockSize.y, 1.45f);
+        Vector2 zoneCenter = (Vector2)transform.position + blowDir * (blockSize.x * 0.5f + windRange * 0.5f);
+        Vector2 zoneSize = new Vector2(windRange, zoneHeight);
+
+        ContactFilter2D filter = new ContactFilter2D();
+        filter.NoFilter();
+        int count = Physics2D.OverlapBox(zoneCenter, zoneSize, transform.eulerAngles.z, filter, magnetOverlapBuffer);
+        if (count <= 0) return;
+
+        windBallDedupe.Clear();
+        for (int i = 0; i < count; i++)
+        {
+            Collider2D col = magnetOverlapBuffer[i];
+            if (col == null) continue;
+            Ball ball = col.GetComponentInParent<Ball>();
+            if (ball == null || !ball.IsDropped || ball.IsMerging) continue;
+            windBallDedupe.Add(ball);
+        }
+
+        foreach (Ball ball in windBallDedupe)
+        {
+            float airFactor = (ball.Rigidbody != null && Mathf.Abs(ball.Rigidbody.linearVelocity.y) > 0.35f) ? 1.15f : 0.75f;
+            ball.ApplyExternalForce(blowDir * (windForce * airFactor), ForceMode2D.Force);
+        }
+    }
+
+    private void AnimateWindZoneVisuals()
+    {
+        float startX = blockSize.x * 0.5f + 0.15f;
+        float span = Mathf.Max(0.5f, windRange - 0.15f);
+        float speed = Mathf.Clamp(windForce * 0.38f, 1.4f, 4.8f);
+
+        for (int i = 0; i < windStreaks.Count; i++)
+        {
+            Transform t = windStreaks[i];
+            if (t == null) continue;
+
+            float phase = Mathf.Repeat((Time.time * speed / span) + (float)i / windStreaks.Count, 1f);
+            Vector3 lp = t.localPosition;
+            lp.x = startX + phase * span;
+            t.localPosition = lp;
+
+            if (i < windStreakRenderers.Count && windStreakRenderers[i] != null)
+            {
+                float alpha = Mathf.Sin(phase * Mathf.PI) * 0.65f;
+                windStreakRenderers[i].color = new Color(0.52f, 0.94f, 1f, alpha);
+            }
         }
     }
 
@@ -246,6 +378,10 @@ public class DestructibleBlock : MonoBehaviour
 
     private void BuildVisualHierarchy()
     {
+        windStreamRoot = null;
+        windStreaks.Clear();
+        windStreakRenderers.Clear();
+
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
             GameObject child = transform.GetChild(i).gameObject;
@@ -315,6 +451,12 @@ public class DestructibleBlock : MonoBehaviour
             FitRendererToSize(magnetAuraRenderer, Vector2.one * (magnetRadius * 2f));
         }
 
+        // Wind stream corridor & drifting breeze streaks
+        if (behaviorType == BlockBehaviorType.WindZoneFan)
+        {
+            BuildWindZoneVisuals();
+        }
+
         // Optional attached support shelf directly underneath
         if (placementData != null && placementData.addSupportShelf)
         {
@@ -325,6 +467,44 @@ public class DestructibleBlock : MonoBehaviour
         if (IsDestructible && (definition == null || definition.showHPBadge))
         {
             BuildHPBadge();
+        }
+    }
+
+    private void BuildWindZoneVisuals()
+    {
+        float zoneHeight = Mathf.Max(blockSize.y, 1.45f);
+        GameObject rootObj = new GameObject("WindStreamVisual");
+        rootObj.transform.SetParent(transform, false);
+        rootObj.transform.localPosition = new Vector3(0f, 0f, 0.04f);
+        windStreamRoot = rootObj.transform;
+
+        // Soft translucent wind tunnel backdrop
+        GameObject bgObj = new GameObject("WindTunnelBg");
+        bgObj.transform.SetParent(windStreamRoot, false);
+        bgObj.transform.localPosition = new Vector3(blockSize.x * 0.5f + windRange * 0.5f, 0f, 0.02f);
+        SpriteRenderer bgSr = bgObj.AddComponent<SpriteRenderer>();
+        bgSr.sprite = BlockRuntimeVisuals.GetChipSprite();
+        bgSr.color = new Color(0.28f, 0.88f, 1f, 0.08f);
+        bgSr.sortingOrder = 1;
+        FitRendererToSize(bgSr, new Vector2(windRange, zoneHeight));
+
+        // Drifting breeze streaks inside the wind corridor
+        float[] yOffsets = { -zoneHeight * 0.28f, 0f, zoneHeight * 0.28f };
+        for (int i = 0; i < 6; i++)
+        {
+            GameObject streakObj = new GameObject($"WindStreak_{i}");
+            streakObj.transform.SetParent(windStreamRoot, false);
+            float y = yOffsets[i % yOffsets.Length];
+            streakObj.transform.localPosition = new Vector3(blockSize.x * 0.5f + 0.2f, y, 0f);
+
+            SpriteRenderer sSr = streakObj.AddComponent<SpriteRenderer>();
+            sSr.sprite = BlockRuntimeVisuals.GetChipSprite();
+            sSr.color = new Color(0.55f, 0.94f, 1f, 0.45f);
+            sSr.sortingOrder = 2;
+            FitRendererToSize(sSr, new Vector2(0.45f, 0.07f));
+
+            windStreaks.Add(streakObj.transform);
+            windStreakRenderers.Add(sSr);
         }
     }
 
@@ -631,6 +811,35 @@ public class DestructibleBlock : MonoBehaviour
                 PlayHitAnimation();
                 BlockRuntimeVisuals.SpawnShockwaveRing(transform.position, Mathf.Max(blockSize.x, blockSize.y) * 0.95f, new Color(1f, 0.35f, 0.85f, 0.8f), 0.22f);
                 GameEvents.OnPlaySFX?.Invoke("Bumper");
+            }
+            return;
+        }
+
+        if (behaviorType == BlockBehaviorType.GravitySwitch)
+        {
+            if (Time.time - lastGravityTriggerTime > 0.75f)
+            {
+                lastGravityTriggerTime = Time.time;
+                GravityShiftDirection dir = EnsureEnvironmentController().TriggerGravitySwitch(gravityShiftMode, gravityFlipDuration);
+
+                string label = dir == GravityShiftDirection.Left
+                    ? $"GRAVITY LEFT! {gravityFlipDuration:0}s"
+                    : (dir == GravityShiftDirection.Right
+                        ? $"GRAVITY RIGHT! {gravityFlipDuration:0}s"
+                        : (dir == GravityShiftDirection.Up
+                            ? $"GRAVITY UP! {gravityFlipDuration:0}s"
+                            : $"GRAVITY DOWN! {gravityFlipDuration:0}s"));
+                Color tagCol = dir == GravityShiftDirection.Up
+                    ? new Color(0.35f, 0.92f, 1f)
+                    : (dir == GravityShiftDirection.Down
+                        ? new Color(1f, 0.68f, 0.22f)
+                        : new Color(0.78f, 0.45f, 1f));
+
+                PlayHitAnimation();
+                BlockRuntimeVisuals.SpawnShockwaveRing(transform.position, Mathf.Max(blockSize.x, blockSize.y) * 1.3f, new Color(tagCol.r, tagCol.g, tagCol.b, 0.88f), 0.30f);
+                BlockRuntimeVisuals.SpawnFloatingTag(label, transform.position + Vector3.up * 0.45f, tagCol, 4.4f);
+                CameraShake2D.TriggerShake(0.14f, 0.15f);
+                GameEvents.OnPlaySFX?.Invoke("GravityFlip");
             }
             return;
         }
