@@ -20,4 +20,12 @@ public class SlimeBoneRelay : MonoBehaviour
             parentBall.HandleCollision2D(collision);
         }
     }
+
+    private void OnCollisionStay2D(Collision2D collision)
+    {
+        if (parentBall != null)
+        {
+            parentBall.HandleCollision2D(collision);
+        }
+    }
 }

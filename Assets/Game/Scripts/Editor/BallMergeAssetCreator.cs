@@ -291,6 +291,10 @@ public static class BallMergeAssetCreator
         PlayerDataManager pdm = managersObj.GetComponent<PlayerDataManager>();
         if (pdm == null) pdm = managersObj.AddComponent<PlayerDataManager>();
 
+        // Setup AdsManager
+        AdsManager adsMgr = managersObj.GetComponent<AdsManager>();
+        if (adsMgr == null) adsMgr = managersObj.AddComponent<AdsManager>();
+
         // Setup BallKitManager
         BallKitManager bkm = managersObj.GetComponent<BallKitManager>();
         if (bkm == null) bkm = managersObj.AddComponent<BallKitManager>();

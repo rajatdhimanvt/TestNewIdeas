@@ -54,6 +54,12 @@ public class MainMenuPanel : UIBasePanel
     [SerializeField] private GameObject missionsBadge;
     [SerializeField] private TMP_Text missionsBadgeText;
 
+    [Header("Menu Cosmic Cat Mascot")]
+    [SerializeField] private Vector2 menuMascotPosition = new Vector2(0f, 268f);
+    [SerializeField, Range(0.35f, 2.0f)] private float menuMascotScale = 0.98f;
+    [SerializeField, Range(0.10f, 1.0f)] private float menuMascotOpacity = 0.72f;
+    [SerializeField] private bool menuMascotShowIsland = false;
+
     private Vector2 logoRestAnchoredPos;
     private bool hasCachedRestPos = false;
     private bool extraHomeButtonsHooked = false;
@@ -79,6 +85,7 @@ public class MainMenuPanel : UIBasePanel
         EnsureJellyBackdrop();
         CacheRestPositions();
         EnsureExtraHomeButtons();
+        AdsManager.EnsureInstance();
         PlayerDataManager.OnCoinsChanged += UpdateCoinDisplay;
         GameEvents.OnMissionsChanged += HandleMissionsChangedCelebrate;
         GameEvents.OnDailyChallengeCompleted += HandleDailySeedCompleted;
@@ -89,13 +96,33 @@ public class MainMenuPanel : UIBasePanel
         if (!Application.isPlaying) return;
         jellyBackdrop = JellyMascotBackdrop.AttachTo(
             transform,
-            new Vector2(0f, 268f),
+            menuMascotPosition,
             new Vector2(1060f, 960f),
-            visualScale: 0.98f,
-            opacity: 0.72f,
+            visualScale: menuMascotScale,
+            opacity: menuMascotOpacity,
             interactiveTap: true,
-            insertSiblingIndex: 1
+            insertSiblingIndex: 1,
+            showPedestalAndClouds: menuMascotShowIsland,
+            mode: MascotContextMode.MainMenu
         );
+    }
+
+    private void OnValidate()
+    {
+        menuMascotScale = Mathf.Clamp(menuMascotScale, 0.35f, 2.0f);
+        menuMascotOpacity = Mathf.Clamp(menuMascotOpacity, 0.10f, 1.0f);
+        if (Application.isPlaying && jellyBackdrop != null)
+        {
+            jellyBackdrop.Configure(
+                menuMascotPosition,
+                new Vector2(1060f, 960f),
+                menuMascotScale,
+                menuMascotOpacity,
+                allowInteractiveTap: true,
+                enablePedestalAndClouds: menuMascotShowIsland,
+                mode: MascotContextMode.MainMenu
+            );
+        }
     }
 
     private void HandleMissionsChangedCelebrate()
@@ -196,11 +223,19 @@ public class MainMenuPanel : UIBasePanel
         EnsureExtraHomeButtons();
         UpdateDisplayInfo();
         StartIdleAnimations();
+        if (Application.isPlaying)
+        {
+            AdsManager.EnsureInstance().SetBannerVisible(true);
+        }
     }
 
     public override void OnHide()
     {
         StopIdleAnimations();
+        if (Application.isPlaying && AdsManager.HasInstance)
+        {
+            AdsManager.Instance.SetBannerVisible(false);
+        }
         base.OnHide();
     }
 

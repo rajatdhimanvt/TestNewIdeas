@@ -32,9 +32,25 @@ public class GameplayHUDPanel : UIBasePanel
     [Header("Controls")]
     [SerializeField] private Button pauseButton;
 
+    [Header("Gameplay Cosmic Cat Mascot")]
+    [SerializeField] private Vector2 mascotPosition = new Vector2(0f, 300f);
+    [SerializeField, Range(0.35f, 2.0f)] private float mascotScale = 0.88f;
+    [SerializeField, Range(0.10f, 1.0f)] private float mascotOpacity = 0.68f;
+    [SerializeField] private int mascotSortingOrder = -20;
+    [SerializeField] private bool showMascotIslandAndClouds = true;
+
+    public static bool HasActiveComboPopup =>
+        activeInstance != null &&
+        activeInstance.isActiveAndEnabled &&
+        activeInstance.comboBurstObj != null;
+
+    private static GameplayHUDPanel activeInstance;
+
     private BallDropper ballDropper;
     private GameplayController gameplayController;
     private PowerUpHUDWidget powerUpWidget;
+    private Canvas gameplayMascotCanvas;
+    private JellyMascotBackdrop gameplayJellyBackdrop;
     private Tween comboTween;
 
     public override void Init(UIManager manager)
@@ -42,6 +58,7 @@ public class GameplayHUDPanel : UIBasePanel
         base.Init(manager);
         EnsureBlocksCounter();
         EnsurePowerUpHUD();
+        EnsureGameplayJellyBackdrop();
 
         if (pauseButton != null)
         {
@@ -61,6 +78,68 @@ public class GameplayHUDPanel : UIBasePanel
         }
 
         GameplayFeatureHUD.AttachTo(transform);
+    }
+
+    private void EnsureGameplayJellyBackdrop()
+    {
+        if (!Application.isPlaying) return;
+
+        if (gameplayMascotCanvas == null)
+        {
+            GameObject host = new GameObject("GameplayMascotCanvas");
+            gameplayMascotCanvas = host.AddComponent<Canvas>();
+            gameplayMascotCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+            gameplayMascotCanvas.worldCamera = Camera.main;
+            gameplayMascotCanvas.planeDistance = 12f;
+            gameplayMascotCanvas.sortingOrder = -20; // In front of ThemeAnimatedBackground (-40), strictly behind Container & Balls (0..10)
+
+            CanvasScaler scaler = host.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+        }
+        else if (gameplayMascotCanvas.worldCamera == null)
+        {
+            gameplayMascotCanvas.worldCamera = Camera.main;
+        }
+
+        gameplayMascotCanvas.gameObject.SetActive(gameObject.activeInHierarchy);
+        ApplyMascotSettings();
+    }
+
+    private void ApplyMascotSettings()
+    {
+        if (!Application.isPlaying) return;
+
+        if (gameplayMascotCanvas != null)
+        {
+            gameplayMascotCanvas.sortingOrder = mascotSortingOrder;
+        }
+
+        if (gameplayMascotCanvas == null) return;
+
+        gameplayJellyBackdrop = JellyMascotBackdrop.AttachTo(
+            gameplayMascotCanvas.transform,
+            mascotPosition,
+            new Vector2(1080f, 1280f),
+            visualScale: mascotScale,
+            opacity: mascotOpacity,
+            interactiveTap: false,
+            insertSiblingIndex: 0,
+            showPedestalAndClouds: showMascotIslandAndClouds,
+            mode: MascotContextMode.Gameplay
+        );
+    }
+
+    private void OnValidate()
+    {
+        mascotScale = Mathf.Clamp(mascotScale, 0.35f, 2.0f);
+        mascotOpacity = Mathf.Clamp(mascotOpacity, 0.10f, 1.0f);
+        if (Application.isPlaying && gameplayMascotCanvas != null)
+        {
+            ApplyMascotSettings();
+        }
     }
 
     private void EnsureBlocksCounter()
@@ -118,6 +197,7 @@ public class GameplayHUDPanel : UIBasePanel
 
     private void OnEnable()
     {
+        activeInstance = this;
         GameEvents.OnScoreChanged += UpdateScore;
         GameEvents.OnHighScoreChanged += UpdateHighScore;
         GameEvents.OnRemainingDropsChanged += UpdateRemainingDrops;
@@ -125,10 +205,18 @@ public class GameplayHUDPanel : UIBasePanel
         GameEvents.OnBallDropped += UpdateNextBallPreview;
         GameEvents.OnNextBallUpdated += UpdateNextBallPreview;
         GameEvents.OnComboAchieved += ShowComboBurst;
+        GameEvents.OnBallsMerged += HandleMergeMascotPulse;
+
+        if (gameplayMascotCanvas != null)
+        {
+            if (gameplayMascotCanvas.worldCamera == null) gameplayMascotCanvas.worldCamera = Camera.main;
+            gameplayMascotCanvas.gameObject.SetActive(true);
+        }
     }
 
     private void OnDisable()
     {
+        if (activeInstance == this) activeInstance = null;
         GameEvents.OnScoreChanged -= UpdateScore;
         GameEvents.OnHighScoreChanged -= UpdateHighScore;
         GameEvents.OnRemainingDropsChanged -= UpdateRemainingDrops;
@@ -136,11 +224,73 @@ public class GameplayHUDPanel : UIBasePanel
         GameEvents.OnBallDropped -= UpdateNextBallPreview;
         GameEvents.OnNextBallUpdated -= UpdateNextBallPreview;
         GameEvents.OnComboAchieved -= ShowComboBurst;
+        GameEvents.OnBallsMerged -= HandleMergeMascotPulse;
+
+        if (gameplayMascotCanvas != null)
+        {
+            gameplayMascotCanvas.gameObject.SetActive(false);
+        }
+    }
+
+    protected override void OnDestroy()
+    {
+        base.OnDestroy();
+        if (gameplayMascotCanvas != null)
+        {
+            Destroy(gameplayMascotCanvas.gameObject);
+            gameplayMascotCanvas = null;
+            gameplayJellyBackdrop = null;
+        }
+    }
+
+    private void Update()
+    {
+        if (gameplayJellyBackdrop == null || ballDropper == null) return;
+
+        // Subtle gaze curiosity tracking dropper aim X
+        float normX = Mathf.Clamp(ballDropper.transform.position.x / 2.8f, -0.75f, 0.75f);
+        gameplayJellyBackdrop.SetExternalLookHint(new Vector2(normX, 0.25f));
+    }
+
+    private void HandleMergeMascotPulse(Vector3 worldPos, float radius, int tier)
+    {
+        gameplayJellyBackdrop?.TriggerGameplayMergeReaction(worldPos, tier, comboCount: 1);
     }
 
     private void ShowComboBurst(int comboCount, Vector3 worldPos)
     {
-        if (comboBurstObj == null || comboCount < 2) return;
+        if (comboCount < 2) return;
+
+        gameplayJellyBackdrop?.TriggerGameplayMergeReaction(worldPos, comboCount + 2, comboCount);
+
+        if (comboBurstObj == null) return;
+
+        // Place the combo burst popup directly at the exact merge world location
+        RectTransform comboRt = comboBurstObj.GetComponent<RectTransform>();
+        RectTransform parentRt = comboRt != null ? comboRt.parent as RectTransform : null;
+        Camera worldCam = Camera.main;
+        if (comboRt != null && parentRt != null && worldCam != null)
+        {
+            comboRt.anchorMin = new Vector2(0.5f, 0.5f);
+            comboRt.anchorMax = new Vector2(0.5f, 0.5f);
+            comboRt.pivot = new Vector2(0.5f, 0.5f);
+
+            Vector3 screenPos = worldCam.WorldToScreenPoint(worldPos + new Vector3(0f, 0.35f, 0f));
+            Canvas rootCanvas = GetComponentInParent<Canvas>();
+            Camera uiCam = (rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                ? rootCanvas.worldCamera
+                : null;
+
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRt, screenPos, uiCam, out Vector2 localPos))
+            {
+                Rect pRect = parentRt.rect;
+                localPos.x = Mathf.Clamp(localPos.x, pRect.xMin + 150f, pRect.xMax - 150f);
+                localPos.y = Mathf.Clamp(localPos.y, pRect.yMin + 280f, pRect.yMax - 360f);
+                comboRt.anchoredPosition = localPos;
+            }
+
+            comboRt.SetAsLastSibling();
+        }
 
         comboBurstObj.SetActive(true);
         if (comboBurstText != null)
@@ -149,7 +299,7 @@ public class GameplayHUDPanel : UIBasePanel
         }
 
         comboTween?.Kill();
-        comboBurstObj.transform.localScale = Vector3.one * 0.4f;
+        comboBurstObj.transform.localScale = Vector3.one * 0.35f;
         comboBurstObj.transform.localRotation = Quaternion.Euler(0, 0, -6f);
         comboTween = DOTween.Sequence()
             .Append(comboBurstObj.transform.DOScale(1.12f, 0.2f).SetEase(Ease.OutBack))
@@ -170,7 +320,17 @@ public class GameplayHUDPanel : UIBasePanel
         if (ballDropper == null) ballDropper = FindAnyObjectByType<BallDropper>();
 
         EnsurePowerUpHUD();
+        EnsureGameplayJellyBackdrop();
         RefreshAllHUD();
+    }
+
+    public override void OnHide()
+    {
+        base.OnHide();
+        if (gameplayMascotCanvas != null)
+        {
+            gameplayMascotCanvas.gameObject.SetActive(false);
+        }
     }
 
     public void RefreshAllHUD()

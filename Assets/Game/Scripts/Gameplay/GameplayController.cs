@@ -28,10 +28,24 @@ public class GameplayController : Singleton<GameplayController>
     [SerializeField] private int totalDropsUsed = 0;
     [SerializeField] private bool levelCompleted = false;
 
+    private struct ReviveBallRecord
+    {
+        public BallDataSO data;
+        public Vector3 position;
+        public bool isFrozen;
+        public bool isWildcard;
+    }
+
     private Coroutine outOfMovesCoroutine;
     private LevelDataSO runtimeFallbackLevel;
     private readonly Dictionary<int, int> craftedTierCounts = new Dictionary<int, int>();
+    private readonly Dictionary<int, int> reviveCraftedSnapshot = new Dictionary<int, int>();
+    private readonly List<ReviveBallRecord> reviveBallsSnapshot = new List<ReviveBallRecord>();
     private bool dailyRecordedThisRun = false;
+    private bool hasReviveSnapshot = false;
+    private int revivesUsedThisRun = 0;
+    private int reviveSavedScore = 0;
+    private int reviveSavedDropsUsed = 0;
 
     public int CurrentScore => currentScore;
     public int HighScore => highScore;
@@ -44,6 +58,7 @@ public class GameplayController : Singleton<GameplayController>
     public LevelRewardSummary LastRewardSummary { get; private set; }
     public bool LastRunWasDailyChallenge { get; private set; }
     public int LastDailyCoinsEarned { get; private set; }
+    public bool CanReviveThisRun => hasReviveSnapshot && revivesUsedThisRun == 0 && !LastRunWasDailyChallenge && levelData != null;
 
     public int GetCraftedCount(int tier)
     {
@@ -139,6 +154,7 @@ public class GameplayController : Singleton<GameplayController>
         HapticManager.EnsureInstance();
         DailyChallengeManager.EnsureInstance();
         MissionManager.EnsureInstance();
+        AdsManager.EnsureInstance();
     }
 
     public void SetGameplayVisible(bool visible)
@@ -640,6 +656,13 @@ public class GameplayController : Singleton<GameplayController>
         dailyRecordedThisRun = false;
         LastRunWasDailyChallenge = false;
         LastDailyCoinsEarned = 0;
+        hasReviveSnapshot = false;
+        revivesUsedThisRun = 0;
+        reviveBallsSnapshot.Clear();
+        if (blockManager != null)
+        {
+            blockManager.gameObject.SetActive(true);
+        }
 
         if (blockManager == null)
         {
@@ -696,10 +719,12 @@ public class GameplayController : Singleton<GameplayController>
     /// </summary>
     public virtual void EndSession()
     {
-        EndSessionInternal(resetScore: true);
+        hasReviveSnapshot = false;
+        reviveBallsSnapshot.Clear();
+        EndSessionInternal(resetScore: true, preserveBlocks: false);
     }
 
-    private void EndSessionInternal(bool resetScore)
+    private void EndSessionInternal(bool resetScore, bool preserveBlocks = false)
     {
         if (outOfMovesCoroutine != null)
         {
@@ -723,7 +748,15 @@ public class GameplayController : Singleton<GameplayController>
 
         if (blockManager != null)
         {
-            blockManager.ClearLevelBlocks();
+            if (preserveBlocks)
+            {
+                blockManager.gameObject.SetActive(false);
+            }
+            else
+            {
+                blockManager.gameObject.SetActive(true);
+                blockManager.ClearLevelBlocks();
+            }
         }
 
         isSessionActive = false;
@@ -764,11 +797,127 @@ public class GameplayController : Singleton<GameplayController>
             LastDailyCoinsEarned = 0;
         }
 
+        CaptureReviveSnapshot();
         int finalScore = currentScore;
-        EndSessionInternal(resetScore: false);
+        EndSessionInternal(resetScore: false, preserveBlocks: hasReviveSnapshot);
         if (GameManager.HasInstance)
         {
             GameManager.Instance.TriggerGameOver(finalScore);
         }
+    }
+
+    private void CaptureReviveSnapshot()
+    {
+        reviveBallsSnapshot.Clear();
+        reviveCraftedSnapshot.Clear();
+        hasReviveSnapshot = false;
+
+        if (LastRunWasDailyChallenge || revivesUsedThisRun > 0 || levelData == null) return;
+
+        reviveSavedScore = currentScore;
+        reviveSavedDropsUsed = totalDropsUsed;
+        foreach (var kv in craftedTierCounts)
+        {
+            reviveCraftedSnapshot[kv.Key] = kv.Value;
+        }
+
+        float cutoffY = (levelData.dangerLineY) - 0.65f;
+        var active = Ball.ActiveBalls;
+        for (int i = 0; i < active.Count; i++)
+        {
+            Ball b = active[i];
+            if (b == null || !b.IsDropped || b.IsMerging || b.Data == null) continue;
+            Vector3 center = b.GetWorldCenter();
+            if (center.y <= cutoffY)
+            {
+                reviveBallsSnapshot.Add(new ReviveBallRecord
+                {
+                    data = b.Data,
+                    position = center,
+                    isFrozen = b.IsFrozen,
+                    isWildcard = b.IsWildcard
+                });
+            }
+        }
+
+        hasReviveSnapshot = true;
+    }
+
+    /// <summary>
+    /// Restores the game session after watching a Rewarded Ad on Game Over,
+    /// keeping settled lower balls, score, and blocks while clearing overflow and granting +5 drops.
+    /// </summary>
+    public bool ReviveAfterAd()
+    {
+        if (!CanReviveThisRun) return false;
+
+        revivesUsedThisRun++;
+        hasReviveSnapshot = false;
+        isSessionActive = true;
+        levelCompleted = false;
+        currentScore = reviveSavedScore;
+        totalDropsUsed = reviveSavedDropsUsed;
+
+        craftedTierCounts.Clear();
+        foreach (var kv in reviveCraftedSnapshot)
+        {
+            craftedTierCounts[kv.Key] = kv.Value;
+        }
+
+        SetGameplayVisible(true);
+        if (blockManager != null)
+        {
+            blockManager.gameObject.SetActive(true);
+        }
+
+        if (levelData != null && levelData.gameMode == GameMode.Level)
+        {
+            remainingDrops = Mathf.Max(remainingDrops, 0) + 5;
+            GameEvents.OnRemainingDropsChanged?.Invoke(remainingDrops);
+        }
+
+        if (BallMergeManager.HasInstance)
+        {
+            for (int i = 0; i < reviveBallsSnapshot.Count; i++)
+            {
+                ReviveBallRecord rec = reviveBallsSnapshot[i];
+                if (rec.data == null) continue;
+                Ball restored = BallMergeManager.Instance.InstantiateBall(rec.data, rec.position);
+                if (restored != null)
+                {
+                    restored.Drop();
+                    if (rec.isFrozen) restored.SetFrozen(true);
+                    if (rec.isWildcard) restored.SetWildcard(true);
+                }
+            }
+        }
+        reviveBallsSnapshot.Clear();
+
+        if (dangerLine != null)
+        {
+            dangerLine.ResetTimer();
+            dangerLine.SetSessionActive(true);
+        }
+
+        if (dropper != null && levelData != null)
+        {
+            dropper.SetInputActive(true);
+            dropper.Setup(levelData);
+        }
+
+        GameEvents.OnScoreChanged?.Invoke(currentScore);
+        if (levelData != null && levelData.winCondition == LevelWinCondition.CraftRecipe)
+        {
+            GameEvents.OnRecipeProgressChanged?.Invoke();
+        }
+
+        if (GameManager.HasInstance)
+        {
+            GameManager.Instance.ChangeState(GameState.InGame);
+        }
+
+        GameEvents.OnPlaySFX?.Invoke("PowerUp");
+        GameEvents.OnShowToast?.Invoke("REVIVED! KEEP MERGING!");
+        return true;
     }
 }

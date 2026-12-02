@@ -43,6 +43,8 @@ public class DailyRewardPanel : UIBasePanel
     [SerializeField] private Button closeButton;
 
     private bool isSpinning = false;
+    private Button adSpinButton;
+    private TMP_Text adSpinButtonText;
 
     // Matches SpinWheel_6Slice.png clockwise from top:
     // 0: Purple (100), 60: Cyan (150), 120: Green (200), 180: Coral (50), 240: Orange (500), 300: Gold Stars (1,000!)
@@ -124,17 +126,92 @@ public class DailyRewardPanel : UIBasePanel
         RefreshSevenDayCards(currentStreak, nextStreakDay, canClaimStreak);
 
         bool canFreeSpin = PlayerDataManager.Instance.CanFreeSpin();
+        EnsureAdSpinButton();
+
         if (spinButtonText != null)
         {
             spinButtonText.text = canFreeSpin ? "FREE SPIN!" : "SPIN (100)";
+        }
+
+        if (spinButton != null && spinButton.transform is RectTransform srt)
+        {
+            srt.anchoredPosition = canFreeSpin ? new Vector2(0f, -295f) : new Vector2(-145f, -295f);
+            srt.sizeDelta = canFreeSpin ? new Vector2(490f, 114f) : new Vector2(255f, 102f);
+        }
+
+        if (adSpinButton != null)
+        {
+            adSpinButton.gameObject.SetActive(!canFreeSpin);
+            adSpinButton.interactable = !isSpinning;
         }
 
         if (statusText != null)
         {
             statusText.text = canFreeSpin
                 ? "Daily Free Spin & Login Reward Ready!"
-                : "Extra Spins Available for 100 Coins!";
+                : "Watch Ad for a Free Spin or use 100 Coins!";
         }
+    }
+
+    private void EnsureAdSpinButton()
+    {
+        if (adSpinButton != null || spinButton == null) return;
+
+        Transform parent = spinButton.transform.parent;
+        Transform existing = parent.Find("FreeAdSpinButton");
+        if (existing != null)
+        {
+            adSpinButton = existing.GetComponent<Button>();
+            adSpinButtonText = existing.GetComponentInChildren<TMP_Text>(true);
+            return;
+        }
+
+        GameObject go = Instantiate(spinButton.gameObject, parent, false);
+        go.name = "FreeAdSpinButton";
+        if (go.transform is RectTransform rt)
+        {
+            rt.anchoredPosition = new Vector2(145f, -295f);
+            rt.sizeDelta = new Vector2(275f, 102f);
+        }
+
+        adSpinButton = go.GetComponent<Button>();
+        adSpinButton.onClick.RemoveAllListeners();
+        adSpinButton.onClick.AddListener(OnFreeAdSpinClicked);
+
+        Image img = go.GetComponent<Image>();
+        Sprite greenCapsule = Resources.Load<Sprite>("BallMerge/UI/Btn_Capsule_Green");
+        if (img != null)
+        {
+            if (greenCapsule != null)
+            {
+                img.sprite = greenCapsule;
+                img.color = Color.white;
+            }
+            else
+            {
+                img.color = new Color(0.18f, 0.78f, 0.38f, 1f);
+            }
+        }
+
+        adSpinButtonText = go.GetComponentInChildren<TMP_Text>(true);
+        if (adSpinButtonText != null)
+        {
+            adSpinButtonText.fontSize = 30f;
+            adSpinButtonText.text = "FREE (AD)";
+        }
+    }
+
+    private void OnFreeAdSpinClicked()
+    {
+        if (isSpinning) return;
+        GameEvents.OnPlaySFX?.Invoke("Click");
+        AdsManager.EnsureInstance().ShowRewarded(AdPlacement.DailyExtraSpin, () =>
+        {
+            if (!isSpinning)
+            {
+                StartCoroutine(SpinWheelRoutine());
+            }
+        });
     }
 
     private void RefreshSevenDayCards(int currentStreak, int nextStreakDay, bool canClaimToday)
@@ -227,6 +304,7 @@ public class DailyRewardPanel : UIBasePanel
     {
         isSpinning = true;
         if (spinButton != null) spinButton.interactable = false;
+        if (adSpinButton != null) adSpinButton.interactable = false;
 
         int selectedIndex = Random.Range(0, segments.Length);
         SpinSegment winningSegment = segments[selectedIndex];

@@ -15,8 +15,8 @@ namespace GeometryBoxMaze
         [Header("Physics Tuning")]
         [SerializeField] private float accelerationStrength = 48f;
         [SerializeField] private float maxSpeed = 18.5f;
-        [SerializeField] private float linearDrag = 1.15f;
-        [SerializeField] private float rollingResistance = 0.65f;
+        [SerializeField] private float linearDrag = 1.05f;
+        [SerializeField] private float rollingResistance = 0.22f;
 
         [Header("Visuals")]
         [SerializeField] private Transform shadowTransform;
@@ -300,14 +300,19 @@ namespace GeometryBoxMaze
                 rb.AddForce(totalForce, ForceMode2D.Force);
             }
 
-            // Realistic subtle tray surface rolling friction so tiny tilts creep gently & full rests settle cleanly
+            // Gentle surface rolling friction that yields during slight tilts while letting centered rests settle cleanly
             Vector2 vel = rb.linearVelocity;
             float speed = vel.magnitude;
-            if (speed > 0.08f)
+            if (speed > 0.05f)
             {
-                rb.AddForce(-(vel / speed) * (rollingResistance * frameDragMult), ForceMode2D.Force);
+                float activeResistance = rollingResistance * frameDragMult;
+                if (tilt.sqrMagnitude > 0.002f)
+                {
+                    activeResistance *= 0.45f;
+                }
+                rb.AddForce(-(vel / speed) * activeResistance, ForceMode2D.Force);
             }
-            else if (totalForce.sqrMagnitude < 0.04f)
+            else if (totalForce.sqrMagnitude < 0.015f)
             {
                 rb.linearVelocity = Vector2.zero;
             }

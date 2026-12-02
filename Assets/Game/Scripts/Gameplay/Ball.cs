@@ -47,6 +47,11 @@ public class Ball : MonoBehaviour
     private float nextExpressionCheckTime = 0f;
     private bool isMergeHighlighted = false;
     private bool isHammerHighlighted = false;
+    private Tween spawnGrowTween;
+    private float mergeReadyTime = -1f;
+
+    private TrailRenderer trailRenderer;
+    private static Material s_trailMaterial;
 
     public int BallId => ballId;
     public BallDataSO Data => ballData;
@@ -67,6 +72,8 @@ public class Ball : MonoBehaviour
 
     private void OnDisable()
     {
+        spawnGrowTween?.Kill();
+        spawnGrowTween = null;
         activeBalls.Remove(this);
     }
 
@@ -225,6 +232,9 @@ public class Ball : MonoBehaviour
     public void Initialize(BallDataSO data)
     {
         ballData = data;
+        spawnGrowTween?.Kill();
+        spawnGrowTween = null;
+        mergeReadyTime = -1f;
         isMerging = false;
         isDropped = false;
         isWildcard = false;
@@ -327,6 +337,8 @@ public class Ball : MonoBehaviour
         }
 
         HoldInDropper(transform.position);
+        EnsureTrailRenderer();
+        ConfigureTrailAppearance();
     }
 
     /// <summary>
@@ -336,6 +348,11 @@ public class Ball : MonoBehaviour
     {
         isDropped = false;
         transform.position = position;
+        if (trailRenderer != null)
+        {
+            trailRenderer.emitting = false;
+            trailRenderer.Clear();
+        }
 
         if (allRigidbodies != null && allRigidbodies.Length > 0)
         {
@@ -379,6 +396,14 @@ public class Ball : MonoBehaviour
             rb.bodyType = RigidbodyType2D.Dynamic;
             rb.gravityScale = 2f;
         }
+
+        EnsureTrailRenderer();
+        ConfigureTrailAppearance();
+        if (trailRenderer != null)
+        {
+            trailRenderer.Clear();
+            trailRenderer.emitting = true;
+        }
     }
 
     public void TriggerJellyPopImpulse(float strength = 1f)
@@ -403,9 +428,71 @@ public class Ball : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Smoothly grows a newly merged ball from a small seed scale up to its full tier scale
+    /// while keeping soft-body SpringJoint2D distances in sync so physics stay stable.
+    /// </summary>
+    public void PlayMergeSpawnGrow(float startFactor = 0.24f, float duration = 0.28f)
+    {
+        spawnGrowTween?.Kill();
+        float targetScale = GetTargetScale(ballData);
+        if (targetScale <= 0f) return;
+
+        startFactor = Mathf.Clamp(startFactor, 0.15f, 0.8f);
+        mergeReadyTime = Time.time + Mathf.Min(0.14f, duration * 0.45f);
+
+        ApplyUniformSpawnScale(targetScale * startFactor);
+
+        float factor = startFactor;
+        spawnGrowTween = DOTween.To(() => factor, v =>
+            {
+                factor = v;
+                if (!isMerging)
+                {
+                    ApplyUniformSpawnScale(targetScale * factor);
+                }
+            }, 1f, Mathf.Max(0.12f, duration))
+            .SetEase(Ease.OutBack, 1.45f)
+            .SetLink(gameObject)
+            .OnComplete(() =>
+            {
+                spawnGrowTween = null;
+                if (!isMerging)
+                {
+                    ApplyUniformSpawnScale(targetScale);
+                    if (isSoftBodyRig)
+                    {
+                        TriggerJellyPopImpulse(0.45f);
+                    }
+                }
+            });
+    }
+
+    private void ApplyUniformSpawnScale(float worldScale)
+    {
+        float safeScale = Mathf.Max(0.01f, worldScale);
+        transform.localScale = Vector3.one * safeScale;
+
+        if (isSoftBodyRig && allSpringJoints != null && unscaledSpringDistances != null)
+        {
+            for (int i = 0; i < allSpringJoints.Length && i < unscaledSpringDistances.Length; i++)
+            {
+                SpringJoint2D sj = allSpringJoints[i];
+                if (sj == null) continue;
+                sj.distance = Mathf.Max(0.004f, unscaledSpringDistances[i] * safeScale);
+            }
+        }
+    }
+
     public void MarkAsMerging()
     {
         isMerging = true;
+        spawnGrowTween?.Kill();
+        spawnGrowTween = null;
+        if (trailRenderer != null)
+        {
+            trailRenderer.emitting = false;
+        }
 
         if (simpleFace != null) simpleFace.gameObject.SetActive(false);
         if (matchFace != null) matchFace.gameObject.SetActive(true);
@@ -485,6 +572,11 @@ public class Ball : MonoBehaviour
     }
 
     private void OnCollisionEnter2D(Collision2D collision)
+    {
+        HandleCollision2D(collision);
+    }
+
+    private void OnCollisionStay2D(Collision2D collision)
     {
         HandleCollision2D(collision);
     }
@@ -699,6 +791,107 @@ public class Ball : MonoBehaviour
         return (isSoftBodyRig && rb != null) ? rb.transform : transform;
     }
 
+    private void EnsureTrailRenderer()
+    {
+        if (trailRenderer != null) return;
+
+        Transform parentTf = GetCenterAttachmentTransform();
+        GameObject trailObj = new GameObject("BallMotionTrail");
+        trailObj.transform.SetParent(parentTf, false);
+        trailObj.transform.localPosition = new Vector3(0f, 0f, 0.05f);
+
+        trailRenderer = trailObj.AddComponent<TrailRenderer>();
+        trailRenderer.sharedMaterial = GetOrCreateTrailMaterial();
+        trailRenderer.sortingOrder = 6;
+        trailRenderer.time = 0.30f;
+        trailRenderer.minVertexDistance = 0.03f;
+        trailRenderer.numCornerVertices = 6;
+        trailRenderer.numCapVertices = 6;
+        trailRenderer.autodestruct = false;
+        trailRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        trailRenderer.receiveShadows = false;
+        trailRenderer.widthCurve = new AnimationCurve(
+            new Keyframe(0f, 1.0f),
+            new Keyframe(0.35f, 0.62f),
+            new Keyframe(0.75f, 0.22f),
+            new Keyframe(1f, 0f)
+        );
+        trailRenderer.emitting = false;
+    }
+
+    private void ConfigureTrailAppearance()
+    {
+        if (trailRenderer == null) return;
+
+        float radius = ballData != null ? ballData.radius : 0.4f;
+        trailRenderer.widthMultiplier = Mathf.Clamp(radius * 1.15f, 0.24f, 1.48f);
+
+        Color baseCol = isWildcard
+            ? Color.HSVToRGB(Mathf.Repeat(Time.time * 0.75f, 1f), 0.9f, 1f)
+            : (ballData != null ? ballData.ballColor : new Color(0.35f, 0.9f, 1f));
+
+        Color headCol = Color.Lerp(baseCol, Color.white, 0.32f);
+
+        Gradient grad = new Gradient();
+        grad.SetKeys(
+            new[]
+            {
+                new GradientColorKey(headCol, 0.0f),
+                new GradientColorKey(baseCol, 0.35f),
+                new GradientColorKey(baseCol, 1.0f)
+            },
+            new[]
+            {
+                new GradientAlphaKey(0.68f, 0.0f),
+                new GradientAlphaKey(0.42f, 0.35f),
+                new GradientAlphaKey(0.0f, 1.0f)
+            }
+        );
+        trailRenderer.colorGradient = grad;
+    }
+
+    private static Material GetOrCreateTrailMaterial()
+    {
+        if (s_trailMaterial != null) return s_trailMaterial;
+
+        const int w = 32;
+        const int h = 32;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            hideFlags = HideFlags.DontSave
+        };
+
+        for (int y = 0; y < h; y++)
+        {
+            float v = (y + 0.5f) / h;
+            float edgeFade = Mathf.Sin(v * Mathf.PI);
+            edgeFade = edgeFade * edgeFade * edgeFade;
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w;
+                float uFade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u * 2.5f));
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, edgeFade * uFade));
+            }
+        }
+        tex.Apply();
+
+        Shader trailShader = Resources.Load<Shader>("BallMerge/Shaders/Particle_SoftAdditiveGlow");
+        if (trailShader == null) trailShader = Shader.Find("BallMerge/Particles/SoftAdditiveGlow");
+        if (trailShader == null) trailShader = Shader.Find("Sprites/Default");
+        s_trailMaterial = new Material(trailShader)
+        {
+            mainTexture = tex,
+            hideFlags = HideFlags.DontSave
+        };
+        if (s_trailMaterial.HasProperty("_GlowBoost"))
+        {
+            s_trailMaterial.SetFloat("_GlowBoost", 1.25f);
+        }
+        return s_trailMaterial;
+    }
+
     private void EnsureHighlightRing()
     {
         if (highlightRingRenderer != null) return;
@@ -762,6 +955,7 @@ public class Ball : MonoBehaviour
             float hue = Mathf.Repeat(Time.time * 0.75f, 1f);
             Color rainbow = Color.HSVToRGB(hue, 0.82f, 1f);
             spriteRenderer.color = rainbow;
+            if (trailRenderer != null) ConfigureTrailAppearance();
             if (wildcardBadgeObj != null)
             {
                 wildcardBadgeObj.transform.Rotate(0f, 0f, 95f * Time.deltaTime);
@@ -799,10 +993,10 @@ public class Ball : MonoBehaviour
 
     public void HandleCollision2D(Collision2D collision)
     {
-        if (!isDropped || isMerging) return;
+        if (!isDropped || isMerging || Time.time < mergeReadyTime) return;
 
         Ball otherBall = collision.gameObject.GetComponentInParent<Ball>();
-        if (otherBall == null || otherBall == this || !otherBall.IsDropped || otherBall.IsMerging) return;
+        if (otherBall == null || otherBall == this || !otherBall.IsDropped || otherBall.IsMerging || Time.time < otherBall.mergeReadyTime) return;
 
         // Wildcard / Rainbow ball merges with ANY tier ball and upgrades it +1 tier
         if (this.isWildcard || otherBall.IsWildcard)

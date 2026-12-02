@@ -43,6 +43,13 @@ Shader "BallMerge/UI/CosmicJellyWobble"
         _HappySmile ("Happy Tongue/Blush (0..1)", Range(0.0, 1.0)) = 0.0
         _WhiskerFlex ("Whisker Flex Offset", Range(-0.025, 0.025)) = 0.0
 
+        [Header(Expressive Pose and Wave)]
+        _JellyWaveAmp ("Dance Jelly Wave Amp (px)", Float) = 0.0
+        _JellyWaveFreq ("Dance Jelly Wave Speed", Float) = 7.0
+        _MouthOpen ("Open Yawn or Cheer Mouth (0..1)", Range(0.0, 1.0)) = 0.0
+        _SleepyDroop ("Sleepy Eyelid Droop (0..1)", Range(0.0, 1.0)) = 0.0
+        _EyeSparkle ("Starry Eye Highlight (0..1)", Range(0.0, 1.0)) = 0.0
+
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
         _StencilOp ("Stencil Operation", Float) = 0
@@ -152,6 +159,11 @@ Shader "BallMerge/UI/CosmicJellyWobble"
             float _BlinkR;
             float _HappySmile;
             float _WhiskerFlex;
+            float _JellyWaveAmp;
+            float _JellyWaveFreq;
+            float _MouthOpen;
+            float _SleepyDroop;
+            float _EyeSparkle;
 
             // Signed distance to a smooth rounded-cap circular arc centered at origin around +Y
             float sdArc(float2 p, float2 sca, float2 scb, float ra, float rb)
@@ -231,6 +243,11 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                     float swayCurve = pow(heightFactor, 1.38);
                     pos.x += _SwayLean * swayCurve;
                     pos.y += -abs(_SwayLean) * 0.09 * swayCurve;
+
+                    // Fluid S-wave body dance ripple (paws stay pinned, upper spine & ears groove smoothly!)
+                    float wavePhase = uv.y * 5.4 - t * _JellyWaveFreq;
+                    pos.x += sin(wavePhase) * _JellyWaveAmp * heightFactor;
+                    pos.y += cos(wavePhase * 0.85) * (_JellyWaveAmp * 0.22) * heightFactor;
 
                     // Independent vertex ear perks centered cleanly at measured ear UVs (0.280, 0.90) & (0.702, 0.90)
                     float2 dEarL = (uv - float2(0.280, 0.895)) / float2(0.14, 0.16);
@@ -325,7 +342,7 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                 float aU = tex2D(_MainTex, saturate(sampleUV + float2(0, px.y))).a;
                 float rimMask = saturate(1.0 - min(min(aL, aR), min(aD, aU))) * bodyInterior;
 
-                // Soap-bubble cyan <-> magenta rim shimmer travelling around silhouette
+                // Steady soap-bubble cyan <-> violet rim shimmer travelling around silhouette
                 float rimShift = 0.5 + 0.5 * sin(atan2(sampleUV.y - 0.48, sampleUV.x - 0.49) * 2.0 + t * 0.85);
                 fixed3 iridRim = lerp(_AuroraColor.rgb, _RimGlowColor.rgb, rimShift);
                 col += iridRim * (rimMask * _RimStrength);
@@ -334,7 +351,7 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                 float starTwinkle = 0.5 + 0.5 * sin(t * 2.4 + sampleUV.x * 16.0 + sampleUV.y * 19.0);
                 col += fixed3(1.0, 0.94, 0.68) * (sparkleZone * pow(starTwinkle, 3.0) * _SparkleStrength * 0.65);
 
-                // Bioluminescent touch bloom around tap point
+                // Bioluminescent touch bloom around tap/merge point
                 float bloom = exp(-pokeDist * pokeDist * 24.0) * _PokeGlow * bodyInterior;
                 col += lerp(_AuroraColor.rgb, fixed3(1.0, 0.92, 0.62), 0.35) * (bloom * 0.62);
 
@@ -369,9 +386,45 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                     float circleL = (1.0 - smoothstep(0.0230, 0.0265, length(sqL))) * smoothstep(0.0, 0.35, openL);
                     float circleR = (1.0 - smoothstep(0.0230, 0.0265, length(sqR))) * smoothstep(0.0, 0.35, openR);
 
-                    // Twin white specular eye catchlights
+                    // Twin white specular eye catchlights + optional excited star sparkle
                     float catchL = (1.0 - smoothstep(0.0050, 0.0082, length(pEyeL - float2(-0.007, 0.008) - gaze * 0.25))) * circleL;
                     float catchR = (1.0 - smoothstep(0.0050, 0.0082, length(pEyeR - float2(-0.007, 0.008) - gaze * 0.25))) * circleR;
+
+                    // Cozy half-lidded eyelid droop for Sleepy Yawn / relaxed purr states
+                    float sleepyLidMask = 0.0;
+                    if (_SleepyDroop > 0.01)
+                    {
+                        float lidBaseY = lerp(0.032, -0.003, saturate(_SleepyDroop));
+                        float lidLineL = lidBaseY - (pEyeL.x * pEyeL.x) * 8.5;
+                        float lidLineR = lidBaseY - (pEyeR.x * pEyeR.x) * 8.5;
+                        float lidCutL = smoothstep(lidLineL + 0.0025, lidLineL - 0.0035, pEyeL.y);
+                        float lidCutR = smoothstep(lidLineR + 0.0025, lidLineR - 0.0035, pEyeR.y);
+                        float lidWeight = saturate(_SleepyDroop * 1.45);
+                        circleL *= lerp(1.0, lidCutL, lidWeight);
+                        circleR *= lerp(1.0, lidCutR, lidWeight);
+                        catchL *= lerp(1.0, lidCutL, lidWeight);
+                        catchR *= lerp(1.0, lidCutR, lidWeight);
+
+                        float dLidL = abs(pEyeL.y - lidLineL) + max(0.0, abs(pEyeL.x) - 0.024) * 1.6;
+                        float dLidR = abs(pEyeR.y - lidLineR) + max(0.0, abs(pEyeR.x) - 0.024) * 1.6;
+                        float sleepyShow = smoothstep(0.06, 0.35, _SleepyDroop);
+                        sleepyLidMask = max(
+                            (1.0 - smoothstep(0.0040, 0.0066, dLidL)) * smoothstep(0.0, 0.35, openL),
+                            (1.0 - smoothstep(0.0040, 0.0066, dLidR)) * smoothstep(0.0, 0.35, openR)
+                        ) * sleepyShow;
+                    }
+
+                    // Starry diamond anime glint inside open eyes when excited or popping peekaboo
+                    float starGlintL = 0.0;
+                    float starGlintR = 0.0;
+                    if (_EyeSparkle > 0.03)
+                    {
+                        float2 spL = abs(pEyeL - float2(0.0055, -0.0055));
+                        float2 spR = abs(pEyeR - float2(0.0055, -0.0055));
+                        float sparklePulse = 0.78 + 0.22 * sin(t * 14.0);
+                        starGlintL = (1.0 - smoothstep(0.026, 0.035, pow(spL.x + 1e-5, 0.65) + pow(spL.y + 1e-5, 0.65))) * circleL * _EyeSparkle * sparklePulse;
+                        starGlintR = (1.0 - smoothstep(0.026, 0.035, pow(spR.x + 1e-5, 0.65) + pow(spR.y + 1e-5, 0.65))) * circleR * _EyeSparkle * sparklePulse;
+                    }
 
                     // Curved happy ^ wink arcs fading smoothly in when blink > 0.35 (sca = cos,sin identity)
                     float2 winkSca = float2(1.0, 0.0);
@@ -383,27 +436,42 @@ Shader "BallMerge/UI/CosmicJellyWobble"
 
                     float finalEyeL = max(circleL, arcL * showWinkL);
                     float finalEyeR = max(circleR, arcR * showWinkR);
-                    float eyesMask = max(finalEyeL, finalEyeR);
+                    float eyesMask = max(max(finalEyeL, finalEyeR), sleepyLidMask);
 
                     // Cute pink tongue peek below center of :3 when happy/celebrating/poked
-                    if (_HappySmile > 0.05)
+                    float tongueShow = _HappySmile * saturate(1.0 - _MouthOpen * 0.9);
+                    if (tongueShow > 0.05)
                     {
-                        float2 tPt = (sampleUV - float2(centerX, 0.630 - _HappySmile * 0.007)) * float2(0.9536, 1.0);
-                        tPt /= float2(0.018 * (0.4 + 0.6 * _HappySmile), 0.022 * _HappySmile);
-                        float tongue = (1.0 - smoothstep(0.75, 1.02, length(tPt))) * step(tPt.y, 0.25) * _HappySmile;
+                        float2 tPt = (sampleUV - float2(centerX, 0.630 - tongueShow * 0.007)) * float2(0.9536, 1.0);
+                        tPt /= float2(0.018 * (0.4 + 0.6 * tongueShow), 0.022 * tongueShow);
+                        float tongue = (1.0 - smoothstep(0.75, 1.02, length(tPt))) * step(tPt.y, 0.25) * tongueShow;
                         col = lerp(col, fixed3(1.0, 0.44, 0.56), tongue * 0.92);
                         // Delicate dark border around peeking tongue
-                        float tongueRim = (smoothstep(0.72, 0.90, length(tPt)) - smoothstep(0.96, 1.15, length(tPt))) * step(tPt.y, 0.2) * _HappySmile;
+                        float tongueRim = (smoothstep(0.72, 0.90, length(tPt)) - smoothstep(0.96, 1.15, length(tPt))) * step(tPt.y, 0.2) * tongueShow;
                         faceInkMask = max(faceInkMask, tongueRim * 0.85);
                     }
 
-                    // Classic Pusheen ':3' double U-lobe smile via analytic IQ sdArc (ZERO loops!)
+                    // Open rounded "O" mouth for Yawns, Peekaboo surprises, and Cheers
+                    if (_MouthOpen > 0.03)
+                    {
+                        float2 mOpenPt = (sampleUV - float2(centerX, 0.629 - _MouthOpen * 0.004)) * float2(0.9536, 1.0);
+                        mOpenPt /= float2(lerp(0.012, 0.024, _MouthOpen), max(0.006, 0.030 * _MouthOpen));
+                        float dOpenOval = length(mOpenPt);
+                        float openFade = smoothstep(0.04, 0.22, _MouthOpen);
+                        float openFill = (1.0 - smoothstep(0.84, 1.0, dOpenOval)) * openFade;
+                        float openRim = (1.0 - smoothstep(0.0, 0.26, abs(dOpenOval - 0.94))) * openFade;
+                        fixed3 mouthInner = lerp(fixed3(0.74, 0.20, 0.32), fixed3(1.0, 0.54, 0.64), smoothstep(0.25, -0.75, mOpenPt.y));
+                        col = lerp(col, mouthInner, openFill * 0.96);
+                        faceInkMask = max(faceInkMask, openRim);
+                    }
+
+                    // Classic Pusheen ':3' double U-lobe smile via analytic IQ sdArc (fades smoothly into open mouth when yawning/cheering)
                     float2 mouthLocal = float2(abs(sampleUV.x - centerX) * 0.9536, sampleUV.y - 0.646);
                     // Rotate downward around -Y with slight cheeky outward tilt (sca = cos,sin)
                     float2 mSca = float2(cos(0.06), sin(0.06));
                     float2 mScb = float2(sin(1.66), cos(1.66));
                     float dMouth = sdArc(float2(mouthLocal.x - 0.023, -(mouthLocal.y - 0.006)), mSca, mScb, 0.023, 0.0);
-                    float mouthMask = 1.0 - smoothstep(0.0052, 0.0076, dMouth);
+                    float mouthMask = (1.0 - smoothstep(0.0052, 0.0076, dMouth)) * saturate(1.0 - _MouthOpen * 1.35);
 
                     // Symmetrical cheek whiskers flexing softly with taps/ears
                     float2 wP = float2(abs(sampleUV.x - centerX) * 0.9536, sampleUV.y);
@@ -414,8 +482,10 @@ Shader "BallMerge/UI/CosmicJellyWobble"
 
                     faceInkMask = max(faceInkMask, max(eyesMask, max(mouthMask, whiskerAlpha)));
                     col = lerp(col, inkCol, faceInkMask);
-                    // Glossy catchlights on top of button eyes
-                    col = lerp(col, fixed3(1.0, 0.99, 0.95), max(catchL, catchR) * (1.0 - showWinkL * step(sampleUV.x, centerX)) * (1.0 - showWinkR * step(centerX, sampleUV.x)));
+                    // Glossy catchlights + starry glints on top of button eyes
+                    float eyeHighlightL = max(catchL, starGlintL) * (1.0 - showWinkL * step(sampleUV.x, centerX));
+                    float eyeHighlightR = max(catchR, starGlintR) * (1.0 - showWinkR * step(centerX, sampleUV.x));
+                    col = lerp(col, fixed3(1.0, 0.99, 0.95), saturate(max(eyeHighlightL, eyeHighlightR)));
                 }
 
                 // ------------------------------------------------------------------

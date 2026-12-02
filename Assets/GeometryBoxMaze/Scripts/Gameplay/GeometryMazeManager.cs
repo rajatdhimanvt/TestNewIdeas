@@ -249,7 +249,7 @@ namespace GeometryBoxMaze
             if (tiltInput != null)
             {
                 tiltInput.ResetInputState();
-                tiltInput.PrepareGameplayAutoCalibrationOnce();
+                tiltInput.BeginAutoCenterCalibration();
             }
 
             if (boardBuilder != null)
@@ -444,6 +444,11 @@ namespace GeometryBoxMaze
             if (currentState != GameState.Paused) return;
             GeometryMazeAudio.PlayClick();
             Time.timeScale = 1f;
+            if (tiltInput != null)
+            {
+                tiltInput.ResetInputState();
+                tiltInput.BeginAutoCenterCalibration();
+            }
             SetState(GameState.Playing);
         }
 

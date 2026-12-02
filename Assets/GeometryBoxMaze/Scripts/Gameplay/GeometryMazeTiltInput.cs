@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -5,35 +6,57 @@ using UnityEngine.InputSystem;
 namespace GeometryBoxMaze
 {
     /// <summary>
-    /// Reads Android/iOS accelerometer tilt (via both legacy Input.acceleration and InputSystem
-    /// 60Hz Accelerometer/GravitySensor) with auto-calibration on first sample, comfort calibration,
-    /// focus-resume sensor re-enabling, plus Unity Editor Keyboard & Touchscreen drag fallback.
+    /// Reads mobile Gyroscope-fused gravity (Input.gyro.gravity / GravitySensor) with automatic
+    /// accelerometer fallback, orthonormal 3D relative-tilt math around the player's current
+    /// centered holding pose, tap-settled auto-centering, and Editor Keyboard / Drag fallback.
     /// </summary>
     public class GeometryMazeTiltInput : MonoBehaviour
     {
-        private const string PREF_SENSITIVITY = "GeometryMaze_TiltSensitivity";
-        private const float DEFAULT_SENSITIVITY = 1.12f;
+        private enum CalibrationState
+        {
+            Idle,
+            WaitTapSettle,
+            SamplingSteady,
+            Calibrated
+        }
 
         [Header("Tilt Tuning")]
-        [SerializeField] private float maxTiltDegrees = 38f;
-        [SerializeField] private float deadZone = 0.022f;
-        [SerializeField] private float smoothingSpeed = 20f;
-        [SerializeField] private float responseExponent = 1.42f;
+        [SerializeField] private float maxTiltDegrees = 20f;
+        [SerializeField] private float deadZone = 0.03f;
+        [SerializeField] private float smoothingSpeed = 24f;
+        [SerializeField] private float responseExponent = 0.92f;
         [SerializeField] private float keyboardRampSpeed = 7.5f;
 
-        private Vector3 neutralAccel = new Vector3(0f, -0.45f, -0.89f); // ~27 deg comfortable handheld angle
-        private bool hasInitialNeutralSample;
-        private bool allowAutoNeutralCapture;
-        private bool hasCalibratedInGameplay;
+        private Vector3 neutralGravity = new Vector3(0f, -0.45f, -0.89f).normalized;
+        private Vector3 neutralRight = Vector3.right;
+        private Vector3 neutralUp = new Vector3(0f, 0.89f, -0.45f).normalized;
+
+        private CalibrationState calibrationState = CalibrationState.Idle;
+        private float calibTimer;
+        private float waitSettleDuration = 0.08f;
+        private float maxCalibDuration = 0.42f;
+        private Vector3 calibSum;
+        private int calibSampleCount;
+        private Vector3 lastCalibSample;
+        private bool hasLastCalibSample;
+
+        private Vector3 smoothedAccelFallback;
+        private bool hasSmoothedAccelFallback;
+        private bool hasLostFocus;
+
         private Vector2 filteredTilt;
         private Vector2 keyboardTilt;
         private Vector2 dragTilt;
         private Vector2 dragStartScreenPos;
         private bool isDraggingTilt;
-        private float sensitivity = DEFAULT_SENSITIVITY;
+        private float sensitivity = GeometryMazeRuntimeTuning.DEFAULT_SENSITIVITY;
+
+        private PointerEventData cachedPointerData;
+        private readonly List<RaycastResult> uiRaycastHits = new List<RaycastResult>(8);
 
         public Vector2 CurrentTilt => filteredTilt;
         public Vector3 LastRawAcceleration { get; private set; }
+        public bool IsCalibrating => calibrationState == CalibrationState.WaitTapSettle || calibrationState == CalibrationState.SamplingSteady;
         public float Sensitivity
         {
             get => GeometryMazeRuntimeTuning.TiltSensitivity;
@@ -49,13 +72,14 @@ namespace GeometryBoxMaze
         private void Awake()
         {
             ApplyLiveTuning();
+            RebuildNeutralBasis();
         }
 
         private void OnEnable()
         {
             GeometryMazeRuntimeTuning.OnTuningChanged += ApplyLiveTuning;
             ApplyLiveTuning();
-            EnsureMobileSensorsEnabled(forceToggleGyro: true);
+            EnsureMobileSensorsEnabled(forceToggleGyro: false);
         }
 
         private void OnDisable()
@@ -74,22 +98,53 @@ namespace GeometryBoxMaze
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (hasFocus)
+            if (!hasFocus)
             {
-                // Android sensors often freeze on resume unless re-enabled explicitly
+                hasLostFocus = true;
+                return;
+            }
+
+            if (hasLostFocus)
+            {
+                hasLostFocus = false;
                 EnsureMobileSensorsEnabled(forceToggleGyro: true);
+                BeginAutoCenterCalibration();
+            }
+            else
+            {
+                EnsureMobileSensorsEnabled(forceToggleGyro: false);
+            }
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus)
+            {
+                hasLostFocus = true;
+                return;
+            }
+
+            if (hasLostFocus)
+            {
+                hasLostFocus = false;
+                EnsureMobileSensorsEnabled(forceToggleGyro: true);
+                BeginAutoCenterCalibration();
             }
         }
 
         private void EnsureMobileSensorsEnabled(bool forceToggleGyro)
         {
-            if (Accelerometer.current != null)
+            if (SystemInfo.supportsGyroscope)
             {
-                if (!Accelerometer.current.enabled)
+                if (forceToggleGyro)
                 {
-                    InputSystem.EnableDevice(Accelerometer.current);
+                    Input.gyro.enabled = false;
                 }
-                Accelerometer.current.samplingFrequency = 60f;
+                if (!Input.gyro.enabled)
+                {
+                    Input.gyro.enabled = true;
+                }
+                Input.gyro.updateInterval = 1f / 60f;
             }
 
             if (GravitySensor.current != null)
@@ -101,46 +156,61 @@ namespace GeometryBoxMaze
                 GravitySensor.current.samplingFrequency = 60f;
             }
 
-            if (Application.isMobilePlatform && SystemInfo.supportsGyroscope)
+            if (Accelerometer.current != null)
             {
-                if (forceToggleGyro)
+                if (!Accelerometer.current.enabled)
                 {
-                    Input.gyro.enabled = false;
+                    InputSystem.EnableDevice(Accelerometer.current);
                 }
-                if (!Input.gyro.enabled)
+                Accelerometer.current.samplingFrequency = 60f;
+            }
+
+            if (UnityEngine.InputSystem.Gyroscope.current != null)
+            {
+                if (!UnityEngine.InputSystem.Gyroscope.current.enabled)
                 {
-                    Input.gyro.enabled = true;
+                    InputSystem.EnableDevice(UnityEngine.InputSystem.Gyroscope.current);
                 }
+                UnityEngine.InputSystem.Gyroscope.current.samplingFrequency = 60f;
             }
         }
 
         /// <summary>
-        /// Captures the player's current comfortable phone holding angle as zero-tilt neutral.
+        /// Captures the player's current steady phone holding pose as exact (0, 0) center
+        /// after a brief tap-vibration settle window.
         /// </summary>
         public void CalibrateNeutral()
         {
-            if (TryReadRawAcceleration(out Vector3 raw) && raw.sqrMagnitude > 0.05f)
-            {
-                neutralAccel = raw.normalized;
-                hasInitialNeutralSample = true;
-                hasCalibratedInGameplay = true;
-            }
-            else
-            {
-                neutralAccel = new Vector3(0f, -0.45f, -0.89f);
-            }
-            filteredTilt = Vector2.zero;
-            keyboardTilt = Vector2.zero;
-            dragTilt = Vector2.zero;
+            StartCalibrationWindow(tapSettleDelay: 0.07f, maxDuration: 0.35f);
+        }
+
+        /// <summary>
+        /// Starts a clean post-tap auto-center calibration window whenever gameplay starts, retries, or resumes.
+        /// </summary>
+        public void BeginAutoCenterCalibration()
+        {
+            StartCalibrationWindow(tapSettleDelay: 0.08f, maxDuration: 0.42f);
         }
 
         public void PrepareGameplayAutoCalibrationOnce()
         {
-            allowAutoNeutralCapture = true;
-            if (!hasCalibratedInGameplay)
-            {
-                hasInitialNeutralSample = false;
-            }
+            BeginAutoCenterCalibration();
+        }
+
+        private void StartCalibrationWindow(float tapSettleDelay, float maxDuration)
+        {
+            filteredTilt = Vector2.zero;
+            keyboardTilt = Vector2.zero;
+            dragTilt = Vector2.zero;
+            isDraggingTilt = false;
+
+            calibrationState = CalibrationState.WaitTapSettle;
+            calibTimer = 0f;
+            waitSettleDuration = tapSettleDelay;
+            maxCalibDuration = maxDuration;
+            calibSum = Vector3.zero;
+            calibSampleCount = 0;
+            hasLastCalibSample = false;
         }
 
         public void ResetInputState()
@@ -153,124 +223,238 @@ namespace GeometryBoxMaze
 
         private void Update()
         {
-            // Continuously ensure late-registered Android InputSystem sensors get enabled at 60Hz
-            if ((Accelerometer.current != null && !Accelerometer.current.enabled) ||
-                (GravitySensor.current != null && !GravitySensor.current.enabled))
+            // Ensure late-registered Android sensors stay enabled at 60Hz
+            if ((GravitySensor.current != null && !GravitySensor.current.enabled) ||
+                (Accelerometer.current != null && !Accelerometer.current.enabled) ||
+                (SystemInfo.supportsGyroscope && !Input.gyro.enabled))
             {
                 EnsureMobileSensorsEnabled(forceToggleGyro: false);
             }
 
-            Vector2 rawTilt = Vector2.zero;
+            Vector2 sensorTilt = Vector2.zero;
             IsUsingMobileSensor = false;
 
-            if (TryReadRawAcceleration(out Vector3 accel) && accel.sqrMagnitude > 0.05f)
+            if (TryReadGravityDirection(out Vector3 gravityDir, out bool isGyroFused))
             {
-                LastRawAcceleration = accel;
+                LastRawAcceleration = gravityDir;
                 IsUsingMobileSensor = true;
-
-                // Auto-calibrate once to the player's actual playing pose when gameplay begins (not Main Menu portrait grip!)
-                if (allowAutoNeutralCapture && !hasInitialNeutralSample && accel.sqrMagnitude > 0.35f)
-                {
-                    neutralAccel = accel.normalized;
-                    hasInitialNeutralSample = true;
-                    hasCalibratedInGameplay = true;
-                }
-
-                rawTilt = ComputeRelativeTilt(accel.normalized);
+                sensorTilt = ProcessCalibrationAndComputeTilt(gravityDir, isGyroFused);
             }
 
             // Combine keyboard & touch/mouse drag fallback seamlessly
             Vector2 simKeyboard = ReadKeyboardSimulation();
             Vector2 simDrag = ReadPointerOrTouchDrag();
+            Vector2 rawTilt = sensorTilt;
+
             if (simKeyboard.sqrMagnitude > 0.001f || simDrag.sqrMagnitude > 0.001f)
             {
                 Vector2 combinedSim = simKeyboard + simDrag;
                 if (combinedSim.sqrMagnitude > 1f) combinedSim.Normalize();
                 rawTilt = IsUsingMobileSensor
-                    ? Vector2.ClampMagnitude(rawTilt + combinedSim, 1.75f)
+                    ? Vector2.ClampMagnitude(sensorTilt + combinedSim, 1.75f)
                     : combinedSim;
             }
 
             float mag = rawTilt.magnitude;
-            if (mag < deadZone)
+            if (mag <= deadZone)
             {
                 rawTilt = Vector2.zero;
             }
             else
             {
-                // Progressive real-gravity power curve: gentle low-angle control, fast steep-tilt rush
-                float remapped = Mathf.Pow(Mathf.Max(0f, mag - deadZone) / Mathf.Max(0.1f, 1f - deadZone), Mathf.Clamp(responseExponent, 0.5f, 1.85f));
+                float remapped = Mathf.Pow(
+                    Mathf.Max(0f, mag - deadZone) / Mathf.Max(0.1f, 1f - deadZone),
+                    Mathf.Clamp(responseExponent, 0.5f, 1.85f));
                 rawTilt = (rawTilt / mag) * remapped;
             }
 
             Vector2 targetTilt = Vector2.ClampMagnitude(rawTilt * sensitivity, 1.85f);
-            filteredTilt = Vector2.Lerp(filteredTilt, targetTilt, 1f - Mathf.Exp(-smoothingSpeed * Time.unscaledDeltaTime));
+            float alpha = 1f - Mathf.Exp(-smoothingSpeed * Time.unscaledDeltaTime);
+            filteredTilt = Vector2.Lerp(filteredTilt, targetTilt, alpha);
+            if (targetTilt == Vector2.zero && filteredTilt.sqrMagnitude < 0.00001f)
+            {
+                filteredTilt = Vector2.zero;
+            }
         }
 
-        private bool TryReadRawAcceleration(out Vector3 accel)
+        private Vector2 ProcessCalibrationAndComputeTilt(Vector3 gravityDir, bool isGyroFused)
         {
-            // 1. Legacy Input.acceleration (consistent Unity -Z convention + screen-orientation compensated)
-            if (SystemInfo.supportsAccelerometer || Application.isMobilePlatform)
+            if (calibrationState == CalibrationState.Idle)
             {
-                Vector3 legacy = Input.acceleration;
-                if (legacy.sqrMagnitude > 0.05f)
+                BeginAutoCenterCalibration();
+            }
+
+            if (calibrationState == CalibrationState.WaitTapSettle)
+            {
+                calibTimer += Time.unscaledDeltaTime;
+                if (calibTimer >= waitSettleDuration)
                 {
-                    accel = legacy;
+                    calibrationState = CalibrationState.SamplingSteady;
+                    calibTimer = 0f;
+                    calibSum = Vector3.zero;
+                    calibSampleCount = 0;
+                    hasLastCalibSample = false;
+                }
+                return Vector2.zero;
+            }
+
+            if (calibrationState == CalibrationState.SamplingSteady)
+            {
+                calibTimer += Time.unscaledDeltaTime;
+
+                // If hardware gyro is supported, give it up to 0.20s to warm up instead of locking raw accel frame 1
+                bool waitingForGyroWarmup = SystemInfo.supportsGyroscope && Input.gyro.enabled && !isGyroFused && calibTimer < 0.20f;
+                if (!waitingForGyroWarmup)
+                {
+                    bool steady = IsDeviceSteadyForCalibration(gravityDir);
+                    if (steady || calibTimer >= maxCalibDuration * 0.65f)
+                    {
+                        calibSum += gravityDir;
+                        calibSampleCount++;
+                    }
+                    else if (calibSampleCount > 0)
+                    {
+                        // User is still shifting phone toward resting center pose; restart window on new pose
+                        calibSum = gravityDir;
+                        calibSampleCount = 1;
+                    }
+                }
+
+                if (calibSampleCount >= 6 || calibTimer >= maxCalibDuration)
+                {
+                    Vector3 captured = calibSampleCount > 0 ? (calibSum / calibSampleCount) : gravityDir;
+                    if (captured.sqrMagnitude > 0.001f)
+                    {
+                        neutralGravity = captured.normalized;
+                        RebuildNeutralBasis();
+                    }
+                    calibrationState = CalibrationState.Calibrated;
+                }
+                return Vector2.zero;
+            }
+
+            return ComputeRelativeTilt(gravityDir);
+        }
+
+        private bool IsDeviceSteadyForCalibration(Vector3 gravityDir)
+        {
+            bool steady = true;
+            if (SystemInfo.supportsGyroscope && Input.gyro.enabled)
+            {
+                if (Input.gyro.rotationRateUnbiased.sqrMagnitude > 0.16f)
+                {
+                    steady = false;
+                }
+            }
+
+            if (hasLastCalibSample && Vector3.Angle(lastCalibSample, gravityDir) > 1.8f)
+            {
+                steady = false;
+            }
+
+            lastCalibSample = gravityDir;
+            hasLastCalibSample = true;
+            return steady;
+        }
+
+        private bool TryReadGravityDirection(out Vector3 gravityDir, out bool isGyroFused)
+        {
+            // 1. Hardware Gyroscope-fused gravity (instant slight-tilt response, zero hand-shake spikes)
+            if (SystemInfo.supportsGyroscope && Input.gyro.enabled)
+            {
+                Vector3 gyroGrav = Input.gyro.gravity;
+                if (gyroGrav.sqrMagnitude > 0.25f)
+                {
+                    gravityDir = gyroGrav.normalized;
+                    isGyroFused = true;
                     return true;
                 }
             }
 
-            // 2. New Input System Accelerometer (60Hz)
-            if (Accelerometer.current != null && Accelerometer.current.enabled)
-            {
-                Vector3 a = Accelerometer.current.acceleration.ReadValue();
-                if (a.sqrMagnitude > 0.05f)
-                {
-                    accel = a;
-                    return true;
-                }
-            }
-
-            // 3. New Input System GravitySensor fallback (scaled m/s^2 -> G)
+            // 2. New Input System GravitySensor (already in G via AndroidCompensateDirectionProcessor)
             if (GravitySensor.current != null && GravitySensor.current.enabled)
             {
                 Vector3 g = GravitySensor.current.gravity.ReadValue();
-                if (g.sqrMagnitude > 0.05f)
+                if (g.sqrMagnitude > 0.25f)
                 {
-                    accel = g / 9.81f;
+                    gravityDir = g.normalized;
+                    isGyroFused = true;
                     return true;
                 }
             }
 
-            accel = Vector3.zero;
-            return false;
-        }
-
-        private Vector2 ComputeRelativeTilt(Vector3 accelNorm)
-        {
-            // Roll (tilt left/right)
-            float angleXDeg = Mathf.Asin(Mathf.Clamp(accelNorm.x, -1f, 1f)) * Mathf.Rad2Deg
-                              - Mathf.Asin(Mathf.Clamp(neutralAccel.x, -1f, 1f)) * Mathf.Rad2Deg;
-
-            // Pitch (tilt top away/toward user relative to calibrated holding pose)
-            Vector2 refYZ = new Vector2(neutralAccel.y, neutralAccel.z);
-            Vector2 curYZ = new Vector2(accelNorm.y, accelNorm.z);
-            float angleYDeg = 0f;
-            if (refYZ.sqrMagnitude > 0.02f && curYZ.sqrMagnitude > 0.02f)
+            // 3. Legacy Input.acceleration fallback (for devices without hardware gyro)
+            if (SystemInfo.supportsAccelerometer || Application.isMobilePlatform)
             {
-                angleYDeg = Vector2.SignedAngle(refYZ.normalized, curYZ.normalized);
-                // If hardware reports +Z when face up instead of -Z, invert pitch sign so top-down stays +Y
-                if (neutralAccel.z > 0.1f)
+                Vector3 legacy = Input.acceleration;
+                if (legacy.sqrMagnitude > 0.25f)
                 {
-                    angleYDeg = -angleYDeg;
+                    gravityDir = SmoothRawAccelerometerFallback(legacy.normalized);
+                    isGyroFused = false;
+                    return true;
                 }
             }
 
+            // 4. New Input System Accelerometer fallback
+            if (Accelerometer.current != null && Accelerometer.current.enabled)
+            {
+                Vector3 a = Accelerometer.current.acceleration.ReadValue();
+                if (a.sqrMagnitude > 0.25f)
+                {
+                    gravityDir = SmoothRawAccelerometerFallback(a.normalized);
+                    isGyroFused = false;
+                    return true;
+                }
+            }
+
+            hasSmoothedAccelFallback = false;
+            gravityDir = Vector3.zero;
+            isGyroFused = false;
+            return false;
+        }
+
+        private Vector3 SmoothRawAccelerometerFallback(Vector3 rawDir)
+        {
+            if (!hasSmoothedAccelFallback)
+            {
+                smoothedAccelFallback = rawDir;
+                hasSmoothedAccelFallback = true;
+                return rawDir;
+            }
+
+            float alpha = 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime);
+            smoothedAccelFallback = Vector3.Slerp(smoothedAccelFallback, rawDir, alpha).normalized;
+            return smoothedAccelFallback;
+        }
+
+        private void RebuildNeutralBasis()
+        {
+            Vector3 n = neutralGravity.sqrMagnitude > 0.001f
+                ? neutralGravity.normalized
+                : new Vector3(0f, -0.45f, -0.89f).normalized;
+            neutralGravity = n;
+
+            // Project screen-right orthogonal to calibrated neutral gravity so center is exact (0, 0)
+            Vector3 rightProj = Vector3.right - Vector3.Dot(Vector3.right, n) * n;
+            if (rightProj.sqrMagnitude < 0.04f)
+            {
+                rightProj = Vector3.Cross(Vector3.up, n);
+            }
+            neutralRight = rightProj.normalized;
+            neutralUp = Vector3.Cross(neutralRight, n).normalized;
+        }
+
+        private Vector2 ComputeRelativeTilt(Vector3 gravityDir)
+        {
+            float gRight = Vector3.Dot(gravityDir, neutralRight);
+            float gUp = Vector3.Dot(gravityDir, neutralUp);
+            float gNeutral = Vector3.Dot(gravityDir, neutralGravity);
+
+            float angleXDeg = Mathf.Atan2(gRight, gNeutral) * Mathf.Rad2Deg;
+            float angleYDeg = Mathf.Atan2(gUp, gNeutral) * Mathf.Rad2Deg;
+
             float maxDeg = Mathf.Clamp(maxTiltDegrees, 8f, 65f);
-            float sinRef = Mathf.Max(0.14f, Mathf.Sin(maxDeg * Mathf.Deg2Rad));
-            float nx = Mathf.Sin(Mathf.Clamp(angleXDeg, -85f, 85f) * Mathf.Deg2Rad) / sinRef;
-            float ny = Mathf.Sin(Mathf.Clamp(angleYDeg, -85f, 85f) * Mathf.Deg2Rad) / sinRef;
-            return Vector2.ClampMagnitude(new Vector2(nx, ny), 1.65f);
+            return Vector2.ClampMagnitude(new Vector2(angleXDeg / maxDeg, angleYDeg / maxDeg), 1.65f);
         }
 
         private Vector2 ReadKeyboardSimulation()
@@ -304,9 +488,7 @@ namespace GeometryBoxMaze
                 if (touch.press.wasPressedThisFrame)
                 {
                     int touchId = touch.touchId.ReadValue();
-                    bool overUi = EventSystem.current != null &&
-                                  (EventSystem.current.IsPointerOverGameObject(touchId) || EventSystem.current.IsPointerOverGameObject());
-                    if (!overUi)
+                    if (!IsScreenPointOverUI(touchPos, touchId))
                     {
                         isDraggingTilt = true;
                         dragStartScreenPos = touchPos;
@@ -332,14 +514,15 @@ namespace GeometryBoxMaze
 
             if (Mouse.current.leftButton.wasPressedThisFrame)
             {
-                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                Vector2 mousePos = Mouse.current.position.ReadValue();
+                if (IsScreenPointOverUI(mousePos, -1))
                 {
                     isDraggingTilt = false;
                 }
                 else
                 {
                     isDraggingTilt = true;
-                    dragStartScreenPos = Mouse.current.position.ReadValue();
+                    dragStartScreenPos = mousePos;
                 }
             }
             else if (Mouse.current.leftButton.isPressed && isDraggingTilt)
@@ -354,6 +537,25 @@ namespace GeometryBoxMaze
             }
 
             return dragTilt;
+        }
+
+        private bool IsScreenPointOverUI(Vector2 screenPos, int pointerId)
+        {
+            if (EventSystem.current == null) return false;
+            if (EventSystem.current.IsPointerOverGameObject() || EventSystem.current.IsPointerOverGameObject(pointerId))
+            {
+                return true;
+            }
+
+            if (cachedPointerData == null)
+            {
+                cachedPointerData = new PointerEventData(EventSystem.current);
+            }
+            cachedPointerData.Reset();
+            cachedPointerData.position = screenPos;
+            uiRaycastHits.Clear();
+            EventSystem.current.RaycastAll(cachedPointerData, uiRaycastHits);
+            return uiRaycastHits.Count > 0;
         }
     }
 }

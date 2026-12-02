@@ -25,7 +25,11 @@ public class LevelWinPanel : UIBasePanel
     [SerializeField] private Button mainMenuButton;
 
     private int currentLevelNumber = 1;
+    private int currentWinRewardCoins = 0;
+    private bool coinsDoubledThisWin = false;
     private Coroutine chestRoutine;
+    private Button doubleCoinsButton;
+    private TMP_Text doubleCoinsLabel;
 
     public override void Init(UIManager manager)
     {
@@ -79,6 +83,8 @@ public class LevelWinPanel : UIBasePanel
     {
         base.OnShow();
         StopChestRoutine();
+        coinsDoubledThisWin = false;
+        currentWinRewardCoins = 0;
 
         GameplayController gc = FindAnyObjectByType<GameplayController>();
         if (gc != null && gc.ActiveLevelData != null)
@@ -88,8 +94,12 @@ public class LevelWinPanel : UIBasePanel
             if (scoreText != null) scoreText.text = $"FINAL SCORE: {gc.CurrentScore}";
             if (dropsUsedText != null) dropsUsedText.text = $"DROPS USED: {gc.TotalDropsUsed}";
 
+            currentWinRewardCoins = gc.LastRewardSummary.totalCoinsEarned;
             ShowCoinBreakdown(gc.LastRewardSummary);
         }
+
+        EnsureDoubleCoinsButton();
+        RefreshDoubleCoinsButtonLayout();
 
         Transform windowBox = transform.Find("WindowBox");
         if (windowBox != null)
@@ -216,9 +226,145 @@ public class LevelWinPanel : UIBasePanel
         coinBonusText.alignment = TextAlignmentOptions.Center;
     }
 
+    private void EnsureDoubleCoinsButton()
+    {
+        if (doubleCoinsButton != null) return;
+
+        Transform windowBox = transform.Find("WindowBox");
+        if (windowBox == null) return;
+
+        Transform existing = windowBox.Find("DoubleCoinsAdButton");
+        if (existing != null)
+        {
+            doubleCoinsButton = existing.GetComponent<Button>();
+            doubleCoinsLabel = existing.GetComponentInChildren<TMP_Text>(true);
+            return;
+        }
+
+        GameObject btnObj;
+        if (replayButton != null)
+        {
+            btnObj = Instantiate(replayButton.gameObject, windowBox, false);
+            btnObj.name = "DoubleCoinsAdButton";
+            doubleCoinsButton = btnObj.GetComponent<Button>();
+            doubleCoinsButton.onClick.RemoveAllListeners();
+            doubleCoinsLabel = btnObj.GetComponentInChildren<TMP_Text>(true);
+
+            Image img = btnObj.GetComponent<Image>();
+            Sprite goldCapsule = Resources.Load<Sprite>("BallMerge/UI/Btn_Capsule_Gold");
+            if (img != null)
+            {
+                if (goldCapsule != null)
+                {
+                    img.sprite = goldCapsule;
+                    img.color = Color.white;
+                }
+                else
+                {
+                    img.color = new Color(0.96f, 0.66f, 0.14f, 1f);
+                }
+            }
+        }
+        else
+        {
+            btnObj = new GameObject("DoubleCoinsAdButton");
+            btnObj.transform.SetParent(windowBox, false);
+            btnObj.AddComponent<RectTransform>();
+            Image img = btnObj.AddComponent<Image>();
+            img.color = new Color(0.96f, 0.66f, 0.14f, 1f);
+            doubleCoinsButton = btnObj.AddComponent<Button>();
+            doubleCoinsButton.targetGraphic = img;
+
+            GameObject txtObj = new GameObject("Label");
+            txtObj.transform.SetParent(btnObj.transform, false);
+            RectTransform trt = txtObj.AddComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+            doubleCoinsLabel = txtObj.AddComponent<TextMeshProUGUI>();
+            BallMergeUITheme.ApplyFont(doubleCoinsLabel);
+            doubleCoinsLabel.fontSize = 28f;
+            doubleCoinsLabel.fontStyle = FontStyles.Bold;
+            doubleCoinsLabel.color = Color.white;
+            doubleCoinsLabel.alignment = TextAlignmentOptions.Center;
+        }
+
+        doubleCoinsButton.onClick.AddListener(OnDoubleCoinsClicked);
+    }
+
+    private void RefreshDoubleCoinsButtonLayout()
+    {
+        bool showDouble = !coinsDoubledThisWin && currentWinRewardCoins > 0;
+        if (doubleCoinsButton != null)
+        {
+            doubleCoinsButton.gameObject.SetActive(showDouble);
+            doubleCoinsButton.transform.DOKill();
+            doubleCoinsButton.transform.localScale = Vector3.one;
+            if (showDouble)
+            {
+                if (doubleCoinsButton.transform is RectTransform drt)
+                {
+                    drt.anchoredPosition = new Vector2(0f, -72f);
+                    drt.sizeDelta = new Vector2(520f, 84f);
+                }
+                if (doubleCoinsLabel != null)
+                {
+                    doubleCoinsLabel.text = $"2X COINS (+{currentWinRewardCoins:N0}) • AD";
+                }
+                doubleCoinsButton.transform.DOScale(1.04f, 0.52f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(doubleCoinsButton.gameObject);
+            }
+        }
+
+        if (nextLevelButton != null && nextLevelButton.transform is RectTransform nrt)
+        {
+            nrt.anchoredPosition = showDouble ? new Vector2(0f, -172f) : new Vector2(0f, -125f);
+            nrt.sizeDelta = showDouble ? new Vector2(520f, 90f) : new Vector2(520f, 102f);
+        }
+        if (replayButton != null && replayButton.transform is RectTransform rrt)
+        {
+            rrt.anchoredPosition = showDouble ? new Vector2(0f, -274f) : new Vector2(0f, -242f);
+            rrt.sizeDelta = showDouble ? new Vector2(520f, 90f) : new Vector2(520f, 102f);
+        }
+        if (mainMenuButton != null && mainMenuButton.transform is RectTransform mrt)
+        {
+            mrt.anchoredPosition = showDouble ? new Vector2(0f, -376f) : new Vector2(0f, -359f);
+            mrt.sizeDelta = showDouble ? new Vector2(520f, 90f) : new Vector2(520f, 102f);
+        }
+    }
+
+    private void OnDoubleCoinsClicked()
+    {
+        if (coinsDoubledThisWin || currentWinRewardCoins <= 0) return;
+
+        GameEvents.OnPlaySFX?.Invoke("Click");
+        AdsManager.EnsureInstance().ShowRewarded(AdPlacement.LevelWinDoubleCoins, () =>
+        {
+            coinsDoubledThisWin = true;
+            if (PlayerDataManager.HasInstance)
+            {
+                PlayerDataManager.Instance.AddCoins(currentWinRewardCoins);
+            }
+            if (coinBonusText != null)
+            {
+                coinBonusText.text = $"2X AD BONUS!\n+{(currentWinRewardCoins * 2):N0} TOTAL COINS!";
+                coinBonusText.transform.DOKill();
+                coinBonusText.transform.DOPunchScale(Vector3.one * 0.16f, 0.28f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
+            }
+            GameEvents.OnPlaySFX?.Invoke("MissionDone");
+            GameEvents.OnShowToast?.Invoke($"2X BONUS! +{currentWinRewardCoins:N0} EXTRA COINS!");
+            RefreshDoubleCoinsButtonLayout();
+        });
+    }
+
     private void OnNextLevelClicked()
     {
         StopChestRoutine();
+        AdsManager.EnsureInstance().TryShowInterstitial(AdPlacement.LevelCompleteInterstitial, ExecuteNextLevel);
+    }
+
+    private void ExecuteNextLevel()
+    {
         Debug.Log("[LevelWinPanel] Next level clicked.");
         currentLevelNumber++;
 
@@ -245,6 +391,11 @@ public class LevelWinPanel : UIBasePanel
     private void OnReplayClicked()
     {
         StopChestRoutine();
+        AdsManager.EnsureInstance().TryShowInterstitial(AdPlacement.ReplayInterstitial, ExecuteReplay);
+    }
+
+    private void ExecuteReplay()
+    {
         if (uiManager != null)
         {
             uiManager.HidePanel<LevelWinPanel>();

@@ -284,7 +284,7 @@ namespace GeometryBoxMaze
         private IEnumerator ToastRoutine()
         {
             hudCalibrationToastText.gameObject.SetActive(true);
-            hudCalibrationToastText.text = "TILT ZEROED! HOLD STEADY";
+            hudCalibrationToastText.text = "CENTER SET! HOLD STEADY";
             yield return new WaitForSecondsRealtime(1.4f);
             hudCalibrationToastText.gameObject.SetActive(false);
             toastRoutine = null;

@@ -7451,10 +7451,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0bf961a800a6b664ebd3e9f582a80a49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxTiltDegrees: 38
-  deadZone: 0.022
-  smoothingSpeed: 20
-  responseExponent: 1.42
+  maxTiltDegrees: 20
+  deadZone: 0.03
+  smoothingSpeed: 24
+  responseExponent: 0.92
   keyboardRampSpeed: 7.5
 --- !u!114 &1163343979
 MonoBehaviour:

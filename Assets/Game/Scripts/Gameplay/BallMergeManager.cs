@@ -149,18 +149,8 @@ public class BallMergeManager : Singleton<BallMergeManager>
             Ball newBall = InstantiateBall(nextTier, spawnPosition);
             newBall.Drop();
 
-            // Pop bounce animation (physical spring pulse for softbodies, scale punch for rigid balls)
-            float targetScale = newBall.GetTargetScale(nextTier);
-            if (newBall.IsSoftBodyRig)
-            {
-                newBall.transform.localScale = Vector3.one * targetScale;
-                newBall.TriggerJellyPopImpulse(1f);
-            }
-            else
-            {
-                newBall.transform.localScale = Vector3.one * (targetScale * 0.5f);
-                newBall.transform.DOScale(targetScale, 0.2f).SetEase(Ease.OutBack).SetLink(newBall.gameObject);
-            }
+            // Smoothly bloom newly merged ball from small seed size to full tier size
+            newBall.PlayMergeSpawnGrow(startFactor: 0.24f, duration: 0.28f);
 
             // Trigger score, recipe/mission craft, block merge-shockwave, & pitched audio events
             GameEvents.OnBallCrafted?.Invoke(nextTier);
@@ -186,9 +176,12 @@ public class BallMergeManager : Singleton<BallMergeManager>
         if (currentComboCount >= 2)
         {
             GameEvents.OnComboAchieved?.Invoke(currentComboCount, spawnPosition);
-            string comboText = currentComboCount >= 4 ? $"MEGA x{currentComboCount}!" : $"COMBO x{currentComboCount}!";
-            Color comboCol = currentComboCount >= 4 ? new Color(1f, 0.45f, 0.95f) : new Color(0.35f, 0.95f, 1f);
-            BlockRuntimeVisuals.SpawnFloatingTag(comboText, spawnPosition + Vector3.up * 0.5f, comboCol, 4.8f);
+            if (!GameplayHUDPanel.HasActiveComboPopup)
+            {
+                string comboText = currentComboCount >= 4 ? $"MEGA x{currentComboCount}!" : $"COMBO x{currentComboCount}!";
+                Color comboCol = currentComboCount >= 4 ? new Color(1f, 0.45f, 0.95f) : new Color(0.35f, 0.95f, 1f);
+                BlockRuntimeVisuals.SpawnFloatingTag(comboText, spawnPosition + Vector3.up * 0.5f, comboCol, 4.8f);
+            }
             CameraShake2D.TriggerShake(0.06f, 0.12f);
         }
     }

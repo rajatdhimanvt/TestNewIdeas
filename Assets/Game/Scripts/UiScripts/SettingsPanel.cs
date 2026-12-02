@@ -24,6 +24,13 @@ public class SettingsPanel : UIBasePanel
     private Image hapticsToggleBg;
     private TMP_Text hapticsStateText;
 
+    private Button adModeToggleButton;
+    private Image adModeToggleBg;
+    private TMP_Text adModeStateText;
+    private Button reloadAdsButton;
+    private TMP_Text reloadAdsText;
+    private TMP_Text adLoadStatusText;
+
     public override void Init(UIManager manager)
     {
         base.Init(manager);
@@ -31,6 +38,7 @@ public class SettingsPanel : UIBasePanel
         animateScale = true;
 
         EnsureHapticsRow();
+        EnsureAdControlsRow();
 
         if (backButton != null)
         {
@@ -58,10 +66,21 @@ public class SettingsPanel : UIBasePanel
         }
     }
 
+    private void OnEnable()
+    {
+        AdsManager.OnAdsStateChanged += RefreshAdControls;
+    }
+
+    private void OnDisable()
+    {
+        AdsManager.OnAdsStateChanged -= RefreshAdControls;
+    }
+
     public override void OnShow()
     {
         base.OnShow();
         EnsureHapticsRow();
+        EnsureAdControlsRow();
         LoadCurrentSettings();
     }
 
@@ -76,6 +95,7 @@ public class SettingsPanel : UIBasePanel
             UpdateLabels(AudioManager.Instance.MasterVolume, AudioManager.Instance.MusicVolume, AudioManager.Instance.SFXVolume, AudioManager.Instance.IsMuted);
         }
         RefreshHapticsLabel();
+        RefreshAdControls();
     }
 
     private void EnsureHapticsRow()
@@ -184,6 +204,195 @@ public class SettingsPanel : UIBasePanel
                 ? new Color(0.22f, 0.80f, 0.45f, 1f)
                 : new Color(0.68f, 0.25f, 0.28f, 1f);
         }
+    }
+
+    private void EnsureAdControlsRow()
+    {
+        if (adModeToggleButton != null) return;
+        Transform windowBox = transform.Find("WindowBox");
+        if (windowBox == null) return;
+
+        Transform existing = windowBox.Find("AdControlsRow");
+        if (existing != null)
+        {
+            adModeToggleButton = existing.Find("AdModeToggleBtn")?.GetComponent<Button>();
+            adModeToggleBg = adModeToggleButton != null ? adModeToggleButton.GetComponent<Image>() : null;
+            adModeStateText = existing.Find("AdModeToggleBtn/Label")?.GetComponent<TMP_Text>();
+            reloadAdsButton = existing.Find("ReloadAdsBtn")?.GetComponent<Button>();
+            reloadAdsText = existing.Find("ReloadAdsBtn/Label")?.GetComponent<TMP_Text>();
+            adLoadStatusText = existing.Find("AdLoadStatusText")?.GetComponent<TMP_Text>();
+            return;
+        }
+
+        // Expand WindowBox smoothly to host HapticsRow + AdControlsRow + Close Button cleanly
+        RectTransform winRt = windowBox.GetComponent<RectTransform>();
+        if (winRt != null && winRt.sizeDelta.y < 1250f)
+        {
+            winRt.sizeDelta = new Vector2(winRt.sizeDelta.x, 1260f);
+        }
+
+        Transform headerRibbon = windowBox.Find("HeaderRibbon");
+        if (headerRibbon is RectTransform hdrRt && hdrRt.anchoredPosition.y < 520f)
+        {
+            hdrRt.anchoredPosition = new Vector2(hdrRt.anchoredPosition.x, 535f);
+        }
+
+        Transform hapticsRow = windowBox.Find("HapticsRow");
+        if (hapticsRow is RectTransform hapRt)
+        {
+            hapRt.sizeDelta = new Vector2(750f, 88f);
+        }
+
+        if (backButton != null && backButton.transform is RectTransform backRt)
+        {
+            backRt.anchoredPosition = new Vector2(backRt.anchoredPosition.x, -552f);
+        }
+
+        GameObject rowObj = new GameObject("AdControlsRow");
+        rowObj.transform.SetParent(windowBox, false);
+        RectTransform rowRt = rowObj.AddComponent<RectTransform>();
+        rowRt.anchoredPosition = new Vector2(0f, -424f);
+        rowRt.sizeDelta = new Vector2(750f, 118f);
+
+        Image rowBg = rowObj.AddComponent<Image>();
+        rowBg.color = new Color(0.08f, 0.11f, 0.19f, 0.78f);
+
+        // Left Title + Live Load Status
+        CreateRowText(rowObj.transform, "AdModeTitle", "ADS MODE & LOAD", 24f, Color.white, new Vector2(-150f, 22f), new Vector2(390f, 40f), TextAlignmentOptions.Left);
+        adLoadStatusText = CreateRowText(rowObj.transform, "AdLoadStatusText", "REW: ... • INT: ...", 19f, new Color(0.76f, 0.88f, 1f), new Vector2(-150f, -24f), new Vector2(390f, 44f), TextAlignmentOptions.Left);
+
+        // Test / Live Toggle Button
+        GameObject modeBtnObj = new GameObject("AdModeToggleBtn");
+        modeBtnObj.transform.SetParent(rowObj.transform, false);
+        RectTransform mbRt = modeBtnObj.AddComponent<RectTransform>();
+        mbRt.anchoredPosition = new Vector2(146f, 0f);
+        mbRt.sizeDelta = new Vector2(178f, 76f);
+        adModeToggleBg = modeBtnObj.AddComponent<Image>();
+        Sprite btnSpr = Resources.Load<Sprite>("BallMerge/UI/Btn_Capsule_Blue");
+        if (btnSpr != null)
+        {
+            adModeToggleBg.sprite = btnSpr;
+            adModeToggleBg.type = Image.Type.Sliced;
+        }
+        adModeToggleButton = modeBtnObj.AddComponent<Button>();
+        adModeToggleButton.targetGraphic = adModeToggleBg;
+        adModeToggleButton.onClick.AddListener(OnAdModeToggleClicked);
+        adModeStateText = CreateRowText(modeBtnObj.transform, "Label", "TEST ADS", 23f, Color.white, Vector2.zero, new Vector2(166f, 64f), TextAlignmentOptions.Center);
+
+        // Reload Ads Button
+        GameObject reloadBtnObj = new GameObject("ReloadAdsBtn");
+        reloadBtnObj.transform.SetParent(rowObj.transform, false);
+        RectTransform rbRt = reloadBtnObj.AddComponent<RectTransform>();
+        rbRt.anchoredPosition = new Vector2(304f, 0f);
+        rbRt.sizeDelta = new Vector2(120f, 76f);
+        Image reloadBg = reloadBtnObj.AddComponent<Image>();
+        Sprite greenSpr = Resources.Load<Sprite>("BallMerge/UI/Btn_Capsule_Green");
+        if (greenSpr != null)
+        {
+            reloadBg.sprite = greenSpr;
+            reloadBg.type = Image.Type.Sliced;
+        }
+        reloadBg.color = new Color(0.24f, 0.72f, 0.92f, 1f);
+        reloadAdsButton = reloadBtnObj.AddComponent<Button>();
+        reloadAdsButton.targetGraphic = reloadBg;
+        reloadAdsButton.onClick.AddListener(OnReloadAdsClicked);
+        reloadAdsText = CreateRowText(reloadBtnObj.transform, "Label", "LOAD", 22f, Color.white, Vector2.zero, new Vector2(110f, 64f), TextAlignmentOptions.Center);
+    }
+
+    private void OnAdModeToggleClicked()
+    {
+        AdsManager ads = AdsManager.EnsureInstance();
+        ads.SetLiveAdMode(!ads.IsLiveAdsMode);
+        GameEvents.OnPlaySFX?.Invoke("Click");
+        RefreshAdControls();
+    }
+
+    private void OnReloadAdsClicked()
+    {
+        AdsManager ads = AdsManager.EnsureInstance();
+        ads.PreloadAllAds();
+        GameEvents.OnPlaySFX?.Invoke("Click");
+        RefreshAdControls();
+    }
+
+    private void RefreshAdControls()
+    {
+        if (adModeToggleButton == null) return;
+
+        AdsManager ads = AdsManager.EnsureInstance();
+        bool live = ads.IsLiveAdsMode;
+
+        if (adModeStateText != null)
+        {
+            adModeStateText.text = live ? "LIVE ADS" : "TEST ADS";
+        }
+
+        if (adModeToggleBg != null)
+        {
+            adModeToggleBg.color = live
+                ? new Color(1.0f, 0.62f, 0.14f, 1f)
+                : new Color(0.24f, 0.64f, 0.98f, 1f);
+        }
+
+        bool isLoading = ads.RewardedLoadStatus == AdLoadStatus.Loading || ads.InterstitialLoadStatus == AdLoadStatus.Loading;
+        if (reloadAdsText != null)
+        {
+            reloadAdsText.text = isLoading ? "..." : "RELOAD";
+        }
+        if (reloadAdsButton != null)
+        {
+            reloadAdsButton.interactable = !isLoading;
+        }
+
+        if (adLoadStatusText != null)
+        {
+            adLoadStatusText.text = $"REW: {FormatStatusShort(ads.RewardedLoadStatus)}  •  INT: {FormatStatusShort(ads.InterstitialLoadStatus)}";
+            if (ads.RewardedLoadStatus == AdLoadStatus.Failed || ads.InterstitialLoadStatus == AdLoadStatus.Failed)
+            {
+                adLoadStatusText.color = new Color(1f, 0.45f, 0.45f);
+            }
+            else if (isLoading)
+            {
+                adLoadStatusText.color = new Color(1f, 0.85f, 0.35f);
+            }
+            else if (ads.RewardedLoadStatus == AdLoadStatus.Loaded)
+            {
+                adLoadStatusText.color = new Color(0.42f, 1f, 0.62f);
+            }
+            else
+            {
+                adLoadStatusText.color = new Color(0.75f, 0.85f, 1f);
+            }
+        }
+    }
+
+    private static string FormatStatusShort(AdLoadStatus st)
+    {
+        switch (st)
+        {
+            case AdLoadStatus.Loaded: return "LOADED";
+            case AdLoadStatus.Loading: return "LOADING";
+            case AdLoadStatus.Failed: return "FAILED";
+            default: return "IDLE";
+        }
+    }
+
+    private static TMP_Text CreateRowText(Transform parent, string name, string txt, float size, Color color, Vector2 pos, Vector2 rectSize, TextAlignmentOptions align)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.AddComponent<RectTransform>();
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = rectSize;
+        TMP_Text tmp = go.AddComponent<TextMeshProUGUI>();
+        BallMergeUITheme.ApplyFont(tmp);
+        tmp.text = txt;
+        tmp.fontSize = size;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.color = color;
+        tmp.alignment = align;
+        tmp.raycastTarget = false;
+        return tmp;
     }
 
     private void UpdateLabels(float master, float music, float sfx, bool muted)

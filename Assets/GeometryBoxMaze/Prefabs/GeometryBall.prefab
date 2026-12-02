@@ -256,7 +256,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   accelerationStrength: 48
   maxSpeed: 18.5
-  linearDrag: 1.15
+  linearDrag: 1.05
   shadowTransform: {fileID: 7416040381769920649}
   glintTransform: {fileID: 7658560609864188781}
   rippleSprite: {fileID: 21300000, guid: 324e680b0652938479c275ce8e78e82a, type: 3}

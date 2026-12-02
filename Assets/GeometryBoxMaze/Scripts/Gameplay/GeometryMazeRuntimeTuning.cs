@@ -11,7 +11,7 @@ namespace GeometryBoxMaze
     public static class GeometryMazeRuntimeTuning
     {
         private const string PREF_TUNE_VERSION = "GeometryMaze_TuneVersion";
-        private const int CURRENT_TUNE_VERSION = 3;
+        private const int CURRENT_TUNE_VERSION = 4;
 
         private const string PREF_SENSITIVITY = "GeometryMaze_TiltSensitivity";
         private const string PREF_ACCEL = "GeometryMaze_TuneAccel";
@@ -26,20 +26,20 @@ namespace GeometryBoxMaze
         private const string PREF_SMOOTHING = "GeometryMaze_TuneSmoothing";
         private const string PREF_RESPONSE_EXP = "GeometryMaze_TuneResponseExp";
 
-        // Proportional Real-Gravity Defaults: slow delicate micro-tilt roll + explosive steep-tilt rush
+        // Smooth center-anchored defaults: rock-solid center + immediate slight-tilt glide + controllable full speed
         public const float DEFAULT_ACCEL = 48f;
         public const float DEFAULT_MAX_SPEED = 18.5f;
-        public const float DEFAULT_DRAG = 1.15f;
+        public const float DEFAULT_DRAG = 1.05f;
         public const float DEFAULT_MASS = 1.0f;
         public const float DEFAULT_BOUNCE = 0.24f;
         public const float DEFAULT_WALL_FRICTION = 0.002f;
         public const float DEFAULT_BALL_SIZE = 1.0f;
 
         public const float DEFAULT_SENSITIVITY = 1.15f;
-        public const float DEFAULT_MAX_TILT_DEG = 38f;
-        public const float DEFAULT_DEAD_ZONE = 0.022f;
-        public const float DEFAULT_SMOOTHING = 20f;
-        public const float DEFAULT_RESPONSE_EXP = 1.42f;
+        public const float DEFAULT_MAX_TILT_DEG = 20f;
+        public const float DEFAULT_DEAD_ZONE = 0.030f;
+        public const float DEFAULT_SMOOTHING = 24f;
+        public const float DEFAULT_RESPONSE_EXP = 0.92f;
 
         private static bool loaded;
         private static float acceleration = DEFAULT_ACCEL;
@@ -177,35 +177,35 @@ namespace GeometryBoxMaze
         public static void ApplyFeatherFastPreset()
         {
             ApplyBatch(
-                accel: 64f,
-                maxSpd: 22.0f,
+                accel: 62f,
+                maxSpd: 21.0f,
                 drag: 0.72f,
                 ballMass: 0.75f,
-                bounce: 0.36f,
+                bounce: 0.34f,
                 friction: 0.001f,
                 sizeMult: 1.0f,
-                sens: 1.38f,
-                maxTilt: 26f,
-                dz: 0.015f,
-                smooth: 26f,
-                exp: 1.15f);
+                sens: 1.32f,
+                maxTilt: 15f,
+                dz: 0.020f,
+                smooth: 28f,
+                exp: 0.85f);
         }
 
         public static void ApplyHeavyClassicPreset()
         {
             ApplyBatch(
-                accel: 34f,
-                maxSpd: 14.5f,
-                drag: 1.35f,
-                ballMass: 1.60f,
+                accel: 36f,
+                maxSpd: 15.0f,
+                drag: 1.25f,
+                ballMass: 1.55f,
                 bounce: 0.16f,
                 friction: 0.005f,
                 sizeMult: 1.0f,
                 sens: 1.0f,
-                maxTilt: 44f,
-                dz: 0.025f,
-                smooth: 16f,
-                exp: 1.55f);
+                maxTilt: 26f,
+                dz: 0.035f,
+                smooth: 18f,
+                exp: 1.08f);
         }
 
         public static void ResetToDefaults()

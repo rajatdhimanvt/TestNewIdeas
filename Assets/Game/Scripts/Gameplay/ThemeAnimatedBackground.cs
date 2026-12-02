@@ -39,6 +39,10 @@ public class ThemeAnimatedBackground : MonoBehaviour
     private ThemeDataSO lastAppliedTheme;
     private bool hasBuiltPool = false;
 
+    private ParticleSystem glowGradientParticles;
+    private ParticleSystem twinkleStarParticles;
+    private static Material s_softParticleMaterial;
+
     private static Sprite starSprite;
     private static Sprite bubbleSprite;
     private static Sprite cloudSprite;
@@ -109,29 +113,301 @@ public class ThemeAnimatedBackground : MonoBehaviour
         switch (mode)
         {
             case AmbientMode.Stars:
-                SpawnAmbientPool(38, GetStarSprite(), new Color(0.85f, 0.92f, 1f),
-                    minScale: 0.08f, maxScale: 0.24f, minAlpha: 0.22f, maxAlpha: 0.85f,
+                SpawnDreamSkyClouds(4, new Color(0.78f, 0.66f, 0.98f), minAlpha: 0.16f, maxAlpha: 0.30f);
+                SpawnAmbientPool(34, GetStarSprite(), new Color(0.85f, 0.92f, 1f),
+                    minScale: 0.08f, maxScale: 0.24f, minAlpha: 0.24f, maxAlpha: 0.85f,
                     vxRange: new Vector2(-0.08f, 0.08f), vyRange: new Vector2(-0.14f, -0.03f), sway: 0f);
                 break;
 
             case AmbientMode.Bubbles:
-                SpawnAmbientPool(26, GetBubbleSprite(), new Color(0.65f, 0.95f, 1f),
+                SpawnDreamSkyClouds(3, new Color(0.62f, 0.86f, 1.0f), minAlpha: 0.12f, maxAlpha: 0.22f);
+                SpawnAmbientPool(24, GetBubbleSprite(), new Color(0.65f, 0.95f, 1f),
                     minScale: 0.14f, maxScale: 0.42f, minAlpha: 0.14f, maxAlpha: 0.42f,
                     vxRange: new Vector2(-0.05f, 0.05f), vyRange: new Vector2(0.28f, 0.68f), sway: 0.24f);
                 break;
 
             case AmbientMode.Clouds:
-                SpawnAmbientPool(11, GetCloudSprite(), new Color(1f, 1f, 1f),
-                    minScale: 0.9f, maxScale: 1.85f, minAlpha: 0.14f, maxAlpha: 0.30f,
-                    vxRange: new Vector2(0.16f, 0.42f), vyRange: new Vector2(-0.02f, 0.02f), sway: 0.04f);
+                SpawnDreamSkyClouds(6, new Color(0.96f, 0.92f, 1f), minAlpha: 0.18f, maxAlpha: 0.34f);
+                SpawnAmbientPool(8, GetCloudSprite(), new Color(1f, 1f, 1f),
+                    minScale: 0.9f, maxScale: 1.75f, minAlpha: 0.12f, maxAlpha: 0.24f,
+                    vxRange: new Vector2(0.16f, 0.40f), vyRange: new Vector2(-0.02f, 0.02f), sway: 0.04f);
                 break;
 
             case AmbientMode.Embers:
-                SpawnAmbientPool(30, GetEmberSprite(), new Color(1f, 0.72f, 0.28f),
+                SpawnDreamSkyClouds(3, new Color(0.95f, 0.68f, 0.82f), minAlpha: 0.14f, maxAlpha: 0.26f);
+                SpawnAmbientPool(28, GetEmberSprite(), new Color(1f, 0.72f, 0.28f),
                     minScale: 0.09f, maxScale: 0.25f, minAlpha: 0.25f, maxAlpha: 0.82f,
                     vxRange: new Vector2(-0.12f, 0.12f), vyRange: new Vector2(0.18f, 0.52f), sway: 0.22f);
                 break;
         }
+
+        EnsureGradientParticleLayers(mode);
+    }
+
+    private void SpawnDreamSkyClouds(int count, Color tint, float minAlpha, float maxAlpha)
+    {
+        Sprite dreamCloud = Resources.Load<Sprite>("BallMerge/UI/Jelly_DreamCloud");
+        if (dreamCloud == null) dreamCloud = GetCloudSprite();
+
+        // Preserve uniform Sprite scale relative to world bounds (Jelly_DreamCloud is ~704px wide @ 100 PPU = ~7 world units)
+        float baseScale = dreamCloud.rect.width > 256f ? 0.42f : 1.15f;
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject obj = new GameObject($"DreamSkyCloud_{i}");
+            obj.transform.SetParent(transform, false);
+            float sideSign = (i % 2 == 0) ? -1f : 1f;
+            obj.transform.localPosition = new Vector3(
+                sideSign * Random.Range(1.2f, boundsHalfSize.x * 0.95f),
+                Random.Range(-boundsHalfSize.y * 0.75f, boundsHalfSize.y * 0.85f),
+                2.5f);
+
+            float s = baseScale * Random.Range(0.72f, 1.18f);
+            obj.transform.localScale = new Vector3(s * (sideSign < 0 ? 1f : -1f), s, 1f);
+
+            SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+            sr.sprite = dreamCloud;
+            sr.sortingOrder = sortingOrder - 2;
+
+            float alpha = Random.Range(minAlpha, maxAlpha);
+            Color c = tint;
+            c.a = alpha;
+            sr.color = c;
+
+            activeItems.Add(new AmbientItem
+            {
+                transform = obj.transform,
+                renderer = sr,
+                velocity = new Vector2(Random.Range(0.08f, 0.20f) * -sideSign, Random.Range(-0.01f, 0.015f)),
+                baseScale = s,
+                baseAlpha = alpha,
+                phase = Random.Range(0f, Mathf.PI * 2f),
+                pulseSpeed = Random.Range(0.35f, 0.75f),
+                swayAmplitude = 0.05f
+            });
+        }
+    }
+
+    private void EnsureGradientParticleLayers(AmbientMode mode)
+    {
+        if (glowGradientParticles == null)
+        {
+            glowGradientParticles = CreateGradientParticleSystem(
+                "GlowGradientParticles",
+                GetEmberSprite(),
+                sortingOrder + 3,
+                maxParticles: 52,
+                emitRate: 9.0f,
+                lifeRange: new Vector2(4.2f, 7.2f),
+                sizeRange: new Vector2(0.16f, 0.44f),
+                speedY: new Vector2(0.18f, 0.48f),
+                noiseStrength: 0.32f);
+        }
+
+        if (twinkleStarParticles == null)
+        {
+            twinkleStarParticles = CreateGradientParticleSystem(
+                "TwinkleStarParticles",
+                GetStarSprite(),
+                sortingOrder + 2,
+                maxParticles: 34,
+                emitRate: 5.5f,
+                lifeRange: new Vector2(3.6f, 6.0f),
+                sizeRange: new Vector2(0.12f, 0.30f),
+                speedY: new Vector2(-0.08f, 0.14f),
+                noiseStrength: 0.14f);
+        }
+
+        ApplyParticleGradientsForMode(mode);
+    }
+
+    private ParticleSystem CreateGradientParticleSystem(
+        string name,
+        Sprite sprite,
+        int order,
+        int maxParticles,
+        float emitRate,
+        Vector2 lifeRange,
+        Vector2 sizeRange,
+        Vector2 speedY,
+        float noiseStrength)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = new Vector3(0f, 0f, 1.5f);
+
+        ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        main.maxParticles = maxParticles;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(lifeRange.x, lifeRange.y);
+        main.startSize = new ParticleSystem.MinMaxCurve(sizeRange.x, sizeRange.y);
+        main.startSpeed = 0f;
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+
+        var emission = ps.emission;
+        emission.rateOverTime = emitRate;
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(boundsHalfSize.x * 2.1f, boundsHalfSize.y * 1.9f, 0.1f);
+
+        var vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.x = new ParticleSystem.MinMaxCurve(-0.10f, 0.10f);
+        vel.y = new ParticleSystem.MinMaxCurve(speedY.x, speedY.y);
+        vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+
+        var noise = ps.noise;
+        noise.enabled = true;
+        noise.strength = noiseStrength;
+        noise.frequency = 0.35f;
+        noise.scrollSpeed = 0.25f;
+
+        var sizeLife = ps.sizeOverLifetime;
+        sizeLife.enabled = true;
+        sizeLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 0.18f),
+            new Keyframe(0.28f, 1.0f),
+            new Keyframe(0.75f, 0.85f),
+            new Keyframe(1f, 0.12f)));
+
+        var tsa = ps.textureSheetAnimation;
+        tsa.enabled = true;
+        tsa.mode = ParticleSystemAnimationMode.Sprites;
+        tsa.AddSprite(sprite);
+
+        ParticleSystemRenderer psr = go.GetComponent<ParticleSystemRenderer>();
+        if (psr != null)
+        {
+            psr.sharedMaterial = GetSoftParticleMaterial();
+            psr.sortingOrder = order;
+        }
+
+        ps.Play();
+        return ps;
+    }
+
+    private void ApplyParticleGradientsForMode(AmbientMode mode)
+    {
+        Color a0, a1, a2;
+        Color b0, b1, b2;
+        switch (mode)
+        {
+            case AmbientMode.Bubbles:
+                a0 = new Color(0.85f, 1.0f, 1.0f);
+                a1 = new Color(0.32f, 0.88f, 1.0f);
+                a2 = new Color(0.55f, 0.62f, 1.0f);
+                b0 = new Color(1.0f, 0.96f, 0.82f);
+                b1 = new Color(0.45f, 0.95f, 0.90f);
+                b2 = new Color(0.84f, 0.54f, 1.0f);
+                break;
+            case AmbientMode.Clouds:
+                a0 = new Color(1.0f, 0.96f, 0.82f);
+                a1 = new Color(0.82f, 0.90f, 1.0f);
+                a2 = new Color(0.95f, 0.68f, 0.96f);
+                b0 = new Color(0.92f, 0.98f, 1.0f);
+                b1 = new Color(1.0f, 0.78f, 0.88f);
+                b2 = new Color(0.72f, 0.68f, 1.0f);
+                break;
+            case AmbientMode.Embers:
+                a0 = new Color(1.0f, 0.96f, 0.72f);
+                a1 = new Color(1.0f, 0.66f, 0.28f);
+                a2 = new Color(0.98f, 0.34f, 0.62f);
+                b0 = new Color(1.0f, 0.86f, 0.55f);
+                b1 = new Color(1.0f, 0.45f, 0.55f);
+                b2 = new Color(0.72f, 0.36f, 0.95f);
+                break;
+            default: // Stars / Cosmic night (Golden-Pink <-> Aqua-Violet dual aurora!)
+                a0 = new Color(1.0f, 0.96f, 0.72f);
+                a1 = new Color(1.0f, 0.60f, 0.76f);
+                a2 = new Color(0.76f, 0.44f, 1.0f);
+                b0 = new Color(0.82f, 1.0f, 1.0f);
+                b1 = new Color(0.24f, 0.90f, 1.0f);
+                b2 = new Color(0.58f, 0.50f, 1.0f);
+                break;
+        }
+
+        if (glowGradientParticles != null)
+        {
+            var colLife = glowGradientParticles.colorOverLifetime;
+            colLife.enabled = true;
+
+            Gradient gradA = BuildSmoothColorGradient(a0, a1, a2, 0.92f, 0.75f, 0.32f);
+            Gradient gradB = BuildSmoothColorGradient(b0, b1, b2, 0.88f, 0.72f, 0.30f);
+            colLife.color = new ParticleSystem.MinMaxGradient(gradA, gradB);
+        }
+
+        if (twinkleStarParticles != null)
+        {
+            var starColLife = twinkleStarParticles.colorOverLifetime;
+            starColLife.enabled = true;
+
+            Gradient starGradA = BuildTwinkleStarGradient(Color.white, a0, a1);
+            Gradient starGradB = BuildTwinkleStarGradient(Color.white, b0, b1);
+            starColLife.color = new ParticleSystem.MinMaxGradient(starGradA, starGradB);
+        }
+    }
+
+    private static Gradient BuildSmoothColorGradient(Color c0, Color c1, Color c2, float aEarly, float aMid, float aTail)
+    {
+        Gradient grad = new Gradient();
+        grad.SetKeys(
+            new[]
+            {
+                new GradientColorKey(c0, 0.0f),
+                new GradientColorKey(c0, 0.22f),
+                new GradientColorKey(c1, 0.58f),
+                new GradientColorKey(c2, 1.0f)
+            },
+            new[]
+            {
+                new GradientAlphaKey(0.0f, 0.0f),
+                new GradientAlphaKey(aEarly, 0.18f),
+                new GradientAlphaKey(aMid, 0.52f),
+                new GradientAlphaKey(aTail, 0.80f),
+                new GradientAlphaKey(0.0f, 1.0f)
+            });
+        return grad;
+    }
+
+    private static Gradient BuildTwinkleStarGradient(Color core, Color tintA, Color tintB)
+    {
+        Gradient grad = new Gradient();
+        grad.SetKeys(
+            new[]
+            {
+                new GradientColorKey(core, 0.0f),
+                new GradientColorKey(tintA, 0.45f),
+                new GradientColorKey(tintB, 1.0f)
+            },
+            new[]
+            {
+                new GradientAlphaKey(0.0f, 0.0f),
+                new GradientAlphaKey(0.95f, 0.18f),
+                new GradientAlphaKey(0.32f, 0.48f),
+                new GradientAlphaKey(0.90f, 0.74f),
+                new GradientAlphaKey(0.0f, 1.0f)
+            });
+        return grad;
+    }
+
+    private static Material GetSoftParticleMaterial()
+    {
+        if (s_softParticleMaterial != null) return s_softParticleMaterial;
+
+        Shader sh = Resources.Load<Shader>("BallMerge/Shaders/Particle_SoftAdditiveGlow");
+        if (sh == null) sh = Shader.Find("BallMerge/Particles/SoftAdditiveGlow");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        s_softParticleMaterial = new Material(sh) { hideFlags = HideFlags.DontSave };
+        if (s_softParticleMaterial.HasProperty("_GlowBoost"))
+        {
+            s_softParticleMaterial.SetFloat("_GlowBoost", 1.55f);
+        }
+        return s_softParticleMaterial;
     }
 
     private void ClearItems()
@@ -347,8 +623,12 @@ public class ThemeAnimatedBackground : MonoBehaviour
     {
         if (emberSprite != null) return emberSprite;
 
-        int size = 32;
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        const int size = 64;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear
+        };
         Vector2 c = new Vector2(size * 0.5f, size * 0.5f);
         float maxR = size * 0.48f;
 
@@ -357,7 +637,9 @@ public class ThemeAnimatedBackground : MonoBehaviour
             for (int x = 0; x < size; x++)
             {
                 float t = 1f - Mathf.Clamp01(Vector2.Distance(new Vector2(x, y), c) / maxR);
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, t * t));
+                // Luminous smooth core + ethereal exponential outer bloom
+                float a = Mathf.Clamp01(Mathf.Pow(t, 2.2f) * 0.75f + Mathf.Pow(t, 5.5f) * 0.55f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
             }
         }
 

@@ -422,14 +422,18 @@ public class PowerUpHUDWidget : MonoBehaviour
         rt.anchorMin = new Vector2(0.5f, 0.5f);
         rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(254f, 868f);
-        rt.sizeDelta = new Vector2(212f, 56f);
+        rt.anchoredPosition = new Vector2(246f, 868f);
+        rt.sizeDelta = new Vector2(236f, 56f);
 
         Image bg = coinsBadgeObj.AddComponent<Image>();
         bg.sprite = GetRoundedRectSprite();
         bg.type = Image.Type.Sliced;
         bg.color = new Color(0.10f, 0.14f, 0.25f, 0.94f);
-        bg.raycastTarget = false;
+        bg.raycastTarget = true;
+
+        Button coinsAdBtn = coinsBadgeObj.AddComponent<Button>();
+        coinsAdBtn.targetGraphic = bg;
+        coinsAdBtn.onClick.AddListener(OnFreeCoinsAdClicked);
 
         Outline outline = coinsBadgeObj.AddComponent<Outline>();
         outline.effectColor = new Color(1f, 0.80f, 0.22f, 0.72f);
@@ -440,8 +444,8 @@ public class PowerUpHUDWidget : MonoBehaviour
         RectTransform iconRt = iconObj.AddComponent<RectTransform>();
         iconRt.anchorMin = new Vector2(0f, 0.5f);
         iconRt.anchorMax = new Vector2(0f, 0.5f);
-        iconRt.anchoredPosition = new Vector2(28f, 0f);
-        iconRt.sizeDelta = new Vector2(32f, 32f);
+        iconRt.anchoredPosition = new Vector2(24f, 0f);
+        iconRt.sizeDelta = new Vector2(30f, 30f);
         Image iconImg = iconObj.AddComponent<Image>();
         iconImg.sprite = GetCoinIcon();
         iconImg.color = Color.white;
@@ -453,16 +457,60 @@ public class PowerUpHUDWidget : MonoBehaviour
         RectTransform txtRt = txtObj.AddComponent<RectTransform>();
         txtRt.anchorMin = Vector2.zero;
         txtRt.anchorMax = Vector2.one;
-        txtRt.offsetMin = new Vector2(48f, 0f);
-        txtRt.offsetMax = new Vector2(-10f, 0f);
+        txtRt.offsetMin = new Vector2(40f, 0f);
+        txtRt.offsetMax = new Vector2(-60f, 0f);
         coinsText = txtObj.AddComponent<TextMeshProUGUI>();
         BallMergeUITheme.ApplyFont(coinsText);
         coinsText.text = "200";
-        coinsText.fontSize = 26f;
+        coinsText.fontSize = 24f;
         coinsText.fontStyle = FontStyles.Bold;
         coinsText.color = new Color(1f, 0.90f, 0.35f);
         coinsText.alignment = TextAlignmentOptions.Center;
         coinsText.raycastTarget = false;
+
+        // Compact +AD pill tag so players know tapping awards +150 free coins via Rewarded Ad
+        GameObject adChip = new GameObject("AdPlusChip");
+        adChip.transform.SetParent(coinsBadgeObj.transform, false);
+        RectTransform adRt = adChip.AddComponent<RectTransform>();
+        adRt.anchorMin = new Vector2(1f, 0.5f);
+        adRt.anchorMax = new Vector2(1f, 0.5f);
+        adRt.anchoredPosition = new Vector2(-32f, 0f);
+        adRt.sizeDelta = new Vector2(54f, 38f);
+        Image adBg = adChip.AddComponent<Image>();
+        adBg.sprite = GetRoundedRectSprite();
+        adBg.type = Image.Type.Sliced;
+        adBg.color = new Color(0.16f, 0.76f, 0.36f, 0.98f);
+        adBg.raycastTarget = false;
+
+        GameObject adTxtObj = new GameObject("Label");
+        adTxtObj.transform.SetParent(adChip.transform, false);
+        RectTransform atRt = adTxtObj.AddComponent<RectTransform>();
+        atRt.anchorMin = Vector2.zero;
+        atRt.anchorMax = Vector2.one;
+        atRt.offsetMin = Vector2.zero;
+        atRt.offsetMax = Vector2.zero;
+        TMP_Text adTmp = adTxtObj.AddComponent<TextMeshProUGUI>();
+        BallMergeUITheme.ApplyFont(adTmp);
+        adTmp.text = "+AD";
+        adTmp.fontSize = 18f;
+        adTmp.fontStyle = FontStyles.Bold;
+        adTmp.color = Color.white;
+        adTmp.alignment = TextAlignmentOptions.Center;
+        adTmp.raycastTarget = false;
+    }
+
+    private void OnFreeCoinsAdClicked()
+    {
+        GameEvents.OnPlaySFX?.Invoke("Click");
+        AdsManager.EnsureInstance().ShowRewarded(AdPlacement.HudFreeCoins, () =>
+        {
+            if (PlayerDataManager.HasInstance)
+            {
+                PlayerDataManager.Instance.AddCoins(150);
+            }
+            GameEvents.OnPlaySFX?.Invoke("MissionDone");
+            GameEvents.OnShowToast?.Invoke("+150 FREE COINS!");
+        });
     }
 
     public void RefreshAll()

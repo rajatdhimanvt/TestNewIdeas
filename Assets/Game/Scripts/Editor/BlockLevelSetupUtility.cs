@@ -36,8 +36,8 @@ public static class BlockLevelSetupUtility
     private static void AutoInitializeBlockSystemOnce()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (SessionState.GetBool("BallMerge_BlockInitV16Checked", false)) return;
-        SessionState.SetBool("BallMerge_BlockInitV16Checked", true);
+        if (SessionState.GetBool("BallMerge_BlockInitV17Checked", false)) return;
+        SessionState.SetBool("BallMerge_BlockInitV17Checked", true);
 
         BlockLibrarySO existingLib = AssetDatabase.LoadAssetAtPath<BlockLibrarySO>(BLOCK_LIBRARY_PATH);
         bool needsUpgrade = existingLib == null
@@ -956,6 +956,7 @@ public static class BlockLevelSetupUtility
 
         EnsureComp<FloatingScoreManager>(managersObj);
         EnsureComp<PlayerDataManager>(managersObj);
+        EnsureComp<AdsManager>(managersObj);
 
         BallKitManager bkm = EnsureComp<BallKitManager>(managersObj);
         BallKitSO classicKit = AssetDatabase.LoadAssetAtPath<BallKitSO>("Assets/Game/Data/Kits/BallKit_classic_kit.asset");
@@ -1319,6 +1320,7 @@ public static class BlockLevelSetupUtility
 
     private static bool NeedsGameTestUpgrade()
     {
+        if (UnityEngine.Object.FindAnyObjectByType<AdsManager>(FindObjectsInactive.Include) == null) return true;
         if (UnityEngine.Object.FindAnyObjectByType<LevelBlockManager>(FindObjectsInactive.Include) == null) return true;
         if (UnityEngine.Object.FindAnyObjectByType<ThemeAnimatedBackground>(FindObjectsInactive.Include) == null) return true;
         Camera cam = Camera.main;
@@ -1333,6 +1335,14 @@ public static class BlockLevelSetupUtility
     private static void UpgradeGameTestSceneInternal(bool saveScene)
     {
         int changes = 0;
+
+        if (UnityEngine.Object.FindAnyObjectByType<AdsManager>(FindObjectsInactive.Include) == null)
+        {
+            GameObject managersObj = GameObject.Find("[Managers]");
+            if (managersObj == null) managersObj = new GameObject("[Managers]");
+            EnsureComp<AdsManager>(managersObj);
+            changes++;
+        }
 
         Camera cam = Camera.main;
         if (cam != null && cam.GetComponent<CameraShake2D>() == null)
