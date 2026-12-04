@@ -1450,7 +1450,40 @@ namespace GeometryBoxMaze.Editor
                 AssetDatabase.CreateAsset(catalog, GeometryBoxMazeSetup.CATALOG_PATH);
             }
             if (catalog.levels == null) catalog.levels = new List<GeometryMazeLevelData>();
-            if (!catalog.levels.Contains(asset))
+            if (catalog.HasChapters)
+            {
+                bool foundInChapter = false;
+                for (int c = 0; c < catalog.chapters.Count; c++)
+                {
+                    var ch = catalog.chapters[c];
+                    if (ch != null && ch.levels != null && ch.levels.Contains(asset))
+                    {
+                        foundInChapter = true;
+                        break;
+                    }
+                }
+                if (!foundInChapter)
+                {
+                    GeometryMazeChapterData targetCh = null;
+                    for (int c = catalog.chapters.Count - 1; c >= 0; c--)
+                    {
+                        if (catalog.chapters[c] != null)
+                        {
+                            targetCh = catalog.chapters[c];
+                            break;
+                        }
+                    }
+                    if (targetCh != null)
+                    {
+                        if (targetCh.levels == null) targetCh.levels = new List<GeometryMazeLevelData>();
+                        targetCh.levels.Add(asset);
+                        targetCh.levels.Sort((a, b) => a != null && b != null ? a.levelNumber.CompareTo(b.levelNumber) : 0);
+                        EditorUtility.SetDirty(targetCh);
+                    }
+                }
+                catalog.SyncLevelsListFromChapters();
+            }
+            else if (!catalog.levels.Contains(asset))
             {
                 catalog.levels.Add(asset);
                 catalog.levels.Sort((a, b) => a.levelNumber.CompareTo(b.levelNumber));
@@ -1459,7 +1492,7 @@ namespace GeometryBoxMaze.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            selectedCatalogIndex = Mathf.Max(0, catalog.levels.IndexOf(asset));
+            selectedCatalogIndex = Mathf.Max(0, catalog.FindLevelIndexByNumber(asset.levelNumber));
             savedAsset = asset;
             statusToast = $"Saved '{path}' ({asset.walls.Count} walls, {asset.holes.Count} holes, {asset.switchGates.Count} switches).";
             return true;

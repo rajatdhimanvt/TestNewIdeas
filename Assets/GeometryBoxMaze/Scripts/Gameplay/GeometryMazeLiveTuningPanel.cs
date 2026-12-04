@@ -23,11 +23,22 @@ namespace GeometryBoxMaze
             public float Step;
         }
 
+        private sealed class TuningSpec
+        {
+            public string Title;
+            public float MinVal;
+            public float MaxVal;
+            public float Step;
+            public Func<float> Getter;
+            public Action<float> Setter;
+            public Func<float, string> Formatter;
+        }
+
         private readonly List<TuningSliderRow> rows = new List<TuningSliderRow>();
-        private GameObject drawerRoot;
-        private Button toggleHudButton;
-        private TMP_Text toggleHudButtonLabel;
-        private bool initialized;
+        [SerializeField] private GameObject drawerRoot;
+        [SerializeField] private Button toggleHudButton;
+        [SerializeField] private TMP_Text toggleHudButtonLabel;
+        [NonSerialized] private bool initialized;
         private bool isOpen;
         private bool isSyncingWidgets;
 
@@ -40,14 +51,29 @@ namespace GeometryBoxMaze
             Sprite circleSprite,
             TMP_FontAsset font)
         {
-            if (initialized || gameplayHudPanel == null) return;
-            initialized = true;
+            if (gameplayHudPanel == null) return;
+            if (Application.isPlaying && initialized) return;
+            if (Application.isPlaying) initialized = true;
 
             GeometryMazeRuntimeTuning.EnsureLoaded();
-            GeometryMazeRuntimeTuning.OnTuningChanged += RefreshAllRows;
+            if (Application.isPlaying)
+            {
+                GeometryMazeRuntimeTuning.OnTuningChanged -= RefreshAllRows;
+                GeometryMazeRuntimeTuning.OnTuningChanged += RefreshAllRows;
+            }
 
             AttachHudTuneButton(gameplayHudPanel.transform, buttonSprite, font);
-            BuildDrawerUi(gameplayHudPanel.transform, cardSprite, buttonSprite, circleSprite, font);
+
+            Transform existingDrawer = gameplayHudPanel.transform.Find("BallTuningDrawer");
+            if (existingDrawer != null && Application.isPlaying)
+            {
+                BindExistingDrawerUi(existingDrawer.gameObject);
+            }
+            else
+            {
+                if (existingDrawer != null) DestroyImmediate(existingDrawer.gameObject);
+                BuildDrawerUi(gameplayHudPanel.transform, cardSprite, buttonSprite, circleSprite, font);
+            }
             SetOpen(false);
         }
 
@@ -195,74 +221,89 @@ namespace GeometryBoxMaze
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.content = cRt;
 
-            // Ball Physics Properties
-            AddTuningRow(content.transform, "Acceleration (Force)", 10f, 95f, 2f,
-                () => GeometryMazeRuntimeTuning.Acceleration, v => GeometryMazeRuntimeTuning.Acceleration = v, v => $"{v:F0}",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Max Roll Speed", 4f, 26f, 0.5f,
-                () => GeometryMazeRuntimeTuning.MaxSpeed, v => GeometryMazeRuntimeTuning.MaxSpeed = v, v => $"{v:F1}",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Floor Drag (Brake)", 0f, 3.5f, 0.05f,
-                () => GeometryMazeRuntimeTuning.LinearDrag, v => GeometryMazeRuntimeTuning.LinearDrag = v, v => $"{v:F2}",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Ball Mass (Weight)", 0.25f, 3.5f, 0.05f,
-                () => GeometryMazeRuntimeTuning.Mass, v => GeometryMazeRuntimeTuning.Mass = v, v => $"{v:F2}",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Wall Bounce", 0f, 0.95f, 0.04f,
-                () => GeometryMazeRuntimeTuning.Bounciness, v => GeometryMazeRuntimeTuning.Bounciness = v, v => $"{v:F2}",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Wall Friction", 0f, 0.40f, 0.005f,
-                () => GeometryMazeRuntimeTuning.WallFriction, v => GeometryMazeRuntimeTuning.WallFriction = v, v => $"{v:F3}",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Ball Size Scale", 0.70f, 1.35f, 0.05f,
-                () => GeometryMazeRuntimeTuning.BallSizeMult, v => GeometryMazeRuntimeTuning.BallSizeMult = v, v => $"{v:F2}x",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            // Tilt & Sensor Properties
-            AddTuningRow(content.transform, "Tilt Sensitivity", 0.50f, 2.50f, 0.05f,
-                () => GeometryMazeRuntimeTuning.TiltSensitivity, v => GeometryMazeRuntimeTuning.TiltSensitivity = v, v => $"{v:F2}x",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Max Tilt Angle", 8f, 55f, 1f,
-                () => GeometryMazeRuntimeTuning.MaxTiltDegrees, v => GeometryMazeRuntimeTuning.MaxTiltDegrees = v, v => $"{v:F0} deg",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Flat Dead Zone", 0f, 0.08f, 0.005f,
-                () => GeometryMazeRuntimeTuning.DeadZone, v => GeometryMazeRuntimeTuning.DeadZone = v, v => $"{v:F3}",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Tilt Responsiveness", 6f, 45f, 1f,
-                () => GeometryMazeRuntimeTuning.SmoothingSpeed, v => GeometryMazeRuntimeTuning.SmoothingSpeed = v, v => $"{v:F0}",
-                cardSprite, buttonSprite, circleSprite, font);
-
-            AddTuningRow(content.transform, "Start Curve (Exp)", 0.50f, 1.85f, 0.04f,
-                () => GeometryMazeRuntimeTuning.ResponseExponent, v => GeometryMazeRuntimeTuning.ResponseExponent = v, v => $"{v:F2}",
-                cardSprite, buttonSprite, circleSprite, font);
+            TuningSpec[] specs = BuildTuningSpecs();
+            for (int i = 0; i < specs.Length; i++)
+            {
+                AddTuningRow(content.transform, specs[i], cardSprite, buttonSprite, circleSprite, font);
+            }
 
             RefreshAllRows();
         }
 
+        private void BindExistingDrawerUi(GameObject existingDrawer)
+        {
+            drawerRoot = existingDrawer;
+            rows.Clear();
+
+            BindPresetBtn(drawerRoot.transform, "PresetLight", GeometryMazeRuntimeTuning.ApplyLightSteelPreset);
+            BindPresetBtn(drawerRoot.transform, "PresetFast", GeometryMazeRuntimeTuning.ApplyFeatherFastPreset);
+            BindPresetBtn(drawerRoot.transform, "PresetHeavy", GeometryMazeRuntimeTuning.ApplyHeavyClassicPreset);
+            BindPresetBtn(drawerRoot.transform, "PresetReset", GeometryMazeRuntimeTuning.ResetToDefaults);
+
+            Transform closeTf = drawerRoot.transform.Find("CloseDrawerBtn");
+            Button closeBtn = closeTf != null ? closeTf.GetComponent<Button>() : null;
+            if (closeBtn != null)
+            {
+                closeBtn.onClick.RemoveAllListeners();
+                closeBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); SetOpen(false); });
+            }
+
+            Transform content = drawerRoot.transform.Find("ScrollViewport/TuningRowsContent");
+            if (content == null) return;
+
+            TuningSpec[] specs = BuildTuningSpecs();
+            for (int i = 0; i < specs.Length; i++)
+            {
+                TuningSpec spec = specs[i];
+                Transform rowTf = content.Find($"Row_{spec.Title}");
+                if (rowTf == null) continue;
+
+                Slider slider = rowTf.Find("Slider")?.GetComponent<Slider>();
+                Button minusBtn = rowTf.Find("MinusBtn")?.GetComponent<Button>();
+                Button plusBtn = rowTf.Find("PlusBtn")?.GetComponent<Button>();
+                TMP_Text valueTxt = rowTf.Find("ValueText")?.GetComponent<TMP_Text>();
+                BindTuningRowEvents(slider, minusBtn, plusBtn, valueTxt, spec);
+            }
+
+            RefreshAllRows();
+        }
+
+        private static void BindPresetBtn(Transform parent, string name, Action presetAction)
+        {
+            Button btn = parent.Find(name)?.GetComponent<Button>();
+            if (btn == null) return;
+            btn.onClick.RemoveAllListeners();
+            btn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); presetAction?.Invoke(); });
+        }
+
+        private static TuningSpec[] BuildTuningSpecs()
+        {
+            return new[]
+            {
+                new TuningSpec { Title = "Acceleration (Force)", MinVal = 10f, MaxVal = 95f, Step = 2f, Getter = () => GeometryMazeRuntimeTuning.Acceleration, Setter = v => GeometryMazeRuntimeTuning.Acceleration = v, Formatter = v => $"{v:F0}" },
+                new TuningSpec { Title = "Max Roll Speed", MinVal = 4f, MaxVal = 26f, Step = 0.5f, Getter = () => GeometryMazeRuntimeTuning.MaxSpeed, Setter = v => GeometryMazeRuntimeTuning.MaxSpeed = v, Formatter = v => $"{v:F1}" },
+                new TuningSpec { Title = "Floor Drag (Brake)", MinVal = 0f, MaxVal = 3.5f, Step = 0.05f, Getter = () => GeometryMazeRuntimeTuning.LinearDrag, Setter = v => GeometryMazeRuntimeTuning.LinearDrag = v, Formatter = v => $"{v:F2}" },
+                new TuningSpec { Title = "Ball Mass (Weight)", MinVal = 0.25f, MaxVal = 3.5f, Step = 0.05f, Getter = () => GeometryMazeRuntimeTuning.Mass, Setter = v => GeometryMazeRuntimeTuning.Mass = v, Formatter = v => $"{v:F2}" },
+                new TuningSpec { Title = "Wall Bounce", MinVal = 0f, MaxVal = 0.95f, Step = 0.04f, Getter = () => GeometryMazeRuntimeTuning.Bounciness, Setter = v => GeometryMazeRuntimeTuning.Bounciness = v, Formatter = v => $"{v:F2}" },
+                new TuningSpec { Title = "Wall Friction", MinVal = 0f, MaxVal = 0.40f, Step = 0.005f, Getter = () => GeometryMazeRuntimeTuning.WallFriction, Setter = v => GeometryMazeRuntimeTuning.WallFriction = v, Formatter = v => $"{v:F3}" },
+                new TuningSpec { Title = "Ball Size Scale", MinVal = 0.70f, MaxVal = 1.35f, Step = 0.05f, Getter = () => GeometryMazeRuntimeTuning.BallSizeMult, Setter = v => GeometryMazeRuntimeTuning.BallSizeMult = v, Formatter = v => $"{v:F2}x" },
+                new TuningSpec { Title = "Tilt Sensitivity", MinVal = 0.50f, MaxVal = 2.50f, Step = 0.05f, Getter = () => GeometryMazeRuntimeTuning.TiltSensitivity, Setter = v => GeometryMazeRuntimeTuning.TiltSensitivity = v, Formatter = v => $"{v:F2}x" },
+                new TuningSpec { Title = "Max Tilt Angle", MinVal = 8f, MaxVal = 55f, Step = 1f, Getter = () => GeometryMazeRuntimeTuning.MaxTiltDegrees, Setter = v => GeometryMazeRuntimeTuning.MaxTiltDegrees = v, Formatter = v => $"{v:F0} deg" },
+                new TuningSpec { Title = "Flat Dead Zone", MinVal = 0f, MaxVal = 0.08f, Step = 0.005f, Getter = () => GeometryMazeRuntimeTuning.DeadZone, Setter = v => GeometryMazeRuntimeTuning.DeadZone = v, Formatter = v => $"{v:F3}" },
+                new TuningSpec { Title = "Tilt Responsiveness", MinVal = 6f, MaxVal = 45f, Step = 1f, Getter = () => GeometryMazeRuntimeTuning.SmoothingSpeed, Setter = v => GeometryMazeRuntimeTuning.SmoothingSpeed = v, Formatter = v => $"{v:F0}" },
+                new TuningSpec { Title = "Start Curve (Exp)", MinVal = 0.50f, MaxVal = 1.85f, Step = 0.04f, Getter = () => GeometryMazeRuntimeTuning.ResponseExponent, Setter = v => GeometryMazeRuntimeTuning.ResponseExponent = v, Formatter = v => $"{v:F2}" },
+            };
+        }
+
         private void AddTuningRow(
             Transform parent,
-            string title,
-            float minVal,
-            float maxVal,
-            float step,
-            Func<float> getter,
-            Action<float> setter,
-            Func<float, string> formatter,
+            TuningSpec spec,
             Sprite cardSprite,
             Sprite buttonSprite,
             Sprite circleSprite,
             TMP_FontAsset font)
         {
-            GameObject rowObj = new GameObject($"Row_{title}");
+            GameObject rowObj = new GameObject($"Row_{spec.Title}");
             rowObj.transform.SetParent(parent, false);
             RectTransform rowRt = rowObj.AddComponent<RectTransform>();
             rowRt.sizeDelta = new Vector2(876f, 68f);
@@ -272,7 +313,7 @@ namespace GeometryBoxMaze
             if (cardSprite != null) rowBg.type = Image.Type.Sliced;
             rowBg.color = new Color(0.13f, 0.19f, 0.30f, 0.92f);
 
-            CreateText(rowObj.transform, "Label", title,
+            CreateText(rowObj.transform, "Label", spec.Title,
                 new Vector2(-288f, 0f), new Vector2(266f, 52f), 20f, new Color(0.90f, 0.95f, 1f), TextAlignmentOptions.Left, font);
 
             // "-" button
@@ -287,8 +328,8 @@ namespace GeometryBoxMaze
             sRt.sizeDelta = new Vector2(304f, 40f);
 
             Slider slider = sliderObj.AddComponent<Slider>();
-            slider.minValue = minVal;
-            slider.maxValue = maxVal;
+            slider.minValue = spec.MinVal;
+            slider.maxValue = spec.MaxVal;
 
             Image track = CreateImage(sliderObj.transform, "Track", Vector2.zero, new Vector2(304f, 18f), cardSprite, new Color(0.08f, 0.12f, 0.20f, 1f), false);
             if (cardSprite != null) track.type = Image.Type.Sliced;
@@ -319,35 +360,52 @@ namespace GeometryBoxMaze
             Button plusBtn = CreateButton(rowObj.transform, "PlusBtn", "+",
                 new Vector2(260f, 0f), new Vector2(48f, 48f), buttonSprite, new Color(0.24f, 0.34f, 0.52f, 1f), 26f, font, out _);
 
-            TMP_Text valueTxt = CreateText(rowObj.transform, "ValueText", formatter(getter()),
+            TMP_Text valueTxt = CreateText(rowObj.transform, "ValueText", spec.Formatter(spec.Getter()),
                 new Vector2(362f, 0f), new Vector2(132f, 52f), 20f, new Color(0.45f, 0.96f, 0.72f), TextAlignmentOptions.Right, font);
 
+            BindTuningRowEvents(slider, minusBtn, plusBtn, valueTxt, spec);
+        }
+
+        private void BindTuningRowEvents(Slider slider, Button minusBtn, Button plusBtn, TMP_Text valueTxt, TuningSpec spec)
+        {
             var row = new TuningSliderRow
             {
                 Slider = slider,
                 ValueText = valueTxt,
-                Getter = getter,
-                Setter = setter,
-                Formatter = formatter,
-                Step = step
+                Getter = spec.Getter,
+                Setter = spec.Setter,
+                Formatter = spec.Formatter,
+                Step = spec.Step
             };
             rows.Add(row);
 
-            slider.onValueChanged.AddListener(val =>
+            if (slider != null)
             {
-                if (isSyncingWidgets) return;
-                setter(val);
-            });
-            minusBtn.onClick.AddListener(() =>
+                slider.onValueChanged.RemoveAllListeners();
+                slider.onValueChanged.AddListener(val =>
+                {
+                    if (isSyncingWidgets) return;
+                    spec.Setter(val);
+                });
+            }
+            if (minusBtn != null)
             {
-                GeometryMazeAudio.PlayClick();
-                setter(Mathf.Clamp(getter() - step, minVal, maxVal));
-            });
-            plusBtn.onClick.AddListener(() =>
+                minusBtn.onClick.RemoveAllListeners();
+                minusBtn.onClick.AddListener(() =>
+                {
+                    GeometryMazeAudio.PlayClick();
+                    spec.Setter(Mathf.Clamp(spec.Getter() - spec.Step, spec.MinVal, spec.MaxVal));
+                });
+            }
+            if (plusBtn != null)
             {
-                GeometryMazeAudio.PlayClick();
-                setter(Mathf.Clamp(getter() + step, minVal, maxVal));
-            });
+                plusBtn.onClick.RemoveAllListeners();
+                plusBtn.onClick.AddListener(() =>
+                {
+                    GeometryMazeAudio.PlayClick();
+                    spec.Setter(Mathf.Clamp(spec.Getter() + spec.Step, spec.MinVal, spec.MaxVal));
+                });
+            }
         }
 
         private void RefreshAllRows()

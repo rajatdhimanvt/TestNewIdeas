@@ -1,4 +1,5 @@
 using System.Collections;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,13 +7,15 @@ using UnityEngine.UI;
 namespace GeometryBoxMaze
 {
     /// <summary>
-    /// Manages all UI screens for the Geometry Box Tilt Maze scene:
-    /// Main Menu, 5-Level Select Grid, Live Gameplay HUD (with Spirit-Level Bubble & Calibrate button),
-    /// Pause Settings (Sensitivity + Mute), Level Complete (1-3 Star display), and Game Over.
+    /// Coordinates all UI views for Geometry Box Tilt Maze:
+    /// - Launches directly into the Spiral-Bound Notebook Zigzag Map (no separate Home Screen)
+    /// - Integrated Protractor Lucky Spinner & Shield/Ad Rewards modals
+    /// - Minimalist floating translucent Gameplay HUD pills
+    /// - Warm Ivory Notebook overlays for Settings/Pause, Level Complete (w/ 2x Ad), and Game Over (w/ Shield & Ad Revive)
     /// </summary>
     public class GeometryMazeUI : MonoBehaviour
     {
-        [Header("Root Panels")]
+        [Header("Legacy / Scene Root Panels")]
         [SerializeField] private GameObject mainMenuPanel;
         [SerializeField] private GameObject levelSelectPanel;
         [SerializeField] private GameObject gameplayHudPanel;
@@ -20,21 +23,22 @@ namespace GeometryBoxMaze
         [SerializeField] private GameObject levelCompletePanel;
         [SerializeField] private GameObject gameOverPanel;
 
-        [Header("Main Menu Elements")]
-        [SerializeField] private TMP_Text mainMenuStarsText;
-        [SerializeField] private Button mainPlayButton;
-        [SerializeField] private Button mainLevelsButton;
-        [SerializeField] private Button mainRandomMazeButton;
-        [SerializeField] private Button mainSwitchGameButton;
-        [SerializeField] private Slider menuSensitivitySlider;
-        [SerializeField] private TMP_Text menuSensitivityText;
-
-        [Header("Level Select Elements")]
-        [SerializeField] private Transform levelGridContainer;
-        [SerializeField] private Button levelSelectBackButton;
+        [Header("Shared Sprites")]
         [SerializeField] private Sprite uiCardSprite;
         [SerializeField] private Sprite uiButtonSprite;
         [SerializeField] private Sprite starSprite;
+        [SerializeField] private Sprite deskWoodSprite;
+        [SerializeField] private Sprite graphPaperSprite;
+        [SerializeField] private Sprite pillSprite;
+        [SerializeField] private Sprite dottedRingSprite;
+        [SerializeField] private Sprite rulerDockSprite;
+        [SerializeField] private Sprite setSquareSprite;
+        [SerializeField] private Sprite chromeBallSprite;
+        [SerializeField] private Sprite eraserSprite;
+        [SerializeField] private Sprite magnetSprite;
+        [SerializeField] private Sprite protractorSprite;
+        [SerializeField] private Sprite spinWheelSprite;
+        [SerializeField] private Sprite wheelPointerSprite;
 
         [Header("Gameplay HUD Elements")]
         [SerializeField] private TMP_Text hudLevelTitleText;
@@ -48,7 +52,7 @@ namespace GeometryBoxMaze
         [SerializeField] private Button hudRestartButton;
         [SerializeField] private Button hudPauseButton;
 
-        [Header("Pause Menu Elements")]
+        [Header("Pause / Settings Elements")]
         [SerializeField] private Slider pauseSensitivitySlider;
         [SerializeField] private TMP_Text pauseSensitivityText;
         [SerializeField] private Button pauseMuteButton;
@@ -73,21 +77,146 @@ namespace GeometryBoxMaze
         [SerializeField] private Button gameOverRetryButton;
         [SerializeField] private Button gameOverMenuButton;
 
+        // Unused serialized fields kept harmlessly so legacy Unity scene serialization throws zero warnings
+        [HideInInspector, SerializeField] private TMP_Text mainMenuStarsText;
+        [HideInInspector, SerializeField] private Button mainPlayButton;
+        [HideInInspector, SerializeField] private Button mainLevelsButton;
+        [HideInInspector, SerializeField] private Button mainRandomMazeButton;
+        [HideInInspector, SerializeField] private Button mainSwitchGameButton;
+        [HideInInspector, SerializeField] private Slider menuSensitivitySlider;
+        [HideInInspector, SerializeField] private TMP_Text menuSensitivityText;
+        [HideInInspector, SerializeField] private Transform levelGridContainer;
+        [HideInInspector, SerializeField] private Button levelSelectBackButton;
+
         private GeometryMazeManager manager;
         private GeometryMazeTiltInput tiltInput;
-        private GeometryMazeLiveTuningPanel liveTuningPanel;
+        [SerializeField] private GeometryMazeLiveTuningPanel liveTuningPanel;
+        [SerializeField] private GeometryMazeZigzagMapView zigzagMapView;
+        [SerializeField] private GeometryMazeModals modals;
+        [SerializeField] private GeometryMazeFpsCounter fpsCounter;
+
+        [SerializeField] private TMP_Text globalToastText;
+        [SerializeField] private GameObject globalToastPill;
         private Coroutine toastRoutine;
         private bool hooksBound;
+
+        // Cached HUD values so unchanged TMP texts never allocate or trigger Canvas rebuilds
+        private int lastHudLevelNumber = -1;
+        private int lastHudGoalsCaptured = -1;
+        private int lastHudRequiredGoals = -1;
+        private int lastHudPinsCollected = -1;
+        private int lastHudTotalPins = -1;
+        private int lastHudDeciseconds = -1;
+        private bool lastHudTimedMode;
+        private bool lastHudUrgentTimer;
+        private int lastHudSensorHint = -1;
+        private Vector2 lastSpiritTilt = new Vector2(999f, 999f);
+
+        // Dynamically upgraded card widgets
+        [SerializeField] private TMP_Text pauseTitleText;
+        [SerializeField] private TMP_Text pauseResumeLabel;
+        [SerializeField] private TMP_Text pauseHomeLabel;
+        [SerializeField] private Button winDoubleAdBtn;
+        [SerializeField] private TMP_Text winCoinsBadgeText;
+        [SerializeField] private Button goReviveShieldBtn;
+        [SerializeField] private TMP_Text goReviveShieldLabel;
+        [SerializeField] private Button goReviveAdBtn;
+        [SerializeField] private TMP_Text goMenuLabel;
+
+#if UNITY_EDITOR
+        public void BuildSceneUIPreBaked(GeometryMazeLevelCatalog catalog, TMP_FontAsset sharedFont, Sprite circleSpr, GeometryMazeMapConfig mapConfig = null)
+        {
+            EnsureFallbackSprites();
+            if (sharedFont == null)
+            {
+                sharedFont = hudLevelTitleText != null ? hudLevelTitleText.font : TMP_Settings.defaultFontAsset;
+            }
+            if (circleSpr == null && spiritLevelBubble != null)
+            {
+                circleSpr = spiritLevelBubble.GetComponent<Image>()?.sprite;
+            }
+
+            if (modals == null)
+            {
+                modals = gameObject.GetComponent<GeometryMazeModals>() ?? gameObject.AddComponent<GeometryMazeModals>();
+            }
+            modals.BuildForEditorScene(transform, uiCardSprite, pillSprite, spinWheelSprite, wheelPointerSprite, sharedFont);
+
+            if (zigzagMapView == null)
+            {
+                zigzagMapView = gameObject.GetComponent<GeometryMazeZigzagMapView>() ?? gameObject.AddComponent<GeometryMazeZigzagMapView>();
+            }
+            zigzagMapView.BuildForEditorScene(transform, null, catalog, CreateSpriteBundle(circleSpr), sharedFont, mapConfig);
+
+            RestyleGameplayHud(sharedFont, circleSpr);
+            RestyleOverlays(sharedFont);
+            BuildGlobalToastPill(sharedFont);
+            fpsCounter = GeometryMazeFpsCounter.Create(transform, pillSprite, circleSpr, sharedFont);
+
+            if (gameplayHudPanel != null)
+            {
+                liveTuningPanel = GetComponent<GeometryMazeLiveTuningPanel>() ?? gameObject.AddComponent<GeometryMazeLiveTuningPanel>();
+                liveTuningPanel.InitializeAndAttach(gameplayHudPanel, uiCardSprite, pillSprite, circleSpr, sharedFont);
+            }
+
+            if (zigzagMapView != null && zigzagMapView.PanelRoot != null)
+            {
+                zigzagMapView.PanelRoot.transform.SetAsFirstSibling();
+                zigzagMapView.PanelRoot.SetActive(true);
+            }
+            if (gameplayHudPanel != null) gameplayHudPanel.SetActive(false);
+            if (pausePanel != null)
+            {
+                pausePanel.transform.SetSiblingIndex(Mathf.Min(2, transform.childCount - 1));
+                pausePanel.SetActive(false);
+            }
+            if (levelCompletePanel != null) levelCompletePanel.SetActive(false);
+            if (gameOverPanel != null) gameOverPanel.SetActive(false);
+            modals?.CloseAll();
+            if (globalToastPill != null) globalToastPill.SetActive(false);
+            if (fpsCounter != null)
+            {
+                fpsCounter.transform.SetAsLastSibling();
+                fpsCounter.gameObject.SetActive(true);
+                fpsCounter.SetHeaderPlacement(true);
+            }
+
+            UnityEditor.EditorUtility.SetDirty(this);
+            UnityEditor.EditorUtility.SetDirty(zigzagMapView);
+            UnityEditor.EditorUtility.SetDirty(modals);
+            if (fpsCounter != null) UnityEditor.EditorUtility.SetDirty(fpsCounter);
+            if (liveTuningPanel != null) UnityEditor.EditorUtility.SetDirty(liveTuningPanel);
+        }
+#endif
 
         public void Bind(GeometryMazeManager mgr, GeometryMazeTiltInput tilt)
         {
             manager = mgr;
             tiltInput = tilt;
+
+            EnsureFallbackSprites();
+
             if (!hooksBound)
             {
                 hooksBound = true;
                 WireButtonAndSliderCallbacks();
                 GeometryMazeRuntimeTuning.OnTuningChanged += SyncSensitivityWidgets;
+                GameEvents.OnShowToast += ShowBannerToast;
+            }
+
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+            if (levelSelectPanel != null) levelSelectPanel.SetActive(false);
+
+            TMP_FontAsset sharedFont = hudLevelTitleText != null ? hudLevelTitleText.font : TMP_Settings.defaultFontAsset;
+            Sprite circleSpr = spiritLevelBubble != null ? spiritLevelBubble.GetComponent<Image>()?.sprite : null;
+
+            BuildZigzagMapAndModals(sharedFont, circleSpr);
+            RestyleGameplayHud(sharedFont, circleSpr);
+            RestyleOverlays(sharedFont);
+            BuildGlobalToastPill(sharedFont);
+            if (fpsCounter == null)
+            {
+                fpsCounter = GeometryMazeFpsCounter.BindOrCreate(transform, pillSprite, circleSpr, sharedFont);
             }
 
             if (gameplayHudPanel != null)
@@ -97,9 +226,7 @@ namespace GeometryBoxMaze
                 {
                     liveTuningPanel = gameObject.AddComponent<GeometryMazeLiveTuningPanel>();
                 }
-                Sprite circleSpr = spiritLevelBubble != null ? spiritLevelBubble.GetComponent<Image>()?.sprite : null;
-                TMP_FontAsset sharedFont = hudLevelTitleText != null ? hudLevelTitleText.font : null;
-                liveTuningPanel.InitializeAndAttach(gameplayHudPanel, uiCardSprite, uiButtonSprite, circleSpr, sharedFont);
+                liveTuningPanel.InitializeAndAttach(gameplayHudPanel, uiCardSprite, pillSprite, circleSpr, sharedFont);
             }
 
             SyncSensitivityWidgets();
@@ -108,70 +235,489 @@ namespace GeometryBoxMaze
             if (hudCalibrationToastText != null) hudCalibrationToastText.gameObject.SetActive(false);
         }
 
+        private GeometryMazeZigzagMapView.SpriteBundle CreateSpriteBundle(Sprite circleSpr)
+        {
+            return new GeometryMazeZigzagMapView.SpriteBundle
+            {
+                deskWood = deskWoodSprite,
+                graphPaper = graphPaperSprite,
+                card9Slice = uiCardSprite,
+                btn9Slice = uiButtonSprite,
+                pill9Slice = pillSprite,
+                circleSoft = circleSpr,
+                star = starSprite,
+                dottedRing = dottedRingSprite,
+                rulerDock = rulerDockSprite,
+                setSquare = setSquareSprite,
+                chromeBall = chromeBallSprite,
+                eraser = eraserSprite,
+                magnet = magnetSprite,
+                protractor = protractorSprite,
+                spinWheel = spinWheelSprite
+            };
+        }
+
         private void OnDestroy()
         {
             GeometryMazeRuntimeTuning.OnTuningChanged -= SyncSensitivityWidgets;
+            GameEvents.OnShowToast -= ShowBannerToast;
+        }
+
+        private void EnsureFallbackSprites()
+        {
+            if (graphPaperSprite == null) graphPaperSprite = GeometryMazeRuntimeSprites.GetGraphPaperSprite();
+            if (pillSprite == null) pillSprite = GeometryMazeRuntimeSprites.GetPillSprite();
+            if (dottedRingSprite == null) dottedRingSprite = GeometryMazeRuntimeSprites.GetDottedRingSprite();
+            if (rulerDockSprite == null) rulerDockSprite = GeometryMazeRuntimeSprites.GetRulerDockSprite();
+            if (setSquareSprite == null) setSquareSprite = GeometryMazeRuntimeSprites.GetSetSquareSprite();
+            if (spinWheelSprite == null) spinWheelSprite = GeometryMazeRuntimeSprites.GetSpinWheelSprite();
+            if (wheelPointerSprite == null) wheelPointerSprite = GeometryMazeRuntimeSprites.GetWheelPointerSprite();
+        }
+
+        private void BuildZigzagMapAndModals(TMP_FontAsset sharedFont, Sprite circleSpr)
+        {
+            if (modals == null)
+            {
+                modals = gameObject.GetComponent<GeometryMazeModals>() ?? gameObject.AddComponent<GeometryMazeModals>();
+            }
+            modals.Initialize(
+                transform,
+                uiCardSprite,
+                pillSprite,
+                spinWheelSprite,
+                wheelPointerSprite,
+                sharedFont,
+                () => zigzagMapView?.RefreshStatsLabels());
+
+            if (zigzagMapView == null)
+            {
+                zigzagMapView = gameObject.GetComponent<GeometryMazeZigzagMapView>() ?? gameObject.AddComponent<GeometryMazeZigzagMapView>();
+            }
+            zigzagMapView.Initialize(
+                transform,
+                manager,
+                CreateSpriteBundle(circleSpr),
+                sharedFont,
+                onOpenSpinner: () => modals?.OpenSpinner(),
+                onOpenShields: () => modals?.OpenShieldShop(),
+                onOpenSettings: () => manager?.OpenSettingsFromMap(),
+                onWatchAdCoins: () => manager?.WatchAdForFreeCoins(),
+                onShowToast: ShowBannerToast);
+        }
+
+        private void BuildGlobalToastPill(TMP_FontAsset sharedFont)
+        {
+            if (globalToastPill == null)
+            {
+                Transform existing = transform.Find("GlobalToastPill");
+                if (existing != null)
+                {
+                    globalToastPill = existing.gameObject;
+                    globalToastText = existing.GetComponentInChildren<TMP_Text>(true);
+                }
+            }
+            if (globalToastPill != null) return;
+
+            globalToastPill = GeometryMazeUIKit.CreateCard(transform, "GlobalToastPill", new Vector2(0f, 680f), new Vector2(740f, 64f), pillSprite, new Color(0.10f, 0.16f, 0.26f, 0.94f), raycastTarget: false);
+            GeometryMazeUIKit.EnsureSubCanvas(globalToastPill, needsRaycaster: false, overrideSorting: true, sortingOrder: 55);
+            globalToastText = GeometryMazeUIKit.CreateText(globalToastPill.transform, "Text", "", Vector2.zero, new Vector2(700f, 54f), 25f, new Color(0.42f, 0.98f, 0.64f), TextAlignmentOptions.Center, sharedFont);
+            globalToastPill.SetActive(false);
+        }
+
+        private void RestyleGameplayHud(TMP_FontAsset font, Sprite circleSpr)
+        {
+            if (gameplayHudPanel == null) return;
+
+            Transform topBar = gameplayHudPanel.transform.Find("TopHUDBar");
+            if (topBar != null)
+            {
+                SetAnchorPos(topBar, new Vector2(0f, 826f));
+                GeometryMazeUIKit.EnsureSubCanvas(topBar.gameObject, needsRaycaster: true);
+
+                Image topBg = topBar.GetComponent<Image>();
+                if (topBg != null)
+                {
+                    topBg.enabled = false;
+                    topBg.raycastTarget = false;
+                }
+
+                // Clean floating translucent pills instead of heavy full-width dark bar
+                GameObject leftPill = topBar.Find("FloatingLeftPill")?.gameObject;
+                if (leftPill == null)
+                {
+                    leftPill = GeometryMazeUIKit.CreateCard(topBar, "FloatingLeftPill", new Vector2(-218f, 0f), new Vector2(544f, 108f), pillSprite, GeometryMazeUIKit.FloatHudDark, raycastTarget: false);
+                    leftPill.transform.SetAsFirstSibling();
+                }
+
+                GameObject timerPill = topBar.Find("FloatingTimerPill")?.gameObject;
+                if (timerPill == null)
+                {
+                    timerPill = GeometryMazeUIKit.CreateCard(topBar, "FloatingTimerPill", new Vector2(210f, 0f), new Vector2(248f, 92f), pillSprite, GeometryMazeUIKit.FloatHudDark, raycastTarget: false);
+                    timerPill.transform.SetSiblingIndex(1);
+                }
+                GeometryMazeUIKit.EnsureSubCanvas(timerPill, needsRaycaster: false);
+
+                if (hudLevelTitleText != null)
+                {
+                    RectTransform rt = hudLevelTitleText.rectTransform;
+                    rt.anchoredPosition = new Vector2(-218f, 20f);
+                    rt.sizeDelta = new Vector2(490f, 44f);
+                    hudLevelTitleText.fontSize = 27f;
+                    hudLevelTitleText.raycastTarget = false;
+                }
+                if (hudModeBadgeText != null)
+                {
+                    RectTransform rt = hudModeBadgeText.rectTransform;
+                    rt.anchoredPosition = new Vector2(-288f, -20f);
+                    rt.sizeDelta = new Vector2(330f, 32f);
+                    hudModeBadgeText.fontSize = 20f;
+                    hudModeBadgeText.raycastTarget = false;
+                }
+                if (hudPinsText != null)
+                {
+                    RectTransform rt = hudPinsText.rectTransform;
+                    rt.anchoredPosition = new Vector2(-36f, -20f);
+                    rt.sizeDelta = new Vector2(150f, 34f);
+                    hudPinsText.alignment = TextAlignmentOptions.Right;
+                    hudPinsText.fontSize = 22f;
+                    hudPinsText.raycastTarget = false;
+                }
+                if (hudTimerText != null)
+                {
+                    // Place TimerText inside FloatingTimerPill's isolated Sub-Canvas so 10Hz ticks don't dirty TopHUDBar!
+                    hudTimerText.transform.SetParent(timerPill.transform, false);
+                    RectTransform rt = hudTimerText.rectTransform;
+                    rt.anchoredPosition = Vector2.zero;
+                    rt.sizeDelta = new Vector2(224f, 48f);
+                    hudTimerText.alignment = TextAlignmentOptions.Center;
+                    hudTimerText.fontSize = 27f;
+                    hudTimerText.raycastTarget = false;
+                }
+                if (hudPauseButton != null)
+                {
+                    RectTransform rt = hudPauseButton.GetComponent<RectTransform>();
+                    rt.anchoredPosition = new Vector2(414f, 0f);
+                    rt.sizeDelta = new Vector2(96f, 96f);
+                    Image pImg = hudPauseButton.GetComponent<Image>();
+                    if (pImg != null)
+                    {
+                        if (circleSpr != null) pImg.sprite = circleSpr;
+                        pImg.color = GeometryMazeUIKit.FloatHudDark;
+                    }
+                }
+            }
+
+            Transform botBar = gameplayHudPanel.transform.Find("BottomHUDBar");
+            if (botBar != null)
+            {
+                GeometryMazeUIKit.EnsureSubCanvas(botBar.gameObject, needsRaycaster: true);
+                Image botBg = botBar.GetComponent<Image>();
+                if (botBg != null)
+                {
+                    botBg.enabled = false;
+                    botBg.raycastTarget = false;
+                }
+
+                Transform ringTf = botBar.Find("SpiritLevelRing");
+                if (ringTf != null)
+                {
+                    GeometryMazeUIKit.EnsureSubCanvas(ringTf.gameObject, needsRaycaster: false);
+                    Image ringImg = ringTf.GetComponent<Image>();
+                    if (ringImg != null)
+                    {
+                        ringImg.color = GeometryMazeUIKit.FloatHudDark;
+                        ringImg.raycastTarget = false;
+                    }
+                    if (spiritLevelBubble != null)
+                    {
+                        Image bImg = spiritLevelBubble.GetComponent<Image>();
+                        if (bImg != null) bImg.raycastTarget = false;
+                    }
+                }
+
+                if (hudControlsHintText != null)
+                {
+                    hudControlsHintText.color = new Color(1f, 0.98f, 0.92f, 0.85f);
+                    hudControlsHintText.fontSize = 18f;
+                    hudControlsHintText.raycastTarget = false;
+                }
+                if (hudCalibrateButton != null)
+                {
+                    Image cImg = hudCalibrateButton.GetComponent<Image>();
+                    if (cImg != null)
+                    {
+                        cImg.sprite = pillSprite;
+                        GeometryMazeUIKit.ConfigureSlicedImage(cImg, pillSprite, ((RectTransform)hudCalibrateButton.transform).sizeDelta);
+                        cImg.color = GeometryMazeUIKit.EmeraldPlay;
+                    }
+                    TMP_Text cLbl = hudCalibrateButton.GetComponentInChildren<TMP_Text>(true);
+                    if (cLbl != null) cLbl.text = "RE-CENTER";
+                }
+                if (hudRestartButton != null)
+                {
+                    Image rImg = hudRestartButton.GetComponent<Image>();
+                    if (rImg != null)
+                    {
+                        rImg.sprite = pillSprite;
+                        GeometryMazeUIKit.ConfigureSlicedImage(rImg, pillSprite, ((RectTransform)hudRestartButton.transform).sizeDelta);
+                        rImg.color = GeometryMazeUIKit.AmberSwitch;
+                    }
+                }
+            }
+        }
+
+        private void RestyleOverlays(TMP_FontAsset font)
+        {
+            // 1. Bright Paper Pause / Settings Card
+            if (pausePanel != null)
+            {
+                GeometryMazeUIKit.EnsureSubCanvas(pausePanel, needsRaycaster: true);
+                Transform win = pausePanel.transform.Find("PauseWindow");
+                if (win != null)
+                {
+                    Image bg = win.GetComponent<Image>();
+                    if (bg != null) bg.color = GeometryMazeUIKit.PaperIvory;
+
+                    Transform titleTf = win.Find("Title");
+                    if (titleTf != null)
+                    {
+                        pauseTitleText = titleTf.GetComponent<TMP_Text>();
+                        if (pauseTitleText != null) pauseTitleText.color = GeometryMazeUIKit.InkDark;
+                    }
+                    if (pauseSensitivityText != null) pauseSensitivityText.color = GeometryMazeUIKit.InkDark;
+                    Transform sensBox = win.Find("PauseSensitivityRow");
+                    if (sensBox != null)
+                    {
+                        Image sBg = sensBox.GetComponent<Image>();
+                        if (sBg != null) sBg.color = GeometryMazeUIKit.PaperChip;
+                    }
+
+                    if (pauseResumeButton != null) pauseResumeLabel = pauseResumeButton.GetComponentInChildren<TMP_Text>(true);
+                    if (pauseHomeButton != null)
+                    {
+                        pauseHomeLabel = pauseHomeButton.GetComponentInChildren<TMP_Text>(true);
+                        if (pauseHomeLabel != null) pauseHomeLabel.text = "LEVELS MAP";
+                    }
+                }
+            }
+
+            // 2. Bright Paper Level Complete Card + Coins & 2X Rewarded Ad Button
+            if (levelCompletePanel != null)
+            {
+                GeometryMazeUIKit.EnsureSubCanvas(levelCompletePanel, needsRaycaster: true);
+                Transform win = levelCompletePanel.transform.Find("WinWindow");
+                if (win != null)
+                {
+                    RectTransform wrt = win.GetComponent<RectTransform>();
+                    wrt.sizeDelta = new Vector2(860f, 1020f);
+                    Image bg = win.GetComponent<Image>();
+                    if (bg != null) bg.color = GeometryMazeUIKit.PaperIvory;
+
+                    if (winTitleText != null) winTitleText.color = new Color(0.08f, 0.56f, 0.30f, 1f);
+                    if (winTimeText != null) winTimeText.color = GeometryMazeUIKit.InkMuted;
+
+                    Transform existingCoins = win.Find("WinCoinsBadge");
+                    if (existingCoins == null)
+                    {
+                        GameObject badge = GeometryMazeUIKit.CreateCard(win, "WinCoinsBadge", new Vector2(0f, -12f), new Vector2(460f, 58f), pillSprite, new Color(0.98f, 0.92f, 0.72f, 1f));
+                        winCoinsBadgeText = GeometryMazeUIKit.CreateText(badge.transform, "Txt", "+35 COINS EARNED", Vector2.zero, new Vector2(430f, 48f), 26f, new Color(0.62f, 0.38f, 0.04f, 1f), TextAlignmentOptions.Center, font);
+                    }
+                    else
+                    {
+                        winCoinsBadgeText = existingCoins.GetComponentInChildren<TMP_Text>(true);
+                    }
+
+                    winDoubleAdBtn = win.Find("DoubleCoinsAdBtn")?.GetComponent<Button>();
+                    if (winDoubleAdBtn == null)
+                    {
+                        winDoubleAdBtn = GeometryMazeUIKit.CreateButton(win, "DoubleCoinsAdBtn", "2X COINS  •  WATCH AD", new Vector2(0f, -96f), new Vector2(480f, 84f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 26f, font, out _);
+                    }
+                    winDoubleAdBtn.onClick.RemoveAllListeners();
+                    winDoubleAdBtn.onClick.AddListener(() =>
+                    {
+                        manager?.DoubleLastWinCoinsWithAd(() =>
+                        {
+                            if (winCoinsBadgeText != null && manager != null)
+                                winCoinsBadgeText.text = $"DOUBLED! +{manager.LastCoinsEarned} COINS";
+                            if (winDoubleAdBtn != null) winDoubleAdBtn.gameObject.SetActive(false);
+                        });
+                    });
+
+                    if (winNextButton != null) SetAnchorPos(winNextButton.transform, new Vector2(0f, -206f));
+                    if (winReplayButton != null) SetAnchorPos(winReplayButton.transform, new Vector2(-130f, -320f), new Vector2(230f, 84f));
+                    if (winLevelsButton != null)
+                    {
+                        SetAnchorPos(winLevelsButton.transform, new Vector2(130f, -320f), new Vector2(230f, 84f));
+                        TMP_Text lbl = winLevelsButton.GetComponentInChildren<TMP_Text>(true);
+                        if (lbl != null) lbl.text = "LEVELS";
+                    }
+                }
+            }
+
+            // 3. Bright Paper Game Over Card + Shield & Watch Ad Revive
+            if (gameOverPanel != null)
+            {
+                GeometryMazeUIKit.EnsureSubCanvas(gameOverPanel, needsRaycaster: true);
+                Transform win = gameOverPanel.transform.Find("GameOverWindow");
+                if (win != null)
+                {
+                    RectTransform wrt = win.GetComponent<RectTransform>();
+                    wrt.sizeDelta = new Vector2(840f, 860f);
+                    Image bg = win.GetComponent<Image>();
+                    if (bg != null) bg.color = GeometryMazeUIKit.PaperIvory;
+
+                    if (gameOverTitleText != null)
+                    {
+                        SetAnchorPos(gameOverTitleText.transform, new Vector2(0f, 290f));
+                        gameOverTitleText.color = GeometryMazeUIKit.CoralSpin;
+                    }
+                    if (gameOverHintText != null)
+                    {
+                        SetAnchorPos(gameOverHintText.transform, new Vector2(0f, 186f));
+                        gameOverHintText.color = GeometryMazeUIKit.InkMuted;
+                    }
+
+                    goReviveShieldBtn = win.Find("ReviveShieldBtn")?.GetComponent<Button>();
+                    if (goReviveShieldBtn == null)
+                    {
+                        goReviveShieldBtn = GeometryMazeUIKit.CreateButton(win, "ReviveShieldBtn", "USE SHIELD REVIVE (1)", new Vector2(0f, 44f), new Vector2(540f, 94f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 26f, font, out goReviveShieldLabel);
+                    }
+                    else
+                    {
+                        goReviveShieldLabel = goReviveShieldBtn.GetComponentInChildren<TMP_Text>(true);
+                    }
+                    goReviveShieldBtn.onClick.RemoveAllListeners();
+                    goReviveShieldBtn.onClick.AddListener(() => manager?.ReviveWithShield());
+
+                    goReviveAdBtn = win.Find("ReviveAdBtn")?.GetComponent<Button>();
+                    if (goReviveAdBtn == null)
+                    {
+                        goReviveAdBtn = GeometryMazeUIKit.CreateButton(win, "ReviveAdBtn", "WATCH AD  •  CONTINUE", new Vector2(0f, -68f), new Vector2(540f, 94f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 26f, font, out _);
+                    }
+                    goReviveAdBtn.onClick.RemoveAllListeners();
+                    goReviveAdBtn.onClick.AddListener(() => manager?.ReviveWithAd());
+
+                    if (gameOverRetryButton != null) SetAnchorPos(gameOverRetryButton.transform, new Vector2(-142f, -210f), new Vector2(260f, 88f));
+                    if (gameOverMenuButton != null)
+                    {
+                        SetAnchorPos(gameOverMenuButton.transform, new Vector2(142f, -210f), new Vector2(260f, 88f));
+                        goMenuLabel = gameOverMenuButton.GetComponentInChildren<TMP_Text>(true);
+                        if (goMenuLabel != null) goMenuLabel.text = "LEVELS";
+                    }
+                }
+            }
         }
 
         private void WireButtonAndSliderCallbacks()
         {
-            if (mainPlayButton != null) mainPlayButton.onClick.AddListener(() => manager?.PlayContinueOrLevel1());
-            if (mainLevelsButton != null) mainLevelsButton.onClick.AddListener(() => manager?.OpenLevelSelect());
-            if (mainRandomMazeButton != null) mainRandomMazeButton.onClick.AddListener(() => manager?.PlayRandomMaze());
-            if (mainSwitchGameButton != null) mainSwitchGameButton.onClick.AddListener(() => manager?.SwitchToOtherGame());
-            if (levelSelectBackButton != null) levelSelectBackButton.onClick.AddListener(() => manager?.OpenMainMenu());
-
             if (hudCalibrateButton != null) hudCalibrateButton.onClick.AddListener(() => manager?.CalibrateTilt());
-            if (hudRestartButton != null) hudRestartButton.onClick.AddListener(() => manager?.RetryLevel());
+            if (hudRestartButton != null) hudRestartButton.onClick.AddListener(() => manager?.RetryLevel(skipInterstitial: true));
             if (hudPauseButton != null) hudPauseButton.onClick.AddListener(() => manager?.PauseGame());
 
             if (pauseCalibrateButton != null) pauseCalibrateButton.onClick.AddListener(() => manager?.CalibrateTilt());
             if (pauseResumeButton != null) pauseResumeButton.onClick.AddListener(() => manager?.ResumeGame());
-            if (pauseRestartButton != null) pauseRestartButton.onClick.AddListener(() => manager?.RetryLevel());
+            if (pauseRestartButton != null) pauseRestartButton.onClick.AddListener(() => manager?.RetryLevel(skipInterstitial: true));
             if (pauseSwitchGameButton != null) pauseSwitchGameButton.onClick.AddListener(() => manager?.SwitchToOtherGame());
-            if (pauseHomeButton != null) pauseHomeButton.onClick.AddListener(() => manager?.OpenMainMenu());
+            if (pauseHomeButton != null) pauseHomeButton.onClick.AddListener(() => manager?.OpenLevelMap());
             if (pauseMuteButton != null) pauseMuteButton.onClick.AddListener(ToggleAudioMute);
 
             if (winNextButton != null) winNextButton.onClick.AddListener(() => manager?.LoadNextLevel());
             if (winReplayButton != null) winReplayButton.onClick.AddListener(() => manager?.RetryLevel());
-            if (winLevelsButton != null) winLevelsButton.onClick.AddListener(() => manager?.OpenLevelSelect());
+            if (winLevelsButton != null) winLevelsButton.onClick.AddListener(() => manager?.OpenLevelMap());
 
             if (gameOverRetryButton != null) gameOverRetryButton.onClick.AddListener(() => manager?.RetryLevel());
-            if (gameOverMenuButton != null) gameOverMenuButton.onClick.AddListener(() => manager?.OpenMainMenu());
+            if (gameOverMenuButton != null) gameOverMenuButton.onClick.AddListener(() => manager?.OpenLevelMap());
 
-            if (menuSensitivitySlider != null) menuSensitivitySlider.onValueChanged.AddListener(OnSensitivityChanged);
             if (pauseSensitivitySlider != null) pauseSensitivitySlider.onValueChanged.AddListener(OnSensitivityChanged);
         }
 
         public void ApplyStateVisibility(GeometryMazeManager.GameState state, GeometryMazeLevelCatalog catalog, int unlockedCount)
         {
-            if (mainMenuPanel != null) mainMenuPanel.SetActive(state == GeometryMazeManager.GameState.MainMenu);
-            if (levelSelectPanel != null) levelSelectPanel.SetActive(state == GeometryMazeManager.GameState.LevelSelect);
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+            if (levelSelectPanel != null) levelSelectPanel.SetActive(false);
+
+            bool showMap = state == GeometryMazeManager.GameState.LevelMap
+                        || (state == GeometryMazeManager.GameState.Paused && manager != null && manager.OpenedSettingsFromMap);
+
+            if (zigzagMapView != null && zigzagMapView.PanelRoot != null)
+            {
+                zigzagMapView.PanelRoot.SetActive(showMap);
+                if (state == GeometryMazeManager.GameState.LevelMap)
+                {
+                    zigzagMapView.ShowAndRefresh(catalog, unlockedCount, autoFocusUnlocked: true);
+                }
+            }
+
+            if (state != GeometryMazeManager.GameState.LevelMap && modals != null)
+            {
+                modals.CloseAll();
+            }
+
             if (gameplayHudPanel != null) gameplayHudPanel.SetActive(state == GeometryMazeManager.GameState.Playing);
             if (pausePanel != null) pausePanel.SetActive(state == GeometryMazeManager.GameState.Paused);
             if (levelCompletePanel != null) levelCompletePanel.SetActive(state == GeometryMazeManager.GameState.LevelComplete);
             if (gameOverPanel != null) gameOverPanel.SetActive(state == GeometryMazeManager.GameState.GameOver);
+
+            fpsCounter?.SetHeaderPlacement(showMap);
+            if (state == GeometryMazeManager.GameState.Playing)
+            {
+                // Force a fresh HUD sync when entering or retrying a level
+                lastHudLevelNumber = -1;
+                lastHudDeciseconds = -1;
+                lastHudPinsCollected = -1;
+                lastHudGoalsCaptured = -1;
+            }
 
             if (state != GeometryMazeManager.GameState.Playing && liveTuningPanel != null)
             {
                 liveTuningPanel.SetOpen(false);
             }
 
-            if (state == GeometryMazeManager.GameState.MainMenu && mainMenuStarsText != null && manager != null)
+            if (state == GeometryMazeManager.GameState.Paused)
             {
-                int totalPossible = Mathf.Max(1, manager.LevelCount) * 3;
-                mainMenuStarsText.text = $"STARS COLLECTED: {manager.GetTotalStarsEarned()} / {totalPossible}";
-            }
-
-            if (state == GeometryMazeManager.GameState.LevelSelect)
-            {
-                RebuildLevelGrid(catalog, unlockedCount);
-            }
-
-            if (state == GeometryMazeManager.GameState.Paused || state == GeometryMazeManager.GameState.MainMenu)
-            {
+                ConfigurePauseOrSettingsCard();
                 SyncSensitivityWidgets();
                 UpdateMuteLabel();
+            }
+            else if (state == GeometryMazeManager.GameState.LevelComplete && levelCompletePanel != null)
+            {
+                GeometryMazeUIKit.PopOpenCard(levelCompletePanel.transform.Find("WinWindow"));
+            }
+            else if (state == GeometryMazeManager.GameState.GameOver && gameOverPanel != null)
+            {
+                RefreshGameOverReviveButtons();
+                GeometryMazeUIKit.PopOpenCard(gameOverPanel.transform.Find("GameOverWindow"));
+            }
+        }
+
+        private void ConfigurePauseOrSettingsCard()
+        {
+            bool fromMap = manager != null && manager.OpenedSettingsFromMap;
+            if (pauseTitleText != null) pauseTitleText.text = fromMap ? "TILT & SETTINGS" : "PAUSED";
+            if (pauseResumeLabel != null) pauseResumeLabel.text = fromMap ? "CLOSE" : "RESUME";
+            if (pauseRestartButton != null) pauseRestartButton.gameObject.SetActive(!fromMap);
+            if (pauseHomeButton != null) pauseHomeButton.gameObject.SetActive(!fromMap);
+            if (pauseCalibrateButton != null) pauseCalibrateButton.gameObject.SetActive(!fromMap);
+
+            if (pausePanel != null)
+            {
+                GeometryMazeUIKit.PopOpenCard(pausePanel.transform.Find("PauseWindow"));
+            }
+        }
+
+        private void RefreshGameOverReviveButtons()
+        {
+            int shields = GeometryMazeProgress.Shields;
+            bool hasShield = shields > 0;
+            if (goReviveShieldBtn != null)
+            {
+                goReviveShieldBtn.gameObject.SetActive(hasShield);
+                if (goReviveShieldLabel != null) goReviveShieldLabel.text = $"USE SHIELD REVIVE ({shields})";
+            }
+            if (goReviveAdBtn != null)
+            {
+                goReviveAdBtn.gameObject.SetActive(true);
+                SetAnchorPos(goReviveAdBtn.transform, new Vector2(0f, hasShield ? -68f : -12f));
             }
         }
 
@@ -179,9 +725,20 @@ namespace GeometryBoxMaze
         {
             if (level != null)
             {
-                if (hudLevelTitleText != null) hudLevelTitleText.text = $"LVL {level.levelNumber}: {level.levelName.ToUpper()}";
-                if (hudModeBadgeText != null)
+                bool levelChanged = level.levelNumber != lastHudLevelNumber;
+                if (levelChanged)
                 {
+                    lastHudLevelNumber = level.levelNumber;
+                    if (hudLevelTitleText != null)
+                    {
+                        hudLevelTitleText.text = $"LVL {level.levelNumber}: {level.levelName.ToUpper()}";
+                    }
+                }
+
+                if (hudModeBadgeText != null && (levelChanged || goalsCaptured != lastHudGoalsCaptured || requiredGoals != lastHudRequiredGoals))
+                {
+                    lastHudGoalsCaptured = goalsCaptured;
+                    lastHudRequiredGoals = requiredGoals;
                     if (requiredGoals > 1)
                     {
                         hudModeBadgeText.text = $"{level.difficultyLabel} • BALLS {goalsCaptured}/{requiredGoals}";
@@ -194,9 +751,11 @@ namespace GeometryBoxMaze
                     }
                 }
 
-                if (hudPinsText != null)
+                if (hudPinsText != null && (levelChanged || pinsCollected != lastHudPinsCollected || totalPins != lastHudTotalPins))
                 {
-                    hudPinsText.text = $"PINS: {pinsCollected}/{totalPins}";
+                    lastHudPinsCollected = pinsCollected;
+                    lastHudTotalPins = totalPins;
+                    hudPinsText.SetText("PINS: {0}/{1}", pinsCollected, totalPins);
                     hudPinsText.color = (totalPins > 0 && pinsCollected >= totalPins)
                         ? new Color(1f, 0.90f, 0.25f)
                         : new Color(0.95f, 0.85f, 0.45f);
@@ -204,22 +763,28 @@ namespace GeometryBoxMaze
 
                 if (hudTimerText != null)
                 {
-                    if (level.timeTrialLimit > 0f)
+                    bool timed = level.timeTrialLimit > 0f;
+                    float displaySec = timed ? Mathf.Max(0f, level.timeTrialLimit - elapsedSeconds) : Mathf.Max(0f, elapsedSeconds);
+                    int deciseconds = Mathf.Max(0, Mathf.FloorToInt(displaySec * 10f));
+                    bool urgent = timed && displaySec <= 7f;
+
+                    if (levelChanged || timed != lastHudTimedMode || deciseconds != lastHudDeciseconds || urgent != lastHudUrgentTimer)
                     {
-                        float remaining = Mathf.Max(0f, level.timeTrialLimit - elapsedSeconds);
-                        hudTimerText.text = $"TIME LEFT: {remaining:0.0}s";
-                        hudTimerText.color = remaining <= 7f ? new Color(1f, 0.35f, 0.35f) : Color.white;
-                    }
-                    else
-                    {
-                        hudTimerText.text = $"TIME: {elapsedSeconds:0.0}s";
-                        hudTimerText.color = Color.white;
+                        lastHudTimedMode = timed;
+                        lastHudDeciseconds = deciseconds;
+                        lastHudUrgentTimer = urgent;
+
+                        int whole = deciseconds / 10;
+                        int tenths = deciseconds % 10;
+                        hudTimerText.SetText(timed ? "LEFT {0:0}.{1:0}s" : "{0:0}.{1:0}s", whole, tenths);
+                        hudTimerText.color = urgent ? new Color(1f, 0.38f, 0.38f) : Color.white;
                     }
                 }
             }
 
-            if (spiritLevelBubble != null)
+            if (spiritLevelBubble != null && (tilt - lastSpiritTilt).sqrMagnitude > 0.000025f)
             {
+                lastSpiritTilt = tilt;
                 Vector2 clamped = Vector2.ClampMagnitude(tilt, 1.15f);
                 spiritLevelBubble.anchoredPosition = clamped * 28f;
             }
@@ -227,14 +792,11 @@ namespace GeometryBoxMaze
             UpdateControlsHint();
         }
 
-        public void ShowLevelComplete(GeometryMazeLevelData level, float timeTaken, int stars, int pinsCollected, int totalPins, bool hasNextLevel, bool isRandomMaze = false)
+        public void ShowLevelComplete(GeometryMazeLevelData level, float timeTaken, int stars, int pinsCollected, int totalPins, int coinsEarned, bool hasNextLevel)
         {
             if (winTitleText != null && level != null)
             {
-                if (isRandomMaze)
-                    winTitleText.text = $"{level.levelName.ToUpper()} CLEARED!";
-                else
-                    winTitleText.text = hasNextLevel ? $"LEVEL {level.levelNumber} CLEARED!" : "ALL LEVELS MASTERED!";
+                winTitleText.text = hasNextLevel ? $"LEVEL {level.levelNumber} CLEARED!" : "ALL TRAYS MASTERED!";
             }
             if (winTimeText != null)
             {
@@ -242,11 +804,20 @@ namespace GeometryBoxMaze
                     ? $"TIME: {timeTaken:0.0}s  •  PINS: {pinsCollected}/{totalPins}  •  {stars}/3 STARS"
                     : $"TIME: {timeTaken:0.0}s  •  {stars} / 3 STARS";
             }
+            if (winCoinsBadgeText != null)
+            {
+                winCoinsBadgeText.text = $"+{coinsEarned} COINS EARNED";
+            }
+            if (winDoubleAdBtn != null)
+            {
+                winDoubleAdBtn.gameObject.SetActive(coinsEarned > 0);
+            }
 
             if (winNextButton != null)
             {
                 TMP_Text nextLbl = winNextButton.GetComponentInChildren<TMP_Text>(true);
-                if (nextLbl != null) nextLbl.text = isRandomMaze ? "NEXT RANDOM MAZE" : "NEXT LEVEL";
+                if (nextLbl != null) nextLbl.text = "NEXT LEVEL";
+                winNextButton.gameObject.SetActive(hasNextLevel);
             }
 
             if (winStarIcons != null)
@@ -256,15 +827,10 @@ namespace GeometryBoxMaze
                     if (winStarIcons[i] != null)
                     {
                         winStarIcons[i].color = i < stars
-                            ? new Color(1f, 0.88f, 0.22f, 1f)
-                            : new Color(0.20f, 0.24f, 0.34f, 0.65f);
+                            ? GeometryMazeUIKit.GoldStar
+                            : new Color(0.55f, 0.60f, 0.68f, 0.45f);
                     }
                 }
-            }
-
-            if (winNextButton != null)
-            {
-                winNextButton.gameObject.SetActive(hasNextLevel);
             }
         }
 
@@ -276,17 +842,24 @@ namespace GeometryBoxMaze
 
         public void ShowCalibrationToast()
         {
-            if (hudCalibrationToastText == null) return;
-            if (toastRoutine != null) StopCoroutine(toastRoutine);
-            toastRoutine = StartCoroutine(ToastRoutine());
+            ShowBannerToast("CENTER SET! HOLD STEADY");
         }
 
-        private IEnumerator ToastRoutine()
+        public void ShowBannerToast(string message)
         {
-            hudCalibrationToastText.gameObject.SetActive(true);
-            hudCalibrationToastText.text = "CENTER SET! HOLD STEADY";
-            yield return new WaitForSecondsRealtime(1.4f);
-            hudCalibrationToastText.gameObject.SetActive(false);
+            if (globalToastPill == null || globalToastText == null || string.IsNullOrEmpty(message)) return;
+            if (toastRoutine != null) StopCoroutine(toastRoutine);
+            toastRoutine = StartCoroutine(ToastRoutine(message));
+        }
+
+        private IEnumerator ToastRoutine(string message)
+        {
+            globalToastPill.SetActive(true);
+            globalToastPill.transform.SetAsLastSibling();
+            globalToastText.text = message;
+            GeometryMazeUIKit.PopOpenCard(globalToastPill.transform);
+            yield return new WaitForSecondsRealtime(1.55f);
+            globalToastPill.SetActive(false);
             toastRoutine = null;
         }
 
@@ -303,12 +876,8 @@ namespace GeometryBoxMaze
         private void SyncSensitivityWidgets()
         {
             float sens = GeometryMazeRuntimeTuning.TiltSensitivity;
-            if (menuSensitivitySlider != null) menuSensitivitySlider.SetValueWithoutNotify(sens);
             if (pauseSensitivitySlider != null) pauseSensitivitySlider.SetValueWithoutNotify(sens);
-
-            string label = $"TILT SENSITIVITY: {sens:0.0}x";
-            if (menuSensitivityText != null) menuSensitivityText.text = label;
-            if (pauseSensitivityText != null) pauseSensitivityText.text = label;
+            if (pauseSensitivityText != null) pauseSensitivityText.text = $"TILT SENSITIVITY: {sens:0.0}x";
         }
 
         private void ToggleAudioMute()
@@ -329,130 +898,20 @@ namespace GeometryBoxMaze
         private void UpdateControlsHint()
         {
             if (hudControlsHintText == null) return;
-            if (tiltInput != null && tiltInput.IsUsingMobileSensor)
-            {
-                hudControlsHintText.text = "TILT PHONE TO ROLL  •  CALIBRATE SETTLES ANGLE  •  DRAG ALSO WORKS";
-            }
-            else
-            {
-                hudControlsHintText.text = "DRAG OR WASD / ARROWS TO TILT  •  CHECK DEVICE SENSOR  •  R = RETRY";
-            }
+            int usingSensor = (tiltInput != null && tiltInput.IsUsingMobileSensor) ? 1 : 0;
+            if (usingSensor == lastHudSensorHint) return;
+            lastHudSensorHint = usingSensor;
+            hudControlsHintText.text = usingSensor == 1
+                ? "TILT PHONE FROM CENTER  •  RE-CENTER RESETS  •  DRAG WORKS"
+                : "DRAG OR WASD / ARROWS TO TILT  •  R = RETRY";
         }
 
-        private void RebuildLevelGrid(GeometryMazeLevelCatalog catalog, int unlockedCount)
+        private static void SetAnchorPos(Transform tf, Vector2 pos, Vector2? size = null)
         {
-            if (levelGridContainer == null || catalog == null) return;
-
-            for (int i = levelGridContainer.childCount - 1; i >= 0; i--)
-            {
-                Destroy(levelGridContainer.GetChild(i).gameObject);
-            }
-
-            TMP_FontAsset sharedFont = hudLevelTitleText != null ? hudLevelTitleText.font : null;
-
-            for (int i = 0; i < catalog.LevelCount; i++)
-            {
-                int idx = i;
-                GeometryMazeLevelData lvl = catalog.GetLevelByIndex(idx);
-                if (lvl == null) continue;
-
-                bool isUnlocked = (idx + 1) <= unlockedCount;
-                int stars = manager != null ? manager.GetSavedStars(lvl.levelNumber) : 0;
-                float bestTime = manager != null ? manager.GetBestTime(lvl.levelNumber) : 0f;
-
-                GameObject card = new GameObject($"LevelCard_{lvl.levelNumber}");
-                card.transform.SetParent(levelGridContainer, false);
-                RectTransform crt = card.AddComponent<RectTransform>();
-                crt.sizeDelta = new Vector2(820f, 156f);
-
-                Image cardBg = card.AddComponent<Image>();
-                if (uiCardSprite != null)
-                {
-                    cardBg.sprite = uiCardSprite;
-                    cardBg.type = Image.Type.Sliced;
-                }
-                cardBg.color = isUnlocked
-                    ? Color.Lerp(lvl.outerFrameColor, new Color(0.12f, 0.16f, 0.25f), 0.55f)
-                    : new Color(0.14f, 0.15f, 0.20f, 0.85f);
-
-                // Level Title & Subtitle
-                TMP_Text titleTxt = CreateGridText(card.transform, "Title",
-                    isUnlocked ? $"LEVEL {lvl.levelNumber}: {lvl.levelName.ToUpper()}" : $"LEVEL {lvl.levelNumber} (LOCKED)",
-                    new Vector2(-120f, 24f), new Vector2(520f, 48f), 30f, Color.white, TextAlignmentOptions.Left, sharedFont);
-
-                string sub = isUnlocked
-                    ? (bestTime > 0.01f ? $"{lvl.difficultyLabel} • {lvl.modeLabel} • BEST {bestTime:0.0}s" : $"{lvl.difficultyLabel} • {lvl.modeLabel}")
-                    : "Complete previous level to unlock";
-                CreateGridText(card.transform, "Sub", sub,
-                    new Vector2(-120f, -24f), new Vector2(520f, 36f), 20f,
-                    isUnlocked ? new Color(0.82f, 0.90f, 1f) : new Color(0.6f, 0.65f, 0.72f), TextAlignmentOptions.Left, sharedFont);
-
-                // Stars row
-                for (int s = 0; s < 3; s++)
-                {
-                    GameObject starObj = new GameObject($"Star_{s}");
-                    starObj.transform.SetParent(card.transform, false);
-                    RectTransform srt = starObj.AddComponent<RectTransform>();
-                    srt.anchoredPosition = new Vector2(150f + (s - 1) * 34f, 32f);
-                    srt.sizeDelta = new Vector2(28f, 28f);
-                    Image sImg = starObj.AddComponent<Image>();
-                    sImg.sprite = starSprite;
-                    sImg.raycastTarget = false;
-                    sImg.color = isUnlocked && s < stars
-                        ? new Color(1f, 0.88f, 0.22f, 1f)
-                        : new Color(0.12f, 0.14f, 0.20f, 0.65f);
-                }
-
-                // Play button inside card
-                GameObject playObj = new GameObject("PlayBtn");
-                playObj.transform.SetParent(card.transform, false);
-                RectTransform prt = playObj.AddComponent<RectTransform>();
-                prt.anchoredPosition = new Vector2(295f, -10f);
-                prt.sizeDelta = new Vector2(165f, 64f);
-
-                Image pBg = playObj.AddComponent<Image>();
-                if (uiButtonSprite != null)
-                {
-                    pBg.sprite = uiButtonSprite;
-                    pBg.type = Image.Type.Sliced;
-                }
-                pBg.color = isUnlocked ? new Color(0.18f, 0.78f, 0.44f, 1f) : new Color(0.28f, 0.30f, 0.36f, 0.85f);
-
-                Button btn = playObj.AddComponent<Button>();
-                btn.targetGraphic = pBg;
-                btn.interactable = isUnlocked;
-                btn.onClick.AddListener(() => manager?.StartLevel(idx));
-
-                CreateGridText(playObj.transform, "Text", isUnlocked ? "PLAY" : "LOCK",
-                    Vector2.zero, prt.sizeDelta, 24f, Color.white, TextAlignmentOptions.Center, sharedFont);
-            }
-        }
-
-        private static TMP_Text CreateGridText(
-            Transform parent,
-            string name,
-            string text,
-            Vector2 pos,
-            Vector2 size,
-            float fontSize,
-            Color color,
-            TextAlignmentOptions align,
-            TMP_FontAsset font)
-        {
-            GameObject obj = new GameObject(name);
-            obj.transform.SetParent(parent, false);
-            RectTransform rt = obj.AddComponent<RectTransform>();
+            RectTransform rt = tf as RectTransform;
+            if (rt == null) return;
             rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
-            TMP_Text tmp = obj.AddComponent<TextMeshProUGUI>();
-            if (font != null) tmp.font = font;
-            tmp.text = text;
-            tmp.fontSize = fontSize;
-            tmp.fontStyle = FontStyles.Bold;
-            tmp.color = color;
-            tmp.alignment = align;
-            tmp.raycastTarget = false;
-            return tmp;
+            if (size.HasValue) rt.sizeDelta = size.Value;
         }
     }
 }

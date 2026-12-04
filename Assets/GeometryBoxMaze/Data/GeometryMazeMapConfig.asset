@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ad135eaeeefd7a49926555c50138d88, type: 3}
+  m_Name: GeometryMazeMapConfig
+  m_EditorClassIdentifier: 
+  levelNodePrefab: {fileID: 2318060451000395402, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+  chapterDividerPrefab: {fileID: 2587923760613022710, guid: ad13ce246ac04db46aa5cb0ee25b392f, type: 3}
+  milestoneGiftPrefab: {fileID: 3688982680300030904, guid: 4a3f107e1d4a7ad41b10ae33ca62c8b3, type: 3}
+  compactCircleScale: 1
+  overrideCompactCircleDiameter: 0
+  heroNodeScale: 1
+  compactNumberFontSize: 0
+  controlPlayButtonFromConfig: 1
+  playButtonOffset: {x: 0, y: -152}
+  playButtonSize: {x: 194, y: 54}
+  playButtonFontSize: 25
+  playButtonColor: {r: 0.12, g: 0.76, b: 0.44, a: 1}
+  chapterBannerSize: {x: 448, y: 48}
+  chapterFontSize: 20
+  chapterTextColor: {r: 1, g: 1, b: 1, a: 1}
+  chapterBorderColor: {r: 0.988, g: 0.974, b: 0.936, a: 0.98}
+  chapterShadowColor: {r: 0, g: 0, b: 0, a: 0.16}
+  chapterShadowOffset: {x: 0, y: -4}
+  chapterBorderThickness: 4
+  firstChapterHeaderY: -58
+  chapterDividerYOffset: -30
+  chapterPathBreakHalfHeight: 34
+  zigzagXPattern:
+  - -160
+  - 35
+  - 230
+  - 35
+  topPadding: 216
+  rowStepY: 284
+  chapterExtraGap: 160
+  bottomPadding: 230
+  ribbonHalfWidth: 15
+  dashHalfLength: 9
+  dashHalfThickness: 3.2
+  unlockedRibbonColor: {r: 0.14, g: 0.54, b: 0.88, a: 0.14}
+  lockedRibbonColor: {r: 0.55, g: 0.6, b: 0.68, a: 0.12}
+  unlockedDashColor: {r: 0.14, g: 0.54, b: 0.88, a: 1}
+  lockedDashColor: {r: 0.62, g: 0.67, b: 0.74, a: 0.85}
+  giftReadyColor: {r: 0.98, g: 0.78, b: 0.14, a: 1}
+  giftLockedColor: {r: 0.88, g: 0.82, b: 0.64, a: 0.85}
+  giftClaimedColor: {r: 0.78, g: 0.82, b: 0.86, a: 1}
+  giftTextColor: {r: 0.92, g: 0.32, b: 0.38, a: 1}
+  giftClaimedTextColor: {r: 0.34, g: 0.42, b: 0.54, a: 1}

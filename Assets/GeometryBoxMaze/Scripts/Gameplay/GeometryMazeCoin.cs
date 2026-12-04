@@ -45,6 +45,7 @@ namespace GeometryBoxMaze
             if (ball == null || ball.IsFrozenOrTransitioning) return;
 
             collected = true;
+            enabled = false;
             GeometryMazeAudio.PlayPinPickup();
             GeometryMazeHaptics.TriggerLightImpact();
             onCollected?.Invoke();

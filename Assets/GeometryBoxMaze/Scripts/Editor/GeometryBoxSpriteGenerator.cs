@@ -45,6 +45,15 @@ namespace GeometryBoxMaze.Editor
             WriteAndConfigure("Speed_Strip.png", CreateSpeedStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear);
             WriteAndConfigure("Sticky_Strip.png", CreateStickyStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear);
 
+            // Spiral-Notebook Zigzag Map & Protractor Spinner UI Sprites
+            WriteAndConfigure("UI_GraphPaper_Bg.png", GeometryMazeRuntimeSprites.CreateGraphPaperTexture(512), Vector4.zero, FilterMode.Bilinear, TextureWrapMode.Repeat);
+            WriteAndConfigure("Geometry_SpinWheel.png", GeometryMazeRuntimeSprites.CreateSpinWheelTexture(512), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Geometry_WheelPointer.png", GeometryMazeRuntimeSprites.CreateWheelPointerTexture(96, 112), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("UI_Pill_9Slice.png", GeometryMazeRuntimeSprites.CreatePillTexture(128), new Vector4(48, 48, 48, 48), FilterMode.Bilinear);
+            WriteAndConfigure("UI_DottedRing.png", GeometryMazeRuntimeSprites.CreateDottedRingTexture(256), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("UI_RulerDock.png", GeometryMazeRuntimeSprites.CreateRulerDockTexture(512, 128), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("UI_SetSquare.png", GeometryMazeRuntimeSprites.CreateSetSquareTexture(128), Vector4.zero, FilterMode.Bilinear);
+
             AssetDatabase.Refresh();
         }
 
@@ -54,7 +63,7 @@ namespace GeometryBoxMaze.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        private static void WriteAndConfigure(string fileName, Texture2D tex, Vector4 border, FilterMode filter)
+        private static void WriteAndConfigure(string fileName, Texture2D tex, Vector4 border, FilterMode filter, TextureWrapMode wrapMode = TextureWrapMode.Clamp)
         {
             string assetPath = $"{SPRITES_FOLDER}/{fileName}";
             byte[] png = tex.EncodeToPNG();
@@ -70,7 +79,7 @@ namespace GeometryBoxMaze.Editor
                 ti.spritePixelsPerUnit = 100f;
                 ti.spriteBorder = border;
                 ti.filterMode = filter;
-                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.wrapMode = wrapMode;
                 ti.alphaIsTransparency = true;
                 ti.mipmapEnabled = false;
                 ti.SaveAndReimport();

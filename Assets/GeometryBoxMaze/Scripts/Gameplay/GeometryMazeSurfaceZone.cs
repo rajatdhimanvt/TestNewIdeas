@@ -14,10 +14,12 @@ namespace GeometryBoxMaze
         private SpriteRenderer zoneRenderer;
         private Color baseColor = Color.white;
         private float lastEnterFxTime = -10f;
+        private GeometryMazeBallController.ColliderBallCache ballCache;
 
         public void Initialize(MazeSurfaceZoneDefinition def, Sprite speedSprite, Sprite stickySprite)
         {
             definition = def;
+            enabled = def.zoneType == MazeSurfaceZoneType.SpeedScale;
             transform.localPosition = new Vector3(def.position.x, def.position.y, 0f);
             transform.localRotation = Quaternion.Euler(0f, 0f, def.rotationDeg);
 
@@ -53,7 +55,7 @@ namespace GeometryBoxMaze
         {
             if (definition.zoneType != MazeSurfaceZoneType.SpeedScale) return;
 
-            GeometryMazeBallController ball = other.GetComponent<GeometryMazeBallController>();
+            GeometryMazeBallController ball = ballCache.Resolve(other);
             if (ball == null || ball.IsFrozenOrTransitioning) return;
 
             if (Time.unscaledTime - lastEnterFxTime > 0.25f)
@@ -66,7 +68,7 @@ namespace GeometryBoxMaze
 
         private void OnTriggerStay2D(Collider2D other)
         {
-            GeometryMazeBallController ball = other.GetComponent<GeometryMazeBallController>();
+            GeometryMazeBallController ball = ballCache.Resolve(other);
             if (ball == null || ball.IsFrozenOrTransitioning) return;
 
             if (definition.zoneType == MazeSurfaceZoneType.SpeedScale)

@@ -22,10 +22,16 @@ namespace GeometryBoxMaze.Editor
         public const string ROOT_FOLDER = "Assets/GeometryBoxMaze";
         public const string SCENES_FOLDER = "Assets/GeometryBoxMaze/Scenes";
         public const string PREFABS_FOLDER = "Assets/GeometryBoxMaze/Prefabs";
+        public const string MAP_PREFABS_FOLDER = "Assets/GeometryBoxMaze/Prefabs/Map";
         public const string DATA_FOLDER = "Assets/GeometryBoxMaze/Data";
+        public const string CHAPTERS_FOLDER = "Assets/GeometryBoxMaze/Data/Chapters";
         public const string SCENE_PATH = "Assets/GeometryBoxMaze/Scenes/GeometryBoxMaze.unity";
         public const string BALL_PREFAB_PATH = "Assets/GeometryBoxMaze/Prefabs/GeometryBall.prefab";
         public const string CATALOG_PATH = "Assets/GeometryBoxMaze/Data/GeometryMazeLevelCatalog.asset";
+        public const string MAP_CONFIG_PATH = "Assets/GeometryBoxMaze/Data/GeometryMazeMapConfig.asset";
+        public const string LEVEL_NODE_PREFAB_PATH = "Assets/GeometryBoxMaze/Prefabs/Map/LevelNode.prefab";
+        public const string CHAPTER_DIVIDER_PREFAB_PATH = "Assets/GeometryBoxMaze/Prefabs/Map/ChapterDivider.prefab";
+        public const string MILESTONE_GIFT_PREFAB_PATH = "Assets/GeometryBoxMaze/Prefabs/Map/MilestoneGift.prefab";
 
         static GeometryBoxMazeSetup()
         {
@@ -35,8 +41,8 @@ namespace GeometryBoxMaze.Editor
         private static void AutoBuildInitialAssetsAndSceneOnce()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-            if (SessionState.GetBool("GeometryBoxMaze_InitialBuildV6", false)) return;
-            SessionState.SetBool("GeometryBoxMaze_InitialBuildV6", true);
+            if (SessionState.GetBool("GeometryBoxMaze_InitialBuildV10", false)) return;
+            SessionState.SetBool("GeometryBoxMaze_InitialBuildV10", true);
 
             EnsureBuildSettingsScenes();
 
@@ -50,12 +56,20 @@ namespace GeometryBoxMaze.Editor
                                     || !File.Exists("Assets/GeometryBoxMaze/Sprites/Magnet_Tile.png")
                                     || !File.Exists("Assets/GeometryBoxMaze/Sprites/Compass_Pendulum.png")
                                     || !File.Exists("Assets/GeometryBoxMaze/Sprites/Speed_Strip.png")
-                                    || !File.Exists("Assets/GeometryBoxMaze/Sprites/Sticky_Strip.png");
+                                    || !File.Exists("Assets/GeometryBoxMaze/Sprites/Sticky_Strip.png")
+                                    || !File.Exists("Assets/GeometryBoxMaze/Sprites/UI_GraphPaper_Bg.png")
+                                    || !File.Exists("Assets/GeometryBoxMaze/Sprites/Geometry_SpinWheel.png")
+                                    || !File.Exists("Assets/GeometryBoxMaze/Sprites/UI_DottedRing.png")
+                                    || !File.Exists("Assets/GeometryBoxMaze/Sprites/UI_RulerDock.png")
+                                    || !File.Exists(MAP_CONFIG_PATH)
+                                    || !File.Exists(LEVEL_NODE_PREFAB_PATH)
+                                    || !File.Exists(CHAPTER_DIVIDER_PREFAB_PATH)
+                                    || !File.Exists(MILESTONE_GIFT_PREFAB_PATH);
             if (!needsMazeUpgrade && File.Exists(CATALOG_PATH))
             {
                 GeometryMazeLevelCatalog existingCat = AssetDatabase.LoadAssetAtPath<GeometryMazeLevelCatalog>(CATALOG_PATH);
                 GeometryMazeLevelData lvl1 = existingCat != null ? existingCat.GetLevelByIndex(0) : null;
-                if (existingCat == null || existingCat.LevelCount < 15 || lvl1 == null || lvl1.walls == null || lvl1.walls.Count < 6)
+                if (existingCat == null || existingCat.LevelCount < 15 || !existingCat.HasChapters || lvl1 == null || lvl1.walls == null || lvl1.walls.Count < 6)
                 {
                     needsMazeUpgrade = true;
                 }
@@ -63,10 +77,17 @@ namespace GeometryBoxMaze.Editor
             if (!needsMazeUpgrade && File.Exists(SCENE_PATH))
             {
                 string sceneRaw = File.ReadAllText(SCENE_PATH);
-                if (!sceneRaw.Contains("mainSwitchGameButton")
-                    || sceneRaw.Contains("mainSwitchGameButton: {fileID: 0}")
+                if (!sceneRaw.Contains("graphPaperSprite")
+                    || sceneRaw.Contains("graphPaperSprite: {fileID: 0}")
                     || !sceneRaw.Contains("acrylicLidSprite")
-                    || sceneRaw.Contains("acrylicLidSprite: {fileID: 0}"))
+                    || sceneRaw.Contains("acrylicLidSprite: {fileID: 0}")
+                    || !sceneRaw.Contains("LevelsMapPanel")
+                    || !sceneRaw.Contains("SpinnerModalOverlay")
+                    || !sceneRaw.Contains("ShieldModalOverlay")
+                    || !sceneRaw.Contains("TopFpsCounterCanvas")
+                    || !sceneRaw.Contains("BallTuningDrawer")
+                    || !sceneRaw.Contains("MapLevelNodes")
+                    || sceneRaw.Contains("mapConfig: {fileID: 0}"))
                 {
                     needsMazeUpgrade = true;
                 }
@@ -90,7 +111,18 @@ namespace GeometryBoxMaze.Editor
                 return;
             }
 
-            // Repair null levelCatalog reference on existing GeometryBoxMaze.unity if needed
+            // Repair chapter banner stretch overrides / null catalog reference on existing GeometryBoxMaze.unity without wiping user assets
+            if (!previousScene.isDirty && File.Exists(SCENE_PATH) && File.ReadAllText(SCENE_PATH).Contains("2679452152295248561"))
+            {
+                bool shouldRestorePrevious = !string.IsNullOrEmpty(previousPath) && previousPath != SCENE_PATH;
+                RebuildZigzagMapInOpenScene();
+                if (shouldRestorePrevious)
+                {
+                    EditorSceneManager.OpenScene(previousPath);
+                }
+                return;
+            }
+
             if (previousPath == SCENE_PATH && !previousScene.isDirty)
             {
                 RepairOpenSceneCatalogIfNeeded(previousScene);
@@ -184,12 +216,58 @@ namespace GeometryBoxMaze.Editor
             }
         }
 
+        [MenuItem("Tools/Geometry Box Maze/4. Rebuild Zigzag Map in Scene")]
+        public static void RebuildZigzagMapAction()
+        {
+            RebuildZigzagMapInOpenScene();
+        }
+
+        [MenuItem("Tools/Geometry Box Maze/5. Reset Map Prefabs to Default")]
+        public static void ResetMapPrefabsAction()
+        {
+            EnsureFolder(PREFABS_FOLDER);
+            EnsureFolder(MAP_PREFABS_FOLDER);
+            EnsureMapPrefabs(forceOverwrite: true);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            RebuildZigzagMapInOpenScene();
+            Debug.Log("[GeometryBoxMazeSetup] Reset LevelNode, ChapterDivider & MilestoneGift prefabs and rebuilt map.");
+        }
+
+        public static void RebuildZigzagMapInOpenScene()
+        {
+            AssetDatabase.SaveAssets();
+            GeometryMazeZigzagMapView mapView = Object.FindAnyObjectByType<GeometryMazeZigzagMapView>(FindObjectsInactive.Include);
+            if (mapView == null && File.Exists(SCENE_PATH))
+            {
+                if (Application.isPlaying) return;
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                EditorSceneManager.OpenScene(SCENE_PATH);
+                mapView = Object.FindAnyObjectByType<GeometryMazeZigzagMapView>(FindObjectsInactive.Include);
+            }
+            if (mapView == null)
+            {
+                if (!Application.isPlaying) BuildSceneAndAllAssets(openResultScene: true);
+                return;
+            }
+
+            mapView.RebuildMapFromConfigInEditor();
+            if (!Application.isPlaying)
+            {
+                EditorSceneManager.SaveScene(mapView.gameObject.scene);
+                SceneView.RepaintAll();
+            }
+            Debug.Log("[GeometryBoxMazeSetup] Rebuilt Zigzag Map in scene from Catalog, Chapters, MapConfig & Prefabs.");
+        }
+
         public static void BuildSceneAndAllAssets(bool openResultScene)
         {
             EnsureFolder(ROOT_FOLDER);
             EnsureFolder(SCENES_FOLDER);
             EnsureFolder(PREFABS_FOLDER);
+            EnsureFolder(MAP_PREFABS_FOLDER);
             EnsureFolder(DATA_FOLDER);
+            EnsureFolder(CHAPTERS_FOLDER);
             EnsureBuildSettingsScenes();
 
             // 1. Generate nostalgic geometry-box sprites
@@ -222,8 +300,10 @@ namespace GeometryBoxMaze.Editor
             Sprite speedStripSprite = GeometryBoxSpriteGenerator.LoadSprite("Speed_Strip.png");
             Sprite stickyStripSprite = GeometryBoxSpriteGenerator.LoadSprite("Sticky_Strip.png");
 
-            // 2. Create Ball Prefab & 8 Progressive Levels + Catalog
+            // 2. Create Ball Prefab, Map Item Prefabs, MapConfig SO & Scalable Chapters + Catalog
             GeometryMazeBallController ballPrefab = EnsureBallPrefab(ballSprite, ballGlintSprite, shadowSprite, circleSprite);
+            EnsureMapPrefabs(forceOverwrite: false);
+            GeometryMazeMapConfig mapConfig = EnsureMapConfigAsset();
             GeometryMazeLevelCatalog catalog = EnsureCampaignLevelsAndCatalog();
 
             // 3. Create fresh standalone GeometryBoxMaze.unity scene
@@ -265,14 +345,18 @@ namespace GeometryBoxMaze.Editor
             SetProp(bbSo, "tiltInput", tiltInput);
             bbSo.ApplyModifiedPropertiesWithoutUndo();
 
-            // UI Canvas & Panels
-            GeometryMazeUI mazeUI = BuildMazeCanvas(uiCardSprite, uiBtnSprite, starSprite, circleSprite);
-
-            // Reload persisted catalog after NewScene so cross-asset GUID reference never serializes null
+            // Reload persisted catalog & config after NewScene so cross-asset GUID references never serialize null
             if (catalog == null)
             {
                 catalog = AssetDatabase.LoadAssetAtPath<GeometryMazeLevelCatalog>(CATALOG_PATH);
             }
+            if (mapConfig == null)
+            {
+                mapConfig = AssetDatabase.LoadAssetAtPath<GeometryMazeMapConfig>(MAP_CONFIG_PATH);
+            }
+
+            // UI Canvas & All Pre-Baked Scene Panels (Zigzag Map, Modals, FPS Pill, HUD + Tuning Drawer, Overlays)
+            GeometryMazeUI mazeUI = BuildMazeCanvas(uiCardSprite, uiBtnSprite, starSprite, circleSprite, catalog, mapConfig);
 
             // Wire GeometryMazeManager references
             SerializedObject mgrSo = new SerializedObject(manager);
@@ -716,12 +800,139 @@ namespace GeometryBoxMaze.Editor
                 catalog = ScriptableObject.CreateInstance<GeometryMazeLevelCatalog>();
                 AssetDatabase.CreateAsset(catalog, CATALOG_PATH);
             }
-            catalog.levels = levelList;
+
+            // Preserve any extra user-created levels (> 15) already added to the flat list
+            if (catalog.levels != null)
+            {
+                for (int i = 0; i < catalog.levels.Count; i++)
+                {
+                    var extra = catalog.levels[i];
+                    if (extra != null && extra.levelNumber > 15 && !levelList.Contains(extra))
+                    {
+                        levelList.Add(extra);
+                    }
+                }
+            }
+
+            // Ensure default Chapters 1..3 SOs exist without overwriting existing user chapters or chapter edits
+            GeometryMazeChapterData ch1 = EnsureChapterAsset(1, "CH. I  •  CLASSROOM BASICS", GeometryMazeUIKit.SkyAccent, levelList.GetRange(0, 5), hasGift: true, new Vector2(272f, -45f), new List<ChapterStickerDefinition>
+            {
+                new ChapterStickerDefinition { stickerName = "Eraser", kind = ChapterStickerDefinition.StickerKind.Eraser, chapterLocalLevelIndex = 0, offsetFromNode = new Vector2(315f, -36f), size = new Vector2(92f, 50f), rotationDeg = -14f, tint = new Color(1f, 1f, 1f, 0.78f) },
+                new ChapterStickerDefinition { stickerName = "SetSquare", kind = ChapterStickerDefinition.StickerKind.SetSquare, chapterLocalLevelIndex = 2, offsetFromNode = new Vector2(-310f, -16f), size = new Vector2(126f, 126f), rotationDeg = 12f, tint = new Color(1f, 1f, 1f, 0.72f) },
+            });
+            GeometryMazeChapterData ch2 = EnsureChapterAsset(2, "CH. II  •  MAGNETS & COMPASS", GeometryMazeUIKit.CoralSpin, levelList.GetRange(5, 5), hasGift: true, new Vector2(-265f, -45f), new List<ChapterStickerDefinition>
+            {
+                new ChapterStickerDefinition { stickerName = "Magnet", kind = ChapterStickerDefinition.StickerKind.Magnet, chapterLocalLevelIndex = 0, offsetFromNode = new Vector2(312f, 12f), size = new Vector2(88f, 88f), rotationDeg = 18f, tint = new Color(1f, 1f, 1f, 0.72f) },
+            });
+            GeometryMazeChapterData ch3 = EnsureChapterAsset(3, "CH. III  •  TWIN MARBLE FINALE", GeometryMazeUIKit.AmberSwitch, levelList.GetRange(10, 5), hasGift: false, new Vector2(272f, -45f), new List<ChapterStickerDefinition>
+            {
+                new ChapterStickerDefinition { stickerName = "Protractor", kind = ChapterStickerDefinition.StickerKind.Protractor, chapterLocalLevelIndex = 0, offsetFromNode = new Vector2(-265f, -30f), size = new Vector2(190f, 190f), rotationDeg = -18f, tint = new Color(0.18f, 0.42f, 0.72f, 0.22f) },
+            });
+
+            if (catalog.chapters == null) catalog.chapters = new List<GeometryMazeChapterData>();
+            if (!catalog.HasChapters)
+            {
+                catalog.chapters.Clear();
+                catalog.chapters.Add(ch1);
+                catalog.chapters.Add(ch2);
+                catalog.chapters.Add(ch3);
+            }
+            catalog.SyncLevelsListFromChapters();
+
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             AssetDatabase.ImportAsset(CATALOG_PATH, ImportAssetOptions.ForceUpdate);
             return AssetDatabase.LoadAssetAtPath<GeometryMazeLevelCatalog>(CATALOG_PATH);
+        }
+
+        private static GeometryMazeChapterData EnsureChapterAsset(
+            int chapterNum,
+            string title,
+            Color accent,
+            List<GeometryMazeLevelData> defaultLevels,
+            bool hasGift,
+            Vector2 giftOffset,
+            List<ChapterStickerDefinition> defaultStickers)
+        {
+            string chPath = $"{CHAPTERS_FOLDER}/GeometryMazeChapter_{chapterNum:00}.asset";
+            GeometryMazeChapterData ch = AssetDatabase.LoadAssetAtPath<GeometryMazeChapterData>(chPath);
+            if (ch == null)
+            {
+                ch = ScriptableObject.CreateInstance<GeometryMazeChapterData>();
+                ch.chapterNumber = chapterNum;
+                ch.chapterTitle = title;
+                ch.bannerAccentColor = accent;
+                ch.hasEndGift = hasGift;
+                ch.endGiftOffsetFromLastNode = giftOffset;
+                ch.giftBonusCoins = 0;
+                ch.giftBonusShields = 1;
+                ch.levels = new List<GeometryMazeLevelData>(defaultLevels);
+                ch.stickers = new List<ChapterStickerDefinition>(defaultStickers);
+                AssetDatabase.CreateAsset(ch, chPath);
+                EditorUtility.SetDirty(ch);
+            }
+            else if (ch.levels == null || ch.levels.Count == 0)
+            {
+                ch.levels = new List<GeometryMazeLevelData>(defaultLevels);
+                EditorUtility.SetDirty(ch);
+            }
+            return ch;
+        }
+
+        private static void EnsureMapPrefabs(bool forceOverwrite)
+        {
+            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("BallMerge/UI/LilitaOne SDF");
+            if (font == null) font = TMP_Settings.defaultFontAsset;
+
+            Sprite cardSprite = GeometryBoxSpriteGenerator.LoadSprite("UI_Card_9Slice.png");
+            Sprite circleSprite = GeometryBoxSpriteGenerator.LoadSprite("Circle_Soft.png");
+            Sprite starSprite = GeometryBoxSpriteGenerator.LoadSprite("Star_Icon.png");
+            Sprite chromeBallSprite = GeometryBoxSpriteGenerator.LoadSprite("Chrome_Steel_Ball.png");
+            Sprite pillSprite = GeometryBoxSpriteGenerator.LoadSprite("UI_Pill_9Slice.png") ?? GeometryMazeRuntimeSprites.GetPillSprite();
+
+            if (forceOverwrite || !File.Exists(LEVEL_NODE_PREFAB_PATH))
+            {
+                var item = GeometryMazeLevelNodeItem.CreateDefaultObject(null, circleSprite, starSprite, cardSprite, pillSprite, chromeBallSprite, font);
+                PrefabUtility.SaveAsPrefabAsset(item.gameObject, LEVEL_NODE_PREFAB_PATH);
+                Object.DestroyImmediate(item.gameObject);
+            }
+
+            if (forceOverwrite || !File.Exists(CHAPTER_DIVIDER_PREFAB_PATH))
+            {
+                var div = GeometryMazeChapterDividerItem.CreateDefaultObject(null, pillSprite, font);
+                PrefabUtility.SaveAsPrefabAsset(div.gameObject, CHAPTER_DIVIDER_PREFAB_PATH);
+                Object.DestroyImmediate(div.gameObject);
+            }
+
+            if (forceOverwrite || !File.Exists(MILESTONE_GIFT_PREFAB_PATH))
+            {
+                var gift = GeometryMazeMilestoneGiftItem.CreateDefaultObject(null, circleSprite, font);
+                PrefabUtility.SaveAsPrefabAsset(gift.gameObject, MILESTONE_GIFT_PREFAB_PATH);
+                Object.DestroyImmediate(gift.gameObject);
+            }
+        }
+
+        private static GeometryMazeMapConfig EnsureMapConfigAsset()
+        {
+            var nodePrefab = AssetDatabase.LoadAssetAtPath<GeometryMazeLevelNodeItem>(LEVEL_NODE_PREFAB_PATH);
+            var divPrefab = AssetDatabase.LoadAssetAtPath<GeometryMazeChapterDividerItem>(CHAPTER_DIVIDER_PREFAB_PATH);
+            var giftPrefab = AssetDatabase.LoadAssetAtPath<GeometryMazeMilestoneGiftItem>(MILESTONE_GIFT_PREFAB_PATH);
+
+            GeometryMazeMapConfig cfg = AssetDatabase.LoadAssetAtPath<GeometryMazeMapConfig>(MAP_CONFIG_PATH);
+            bool dirty = false;
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<GeometryMazeMapConfig>();
+                AssetDatabase.CreateAsset(cfg, MAP_CONFIG_PATH);
+                dirty = true;
+            }
+            if (cfg.levelNodePrefab == null && nodePrefab != null) { cfg.levelNodePrefab = nodePrefab; dirty = true; }
+            if (cfg.chapterDividerPrefab == null && divPrefab != null) { cfg.chapterDividerPrefab = divPrefab; dirty = true; }
+            if (cfg.milestoneGiftPrefab == null && giftPrefab != null) { cfg.milestoneGiftPrefab = giftPrefab; dirty = true; }
+
+            if (dirty) EditorUtility.SetDirty(cfg);
+            return cfg;
         }
 
         private static GeometryMazeLevelData CreateGeneratedCampaignLevel(GeometryMazeGenerator.GenerationConfig cfg)
@@ -739,7 +950,7 @@ namespace GeometryBoxMaze.Editor
             return asset;
         }
 
-        private static GeometryMazeUI BuildMazeCanvas(Sprite cardSprite, Sprite btnSprite, Sprite starSprite, Sprite circleSprite)
+        private static GeometryMazeUI BuildMazeCanvas(Sprite cardSprite, Sprite btnSprite, Sprite starSprite, Sprite circleSprite, GeometryMazeLevelCatalog catalog, GeometryMazeMapConfig mapConfig)
         {
             TMP_FontAsset font = Resources.Load<TMP_FontAsset>("BallMerge/UI/LilitaOne SDF");
             if (font == null) font = TMP_Settings.defaultFontAsset;
@@ -756,59 +967,7 @@ namespace GeometryBoxMaze.Editor
             GeometryMazeUI mazeUI = canvasObj.AddComponent<GeometryMazeUI>();
 
             // -------------------------------------------------------------
-            // 1. MAIN MENU PANEL
-            // -------------------------------------------------------------
-            GameObject mainMenu = CreateFullScreenPanel(canvasObj.transform, "MainMenuPanel");
-            CreateUIImage(mainMenu.transform, "DimOverlay", Vector2.zero, new Vector2(1080, 1920), null, new Color(0.04f, 0.07f, 0.14f, 0.72f), false);
-            GameObject menuCard = CreateUICard(mainMenu.transform, "MenuWindow", new Vector2(0f, 20f), new Vector2(900f, 1100f), cardSprite, new Color(0.11f, 0.16f, 0.26f, 0.96f));
-            CreateUIText(menuCard.transform, "BadgeTop", "CHILDHOOD NOSTALGIA EDITION", new Vector2(0f, 470f), new Vector2(800f, 42f), 22f, new Color(0.45f, 0.88f, 1f), TextAlignmentOptions.Center, font);
-            CreateUIText(menuCard.transform, "Title", "GEOMETRY BOX\nTILT MAZE", new Vector2(0f, 355f), new Vector2(820f, 175f), 64f, new Color(1f, 0.88f, 0.28f), TextAlignmentOptions.Center, font);
-            TMP_Text mainStarsTxt = CreateUIText(menuCard.transform, "TotalStarsText", "STARS COLLECTED: 0 / 45", new Vector2(0f, 224f), new Vector2(740f, 46f), 26f, new Color(0.88f, 0.94f, 1f), TextAlignmentOptions.Center, font);
-
-            Button mainPlayBtn = CreateUIButton(menuCard.transform, "PlayButton", "PLAY LEVELS", new Vector2(0f, 108f), new Vector2(580f, 108f), btnSprite, new Color(0.18f, 0.78f, 0.44f), Color.white, 36f, font);
-            Button mainLevelsBtn = CreateUIButton(menuCard.transform, "LevelsButton", "SELECT TRAY", new Vector2(-148f, -14f), new Vector2(276f, 88f), btnSprite, new Color(0.22f, 0.56f, 0.90f), Color.white, 24f, font);
-            Button mainRandomBtn = CreateUIButton(menuCard.transform, "RandomMazeButton", "RANDOM MAZE", new Vector2(148f, -14f), new Vector2(276f, 88f), btnSprite, new Color(0.62f, 0.36f, 0.86f), Color.white, 24f, font);
-            Button mainSwitchBtn = CreateUIButton(menuCard.transform, "SwitchGameButton", "SWITCH GAME: BALL MERGE", new Vector2(0f, -124f), new Vector2(580f, 84f), btnSprite, new Color(0.95f, 0.62f, 0.14f), Color.white, 25f, font);
-
-            Slider menuSensSlider = CreateSensitivitySlider(menuCard.transform, "MenuSensitivityRow", new Vector2(0f, -264f), cardSprite, btnSprite, circleSprite, font, out TMP_Text menuSensTxt);
-            CreateUIText(menuCard.transform, "BottomTip", "Mobile: Tilt phone like Gyroscope  |  PC: WASD / Arrows", new Vector2(0f, -388f), new Vector2(820f, 44f), 21f, new Color(0.70f, 0.80f, 0.95f), TextAlignmentOptions.Center, font);
-
-            // -------------------------------------------------------------
-            // 2. LEVEL SELECT PANEL
-            // -------------------------------------------------------------
-            GameObject levelSelect = CreateFullScreenPanel(canvasObj.transform, "LevelSelectPanel");
-            CreateUIImage(levelSelect.transform, "DimOverlay", Vector2.zero, new Vector2(1080, 1920), null, new Color(0.05f, 0.08f, 0.14f, 0.95f), false);
-            GameObject lsHeader = CreateUICard(levelSelect.transform, "HeaderCard", new Vector2(0f, 760f), new Vector2(920f, 150f), cardSprite, new Color(0.14f, 0.22f, 0.36f, 1f));
-            CreateUIText(lsHeader.transform, "HeaderTitle", "SELECT GEOMETRY TRAY", new Vector2(0f, 0f), new Vector2(860f, 80f), 46f, new Color(1f, 0.88f, 0.28f), TextAlignmentOptions.Center, font);
-
-            GameObject gridHost = CreateUICard(levelSelect.transform, "GridCard", new Vector2(0f, 15f), new Vector2(920f, 1210f), cardSprite, new Color(0.09f, 0.13f, 0.21f, 0.96f));
-            ScrollRect lsScroll = gridHost.AddComponent<ScrollRect>();
-            lsScroll.horizontal = false;
-            lsScroll.vertical = true;
-            gridHost.AddComponent<RectMask2D>();
-
-            GameObject gridContainer = new GameObject("LevelsList");
-            gridContainer.transform.SetParent(gridHost.transform, false);
-            RectTransform glRt = gridContainer.AddComponent<RectTransform>();
-            glRt.anchorMin = new Vector2(0f, 1f);
-            glRt.anchorMax = new Vector2(1f, 1f);
-            glRt.pivot = new Vector2(0.5f, 1f);
-            glRt.anchoredPosition = Vector2.zero;
-            glRt.sizeDelta = new Vector2(0f, 900f);
-            VerticalLayoutGroup vlg = gridContainer.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(20, 20, 24, 24);
-            vlg.spacing = 20f;
-            vlg.childAlignment = TextAnchor.UpperCenter;
-            vlg.childForceExpandWidth = false;
-            vlg.childForceExpandHeight = false;
-            ContentSizeFitter csf = gridContainer.AddComponent<ContentSizeFitter>();
-            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            lsScroll.content = glRt;
-
-            Button lsBackBtn = CreateUIButton(levelSelect.transform, "BackButton", "BACK TO MENU", new Vector2(0f, -720f), new Vector2(460f, 96f), btnSprite, new Color(0.84f, 0.28f, 0.28f), Color.white, 28f, font);
-
-            // -------------------------------------------------------------
-            // 3. GAMEPLAY HUD PANEL (clean top & bottom bars framing central maze tray)
+            // 1. GAMEPLAY HUD PANEL (clean floating top & bottom pills framing central maze tray)
             // -------------------------------------------------------------
             GameObject hud = CreateFullScreenPanel(canvasObj.transform, "GameplayHUDPanel");
             GameObject topBar = CreateUICard(hud.transform, "TopHUDBar", new Vector2(0f, 835f), new Vector2(980f, 160f), cardSprite, new Color(0.10f, 0.15f, 0.24f, 0.94f));
@@ -882,26 +1041,26 @@ namespace GeometryBoxMaze.Editor
 
             // Wire ALL Serialized Fields on GeometryMazeUI
             SerializedObject uiSo = new SerializedObject(mazeUI);
-            SetProp(uiSo, "mainMenuPanel", mainMenu);
-            SetProp(uiSo, "levelSelectPanel", levelSelect);
             SetProp(uiSo, "gameplayHudPanel", hud);
             SetProp(uiSo, "pausePanel", pause);
             SetProp(uiSo, "levelCompletePanel", winPanel);
             SetProp(uiSo, "gameOverPanel", gameOver);
 
-            SetProp(uiSo, "mainMenuStarsText", mainStarsTxt);
-            SetProp(uiSo, "mainPlayButton", mainPlayBtn);
-            SetProp(uiSo, "mainLevelsButton", mainLevelsBtn);
-            SetProp(uiSo, "mainRandomMazeButton", mainRandomBtn);
-            SetProp(uiSo, "mainSwitchGameButton", mainSwitchBtn);
-            SetProp(uiSo, "menuSensitivitySlider", menuSensSlider);
-            SetProp(uiSo, "menuSensitivityText", menuSensTxt);
-
-            SetProp(uiSo, "levelGridContainer", gridContainer.transform);
-            SetProp(uiSo, "levelSelectBackButton", lsBackBtn);
             SetProp(uiSo, "uiCardSprite", cardSprite);
             SetProp(uiSo, "uiButtonSprite", btnSprite);
             SetProp(uiSo, "starSprite", starSprite);
+            SetProp(uiSo, "deskWoodSprite", GeometryBoxSpriteGenerator.LoadSprite("Desk_Wood_Bg.png"));
+            SetProp(uiSo, "graphPaperSprite", GeometryBoxSpriteGenerator.LoadSprite("UI_GraphPaper_Bg.png"));
+            SetProp(uiSo, "pillSprite", GeometryBoxSpriteGenerator.LoadSprite("UI_Pill_9Slice.png"));
+            SetProp(uiSo, "dottedRingSprite", GeometryBoxSpriteGenerator.LoadSprite("UI_DottedRing.png"));
+            SetProp(uiSo, "rulerDockSprite", GeometryBoxSpriteGenerator.LoadSprite("UI_RulerDock.png"));
+            SetProp(uiSo, "setSquareSprite", GeometryBoxSpriteGenerator.LoadSprite("UI_SetSquare.png"));
+            SetProp(uiSo, "chromeBallSprite", GeometryBoxSpriteGenerator.LoadSprite("Chrome_Steel_Ball.png"));
+            SetProp(uiSo, "eraserSprite", GeometryBoxSpriteGenerator.LoadSprite("Eraser_Bumper.png"));
+            SetProp(uiSo, "magnetSprite", GeometryBoxSpriteGenerator.LoadSprite("Magnet_Tile.png"));
+            SetProp(uiSo, "protractorSprite", GeometryBoxSpriteGenerator.LoadSprite("Protractor_Watermark.png"));
+            SetProp(uiSo, "spinWheelSprite", GeometryBoxSpriteGenerator.LoadSprite("Geometry_SpinWheel.png"));
+            SetProp(uiSo, "wheelPointerSprite", GeometryBoxSpriteGenerator.LoadSprite("Geometry_WheelPointer.png"));
 
             SetProp(uiSo, "hudLevelTitleText", hudTitle);
             SetProp(uiSo, "hudModeBadgeText", hudMode);
@@ -937,12 +1096,8 @@ namespace GeometryBoxMaze.Editor
             SetProp(uiSo, "gameOverMenuButton", goMenuBtn);
             uiSo.ApplyModifiedPropertiesWithoutUndo();
 
-            // Clean default EditMode visibility: show MainMenuPanel
-            levelSelect.SetActive(false);
-            hud.SetActive(false);
-            pause.SetActive(false);
-            winPanel.SetActive(false);
-            gameOver.SetActive(false);
+            // Pre-bake ALL runtime UI panels & stylized widgets directly into the scene hierarchy!
+            mazeUI.BuildSceneUIPreBaked(catalog, font, circleSprite, mapConfig);
 
             return mazeUI;
         }

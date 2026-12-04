@@ -42,6 +42,7 @@ namespace GeometryBoxMaze
         private GameObject deskBackdropObj;
         private GameObject spawnedBoardRoot;
         private readonly List<GeometryMazeBallController> activeBalls = new List<GeometryMazeBallController>();
+        private readonly List<GeometryMazeHole> activeHoles = new List<GeometryMazeHole>();
         private GeometryMazeLevelData currentLevel;
 
         public GeometryMazeBallController ActiveBall => activeBalls.Count > 0 ? activeBalls[0] : null;
@@ -133,7 +134,25 @@ namespace GeometryBoxMaze
                 Destroy(spawnedBoardRoot);
                 spawnedBoardRoot = null;
             }
+            if (deskBackdropObj != null)
+            {
+                deskBackdropObj.SetActive(false);
+            }
             activeBalls.Clear();
+            activeHoles.Clear();
+        }
+
+        public void ReviveBallsFromFail()
+        {
+            for (int i = 0; i < activeHoles.Count; i++)
+            {
+                if (activeHoles[i] != null) activeHoles[i].ResetTrigger();
+            }
+
+            for (int i = 0; i < activeBalls.Count; i++)
+            {
+                if (activeBalls[i] != null) activeBalls[i].ReviveAtSafeSpot();
+            }
         }
 
         public void ResetBallToStart()
@@ -160,7 +179,12 @@ namespace GeometryBoxMaze
 
         private void EnsureDeskBackdrop()
         {
-            if (deskBackdropObj != null || deskWoodSprite == null) return;
+            if (deskBackdropObj != null)
+            {
+                deskBackdropObj.SetActive(true);
+                return;
+            }
+            if (deskWoodSprite == null) return;
 
             deskBackdropObj = new GameObject("ClassroomDeskBackdrop");
             deskBackdropObj.transform.SetParent(transform, false);
@@ -304,6 +328,7 @@ namespace GeometryBoxMaze
 
                 GeometryMazeHole holeComp = holeObj.AddComponent<GeometryMazeHole>();
                 holeComp.Initialize(h.radius, onHoleFall);
+                activeHoles.Add(holeComp);
             }
         }
 
@@ -485,6 +510,7 @@ namespace GeometryBoxMaze
             GeometryMazeBallController ball1 = Instantiate(ballPrefab, spawnedBoardRoot.transform);
             ball1.name = "SteelBall_1";
             ball1.SetBallIdentity(0, Color.white);
+            ball1.SetActiveHoles(activeHoles);
             ball1.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.startPosition.x, levelData.startPosition.y, 0f));
             activeBalls.Add(ball1);
 
@@ -493,6 +519,7 @@ namespace GeometryBoxMaze
                 GeometryMazeBallController ball2 = Instantiate(ballPrefab, spawnedBoardRoot.transform);
                 ball2.name = "SteelBall_2";
                 ball2.SetBallIdentity(1, new Color(1.0f, 0.84f, 0.48f, 1f));
+                ball2.SetActiveHoles(activeHoles);
                 ball2.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.secondStartPosition.x, levelData.secondStartPosition.y, 0f));
                 activeBalls.Add(ball2);
             }

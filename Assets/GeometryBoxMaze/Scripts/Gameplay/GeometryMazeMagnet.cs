@@ -17,6 +17,7 @@ namespace GeometryBoxMaze
         private bool isPullingFrame;
         private bool isPullingNow;
         private float glowBlend;
+        private GeometryMazeBallController.ColliderBallCache ballCache;
 
         public void Initialize(MazeMagnetDefinition def, Sprite magnetSprite, Sprite auraSprite)
         {
@@ -79,7 +80,7 @@ namespace GeometryBoxMaze
 
         private void OnTriggerStay2D(Collider2D other)
         {
-            GeometryMazeBallController ball = other.GetComponent<GeometryMazeBallController>();
+            GeometryMazeBallController ball = ballCache.Resolve(other);
             if (ball == null || ball.IsFrozenOrTransitioning) return;
 
             Vector2 toMagnet = (Vector2)(transform.position - ball.transform.position);

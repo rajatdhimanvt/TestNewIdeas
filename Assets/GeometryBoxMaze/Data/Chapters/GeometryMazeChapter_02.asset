@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73d9eccb628ad454f8b2cc52a797ce22, type: 3}
+  m_Name: GeometryMazeChapter_02
+  m_EditorClassIdentifier: 
+  chapterNumber: 2
+  chapterTitle: "CH. II  \u2022  MAGNETS & COMPASS"
+  bannerAccentColor: {r: 0.92, g: 0.32, b: 0.38, a: 1}
+  overrideBannerTypography: 0
+  customFontSize: 20
+  customTextColor: {r: 1, g: 1, b: 1, a: 1}
+  customBorderColor: {r: 0.988, g: 0.974, b: 0.936, a: 0.98}
+  customBannerSize: {x: 448, y: 48}
+  extraGapBeforeOverride: -1
+  dividerYOffsetOverride: -9999
+  levels:
+  - {fileID: 11400000, guid: bb7ee831a7b0114419332d65e4a13310, type: 2}
+  - {fileID: 11400000, guid: 9226994c9dddfed42b673198e4121776, type: 2}
+  - {fileID: 11400000, guid: 4e6f5eb3b1d617944b62817f811f044c, type: 2}
+  - {fileID: 11400000, guid: 2061d86b044067c419352d6c72ba84f6, type: 2}
+  - {fileID: 11400000, guid: 3be9c14ce329dd440bf52e02aa009a5d, type: 2}
+  hasEndGift: 1
+  endGiftOffsetFromLastNode: {x: -265, y: -45}
+  giftBonusCoins: 0
+  giftBonusShields: 1
+  stickers:
+  - stickerName: Magnet
+    kind: 3
+    customSprite: {fileID: 0}
+    chapterLocalLevelIndex: 0
+    offsetFromNode: {x: 312, y: 12}
+    size: {x: 88, y: 88}
+    rotationDeg: 18
+    tint: {r: 1, g: 1, b: 1, a: 0.72}

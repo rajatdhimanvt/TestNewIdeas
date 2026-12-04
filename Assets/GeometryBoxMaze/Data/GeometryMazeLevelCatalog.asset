@@ -12,12 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c9c66d5e2710e7469a8545ac686b499, type: 3}
   m_Name: GeometryMazeLevelCatalog
   m_EditorClassIdentifier: 
+  chapters:
+  - {fileID: 11400000, guid: ba0d0093b4db5064f870e8755a17d363, type: 2}
+  - {fileID: 11400000, guid: d6518b4545ae36440a379eaf872d61ab, type: 2}
+  - {fileID: 11400000, guid: cc895f7f56ffb2c4c8f48d9a0b3f66f8, type: 2}
   levels:
   - {fileID: 11400000, guid: 5f611308a689b4446b7e488da4a2d6fd, type: 2}
   - {fileID: 11400000, guid: eb7c23dc39063924aaa7a2018d54970e, type: 2}
   - {fileID: 11400000, guid: 73b59ff1feb537642870f74c8303a0c1, type: 2}
   - {fileID: 11400000, guid: 621e37f4420b80946a02f2e38afcb752, type: 2}
   - {fileID: 11400000, guid: 532eb614a6565e345a9e200c7cfdb028, type: 2}
+  - {fileID: 11400000, guid: fed78f7ca44142d4f9f66d2c2b2fd515, type: 2}
+  - {fileID: 11400000, guid: 0d7f446e79d01a54dad85ee7cf8f5d3d, type: 2}
   - {fileID: 11400000, guid: bb7ee831a7b0114419332d65e4a13310, type: 2}
   - {fileID: 11400000, guid: 9226994c9dddfed42b673198e4121776, type: 2}
   - {fileID: 11400000, guid: 4e6f5eb3b1d617944b62817f811f044c, type: 2}

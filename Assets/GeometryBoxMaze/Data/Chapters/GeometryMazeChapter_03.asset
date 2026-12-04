@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73d9eccb628ad454f8b2cc52a797ce22, type: 3}
+  m_Name: GeometryMazeChapter_03
+  m_EditorClassIdentifier: 
+  chapterNumber: 3
+  chapterTitle: "CH. III  \u2022  TWIN MARBLE FINALE"
+  bannerAccentColor: {r: 0.92, g: 0.56, b: 0.14, a: 1}
+  overrideBannerTypography: 0
+  customFontSize: 20
+  customTextColor: {r: 1, g: 1, b: 1, a: 1}
+  customBorderColor: {r: 0.988, g: 0.974, b: 0.936, a: 0.98}
+  customBannerSize: {x: 448, y: 48}
+  extraGapBeforeOverride: -1
+  dividerYOffsetOverride: -9999
+  levels:
+  - {fileID: 11400000, guid: a372fce2174a9f04a90daa61e7793efc, type: 2}
+  - {fileID: 11400000, guid: 0c9d34f557be8854cbd083d754e8d5f1, type: 2}
+  - {fileID: 11400000, guid: 0452af0588d559c4fae844d133a3a31a, type: 2}
+  - {fileID: 11400000, guid: aab4afeaaeedf0146912f3c2545fcd37, type: 2}
+  - {fileID: 11400000, guid: e97545b3e76017540b8f6d720b155e5e, type: 2}
+  hasEndGift: 0
+  endGiftOffsetFromLastNode: {x: 272, y: -45}
+  giftBonusCoins: 0
+  giftBonusShields: 1
+  stickers:
+  - stickerName: Protractor
+    kind: 4
+    customSprite: {fileID: 0}
+    chapterLocalLevelIndex: 0
+    offsetFromNode: {x: -265, y: -30}
+    size: {x: 190, y: 190}
+    rotationDeg: -18
+    tint: {r: 0.18, g: 0.42, b: 0.72, a: 0.22}

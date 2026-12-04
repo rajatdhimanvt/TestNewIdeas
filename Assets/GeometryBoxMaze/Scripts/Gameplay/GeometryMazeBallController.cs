@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace GeometryBoxMaze
@@ -42,10 +43,64 @@ namespace GeometryBoxMaze
         private float ballRadius = 0.29f;
         private float baseBallRadius = 0.29f;
         private Vector3 initialLocalScale = Vector3.one;
+        private Vector3 lastSafePosition;
+        private float safeSampleTimer;
+        private float holeImmunityTimer;
         private Vector3 camRestPos;
         private bool hasCamRestPos;
         private Coroutine activeTransition;
         private Coroutine camKickRoutine;
+
+        private const int FX_POOL_SIZE = 14;
+
+        private struct PooledRippleFx
+        {
+            public GameObject go;
+            public Transform transform;
+            public SpriteRenderer renderer;
+            public bool active;
+            public float elapsed;
+            public float duration;
+            public float startScale;
+            public float endScale;
+            public float startAlpha;
+        }
+
+        public struct ColliderBallCache
+        {
+            private Collider2D c0;
+            private GeometryMazeBallController b0;
+            private Collider2D c1;
+            private GeometryMazeBallController b1;
+
+            public GeometryMazeBallController Resolve(Collider2D other)
+            {
+                if (other == null) return null;
+                if (other == c0) return b0;
+                if (other == c1) return b1;
+
+                GeometryMazeBallController ball = other.GetComponent<GeometryMazeBallController>();
+                if (c0 == null)
+                {
+                    c0 = other;
+                    b0 = ball;
+                }
+                else
+                {
+                    c1 = other;
+                    b1 = ball;
+                }
+                return ball;
+            }
+        }
+
+        private PooledRippleFx[] fxPool;
+        private GameObject fxPoolRoot;
+        private int nextFxSlot;
+        private IReadOnlyList<GeometryMazeHole> cachedHoles;
+        private Camera cachedMainCam;
+        private static readonly List<Collider2D> overlapFallbackHits = new List<Collider2D>(4);
+        private static readonly ContactFilter2D noContactFilter = new ContactFilter2D().NoFilter();
 
         // Per-physics-step accumulators reset after each FixedUpdate
         private Vector2 frameExternalForce;
@@ -53,7 +108,9 @@ namespace GeometryBoxMaze
         private float frameMaxSpeedMult = 1f;
 
         public int BallIndex => ballIndex;
+        public Rigidbody2D AttachedRigidbody => rb;
         public bool IsFrozenOrTransitioning => !isControlledActive || isTransitioning || isCapturedInGoal;
+        public bool HasHoleImmunity => holeImmunityTimer > 0f;
         public float CurrentSpeed => rb != null ? rb.linearVelocity.magnitude : 0f;
         public float CurrentSpeedNormalized => (!isControlledActive || isTransitioning || isCapturedInGoal || rb == null)
             ? 0f
@@ -100,11 +157,17 @@ namespace GeometryBoxMaze
                 glintRenderer = glintTransform.GetComponent<SpriteRenderer>();
             }
 
-            if (Camera.main != null)
+            cachedMainCam = Camera.main;
+            if (cachedMainCam != null)
             {
-                camRestPos = Camera.main.transform.position;
+                camRestPos = cachedMainCam.transform.position;
                 hasCamRestPos = true;
             }
+        }
+
+        public void SetActiveHoles(IReadOnlyList<GeometryMazeHole> holes)
+        {
+            cachedHoles = holes;
         }
 
         private void OnEnable()
@@ -123,6 +186,11 @@ namespace GeometryBoxMaze
             if (steelPhysicsMat != null)
             {
                 Destroy(steelPhysicsMat);
+            }
+            if (fxPoolRoot != null)
+            {
+                Destroy(fxPoolRoot);
+                fxPoolRoot = null;
             }
         }
 
@@ -217,6 +285,9 @@ namespace GeometryBoxMaze
             isTransitioning = false;
             isCapturedInGoal = false;
             isControlledActive = true;
+            holeImmunityTimer = 0f;
+            safeSampleTimer = 0f;
+            lastSafePosition = spawnPosition;
             frameExternalForce = Vector2.zero;
             frameDragMult = 1f;
             frameMaxSpeedMult = 1f;
@@ -269,6 +340,7 @@ namespace GeometryBoxMaze
                 gc.a = 1f;
                 glintRenderer.color = gc;
             }
+            DeactivatePooledRipples();
         }
 
         public void SetSimulationActive(bool active)
@@ -279,6 +351,54 @@ namespace GeometryBoxMaze
                 rb.linearVelocity = Vector2.zero;
                 rb.angularVelocity = 0f;
             }
+        }
+
+        public void ReviveAtSafeSpot()
+        {
+            if (activeTransition != null)
+            {
+                StopCoroutine(activeTransition);
+                activeTransition = null;
+            }
+
+            isTransitioning = false;
+            isCapturedInGoal = false;
+            isControlledActive = true;
+            holeImmunityTimer = 1.65f;
+            frameExternalForce = Vector2.zero;
+            frameDragMult = 1f;
+            frameMaxSpeedMult = 1f;
+
+            ApplySizeScale(baseBallRadius * GeometryMazeRuntimeTuning.BallSizeMult);
+            transform.position = lastSafePosition;
+            transform.rotation = Quaternion.identity;
+
+            if (circleCol != null) circleCol.enabled = true;
+            if (rb != null)
+            {
+                rb.simulated = true;
+                rb.linearDamping = linearDrag;
+                rb.linearVelocity = Vector2.zero;
+                rb.angularVelocity = 0f;
+            }
+            if (ballRenderer != null)
+            {
+                Color c = ballTint;
+                c.a = 1f;
+                ballRenderer.color = c;
+            }
+            if (shadowTransform != null)
+            {
+                shadowTransform.localPosition = baseShadowOffset;
+                shadowTransform.gameObject.SetActive(true);
+            }
+            if (glintRenderer != null)
+            {
+                Color gc = glintRenderer.color;
+                gc.a = 1f;
+                glintRenderer.color = gc;
+            }
+            DeactivatePooledRipples();
         }
 
         private void FixedUpdate()
@@ -330,7 +450,33 @@ namespace GeometryBoxMaze
 
         private void LateUpdate()
         {
+            UpdatePooledRipples(Time.deltaTime);
+
             if (isTransitioning) return;
+
+            if (holeImmunityTimer > 0f)
+            {
+                holeImmunityTimer = Mathf.Max(0f, holeImmunityTimer - Time.deltaTime);
+                if (ballRenderer != null)
+                {
+                    Color c = ballTint;
+                    c.a = holeImmunityTimer > 0f ? (0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 12f))) : 1f;
+                    ballRenderer.color = c;
+                }
+            }
+
+            if (isControlledActive && !isCapturedInGoal && rb != null && holeImmunityTimer <= 0f)
+            {
+                safeSampleTimer += Time.deltaTime;
+                if (safeSampleTimer >= 0.25f)
+                {
+                    safeSampleTimer = 0f;
+                    if (rb.linearVelocity.sqrMagnitude < 81f && !IsNearHole(transform.position, 0.85f))
+                    {
+                        lastSafePosition = transform.position;
+                    }
+                }
+            }
 
             Vector2 visTilt = Vector2.ClampMagnitude(tiltInput != null ? tiltInput.CurrentTilt : Vector2.zero, 1.15f);
             Vector2 velNudge = rb != null ? Vector2.ClampMagnitude(rb.linearVelocity * 0.003f, 0.03f) : Vector2.zero;
@@ -347,17 +493,47 @@ namespace GeometryBoxMaze
 
             if (isControlledActive && rb != null)
             {
-                float speed = rb.linearVelocity.magnitude;
-                if (speed > 1.7f)
+                float sqrSpeed = rb.linearVelocity.sqrMagnitude;
+                if (sqrSpeed > 2.89f) // > 1.7f
                 {
                     trailSpawnTimer += Time.deltaTime;
                     if (trailSpawnTimer >= 0.045f)
                     {
                         trailSpawnTimer = 0f;
-                        SpawnRollSheenDot(speed);
+                        SpawnRollSheenDot(Mathf.Sqrt(sqrSpeed));
                     }
                 }
             }
+        }
+
+        private bool IsNearHole(Vector2 pos, float checkRadius)
+        {
+            if (cachedHoles != null)
+            {
+                for (int i = 0; i < cachedHoles.Count; i++)
+                {
+                    GeometryMazeHole hole = cachedHoles[i];
+                    if (hole == null) continue;
+                    float combined = checkRadius + hole.HoleWorldRadius;
+                    Vector2 diff = (Vector2)hole.transform.position - pos;
+                    if (diff.sqrMagnitude <= combined * combined)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            overlapFallbackHits.Clear();
+            int hitCount = Physics2D.OverlapCircle(pos, checkRadius, noContactFilter, overlapFallbackHits);
+            for (int i = 0; i < hitCount; i++)
+            {
+                if (overlapFallbackHits[i] != null && overlapFallbackHits[i].GetComponent<GeometryMazeHole>() != null)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void OnCollisionEnter2D(Collision2D collision)
@@ -385,63 +561,128 @@ namespace GeometryBoxMaze
 
         private void SpawnImpactRipple(Vector2 worldPoint, float intensity)
         {
-            Sprite spr = rippleSprite != null ? rippleSprite : (ballRenderer != null ? ballRenderer.sprite : null);
-            if (spr == null) return;
-
-            GameObject ring = new GameObject("WallHitRipple");
-            ring.transform.position = new Vector3(worldPoint.x, worldPoint.y, 0f);
-            SpriteRenderer sr = ring.AddComponent<SpriteRenderer>();
-            sr.sprite = spr;
-            sr.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.32f, 0.7f, intensity));
-            sr.sortingOrder = 7;
-            StartCoroutine(AnimateRippleRoutine(ring, sr, 0.24f, 0.14f, 0.55f + intensity * 0.25f));
+            SpawnPooledRipple(
+                new Vector3(worldPoint.x, worldPoint.y, 0f),
+                sortingOrder: 7,
+                duration: 0.24f,
+                startScale: 0.14f,
+                endScale: 0.55f + intensity * 0.25f,
+                startAlpha: Mathf.Lerp(0.32f, 0.7f, intensity));
         }
 
         private void SpawnRollSheenDot(float speed)
         {
+            SpawnPooledRipple(
+                transform.position,
+                sortingOrder: 2,
+                duration: 0.22f,
+                startScale: 0.28f,
+                endScale: 0.06f,
+                startAlpha: Mathf.Clamp(speed / maxSpeed, 0.2f, 1f) * 0.22f);
+        }
+
+        private void EnsureFxPool(Sprite spr)
+        {
+            if ((fxPool != null && fxPoolRoot != null) || spr == null) return;
+
+            fxPool = new PooledRippleFx[FX_POOL_SIZE];
+            fxPoolRoot = new GameObject($"BallFxPool_{GetInstanceID()}");
+            if (transform.parent != null)
+            {
+                fxPoolRoot.transform.SetParent(transform.parent, false);
+            }
+
+            for (int i = 0; i < FX_POOL_SIZE; i++)
+            {
+                GameObject obj = new GameObject("PooledRippleFx");
+                obj.transform.SetParent(fxPoolRoot.transform, false);
+                SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+                sr.sprite = spr;
+                sr.color = Color.white;
+                obj.SetActive(false);
+
+                fxPool[i] = new PooledRippleFx
+                {
+                    go = obj,
+                    transform = obj.transform,
+                    renderer = sr,
+                    active = false
+                };
+            }
+        }
+
+        private void DeactivatePooledRipples()
+        {
+            if (fxPool == null) return;
+            for (int i = 0; i < fxPool.Length; i++)
+            {
+                fxPool[i].active = false;
+                if (fxPool[i].go != null) fxPool[i].go.SetActive(false);
+            }
+        }
+
+        private void SpawnPooledRipple(Vector3 worldPos, int sortingOrder, float duration, float startScale, float endScale, float startAlpha)
+        {
             Sprite spr = rippleSprite != null ? rippleSprite : (ballRenderer != null ? ballRenderer.sprite : null);
             if (spr == null) return;
 
-            GameObject dot = new GameObject("RollSheen");
-            dot.transform.position = transform.position;
-            SpriteRenderer sr = dot.AddComponent<SpriteRenderer>();
-            sr.sprite = spr;
-            sr.color = new Color(1f, 1f, 1f, Mathf.Clamp(speed / maxSpeed, 0.2f, 1f) * 0.22f);
-            sr.sortingOrder = 2;
-            StartCoroutine(AnimateRippleRoutine(dot, sr, 0.22f, 0.28f, 0.06f));
+            EnsureFxPool(spr);
+            if (fxPool == null) return;
+
+            ref PooledRippleFx slot = ref fxPool[nextFxSlot];
+            nextFxSlot = (nextFxSlot + 1) % FX_POOL_SIZE;
+
+            if (slot.go == null) return;
+            slot.active = true;
+            slot.elapsed = 0f;
+            slot.duration = duration;
+            slot.startScale = startScale;
+            slot.endScale = endScale;
+            slot.startAlpha = startAlpha;
+
+            slot.transform.position = worldPos;
+            slot.transform.localScale = new Vector3(startScale, startScale, 1f);
+            slot.renderer.sortingOrder = sortingOrder;
+            slot.renderer.color = new Color(1f, 1f, 1f, startAlpha);
+            slot.go.SetActive(true);
         }
 
-        private static IEnumerator AnimateRippleRoutine(GameObject obj, SpriteRenderer sr, float duration, float startScale, float endScale)
+        private void UpdatePooledRipples(float dt)
         {
-            float startAlpha = sr != null ? sr.color.a : 0.5f;
-            float elapsed = 0f;
-            while (elapsed < duration && obj != null)
+            if (fxPool == null || dt <= 0f) return;
+
+            for (int i = 0; i < fxPool.Length; i++)
             {
-                elapsed += Time.deltaTime;
-                float u = Mathf.Clamp01(elapsed / duration);
-                float s = Mathf.Lerp(startScale, endScale, u);
-                obj.transform.localScale = new Vector3(s, s, 1f);
-                if (sr != null)
+                ref PooledRippleFx slot = ref fxPool[i];
+                if (!slot.active || slot.go == null) continue;
+
+                slot.elapsed += dt;
+                float u = slot.duration > 0.001f ? Mathf.Clamp01(slot.elapsed / slot.duration) : 1f;
+                if (u >= 1f)
                 {
-                    Color c = sr.color;
-                    c.a = Mathf.Lerp(startAlpha, 0f, u);
-                    sr.color = c;
+                    slot.active = false;
+                    slot.go.SetActive(false);
+                    continue;
                 }
-                yield return null;
+
+                float s = Mathf.Lerp(slot.startScale, slot.endScale, u);
+                slot.transform.localScale = new Vector3(s, s, 1f);
+                Color c = slot.renderer.color;
+                c.a = Mathf.Lerp(slot.startAlpha, 0f, u);
+                slot.renderer.color = c;
             }
-            if (obj != null) Destroy(obj);
         }
 
         private void TriggerMicroCameraKick(Vector2 normal, float amplitude)
         {
-            if (!hasCamRestPos || Camera.main == null || amplitude < 0.005f) return;
+            if (!hasCamRestPos || cachedMainCam == null || amplitude < 0.005f) return;
             if (camKickRoutine != null) StopCoroutine(camKickRoutine);
             camKickRoutine = StartCoroutine(CameraKickRoutine(-normal.normalized * amplitude));
         }
 
         private IEnumerator CameraKickRoutine(Vector2 offset)
         {
-            Transform camTf = Camera.main != null ? Camera.main.transform : null;
+            Transform camTf = cachedMainCam != null ? cachedMainCam.transform : null;
             if (camTf == null) yield break;
 
             float elapsed = 0f;

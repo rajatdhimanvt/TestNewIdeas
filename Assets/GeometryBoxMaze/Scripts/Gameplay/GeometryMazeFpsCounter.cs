@@ -1,0 +1,131 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GeometryBoxMaze
+{
+    /// <summary>
+    /// Ultra-lightweight top FPS meter isolated in its own Canvas so 2 Hz updates
+    /// allocate zero heap memory and never trigger rebuilds on surrounding UI panels.
+    /// </summary>
+    public class GeometryMazeFpsCounter : MonoBehaviour
+    {
+        private const int MAX_CACHED_FPS = 240;
+        private static string[] fpsLabelCache;
+
+        [SerializeField] private RectTransform badgeRect;
+        [SerializeField] private Image dotImage;
+        [SerializeField] private TMP_Text fpsText;
+
+        private int frameCount;
+        private float accumTime;
+        private float refreshInterval = 0.25f;
+        private int lastDisplayedFps = -1;
+        private int lastColorBucket = -1;
+
+        public static GeometryMazeFpsCounter BindOrCreate(Transform canvasRoot, Sprite pillSprite, Sprite circleSprite, TMP_FontAsset font)
+        {
+            EnsureLabelCache();
+            if (canvasRoot != null)
+            {
+                GeometryMazeFpsCounter existing = canvasRoot.GetComponentInChildren<GeometryMazeFpsCounter>(true);
+                if (existing != null) return existing;
+            }
+            return Create(canvasRoot, pillSprite, circleSprite, font);
+        }
+
+        public static GeometryMazeFpsCounter Create(Transform canvasRoot, Sprite pillSprite, Sprite circleSprite, TMP_FontAsset font)
+        {
+            EnsureLabelCache();
+
+            Transform old = canvasRoot != null ? canvasRoot.Find("TopFpsCounterCanvas") : null;
+            if (old != null) DestroyImmediate(old.gameObject);
+
+            GameObject root = new GameObject("TopFpsCounterCanvas");
+            root.transform.SetParent(canvasRoot, false);
+            RectTransform rt = root.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(-12f, -71f);
+            rt.sizeDelta = new Vector2(118f, 38f);
+
+            Canvas subCanvas = root.AddComponent<Canvas>();
+            subCanvas.overrideSorting = true;
+            subCanvas.sortingOrder = 60;
+
+            Image bg = root.AddComponent<Image>();
+            bg.sprite = pillSprite != null ? pillSprite : GeometryMazeRuntimeSprites.GetPillSprite();
+            GeometryMazeUIKit.ConfigureSlicedImage(bg, bg.sprite, rt.sizeDelta);
+            bg.color = new Color(0.10f, 0.15f, 0.24f, 0.86f);
+            bg.raycastTarget = false;
+
+            Image dot = GeometryMazeUIKit.CreateImage(root.transform, "Dot", new Vector2(-36f, 0f), new Vector2(12f, 12f), circleSprite, GeometryMazeUIKit.EmeraldPlay, true, raycastTarget: false);
+            TMP_Text label = GeometryMazeUIKit.CreateText(root.transform, "FpsText", "60 FPS", new Vector2(10f, 0f), new Vector2(88f, 32f), 19f, Color.white, TextAlignmentOptions.Center, font);
+            label.raycastTarget = false;
+
+            GeometryMazeFpsCounter counter = root.AddComponent<GeometryMazeFpsCounter>();
+            counter.badgeRect = rt;
+            counter.dotImage = dot;
+            counter.fpsText = label;
+            return counter;
+        }
+
+        public void SetHeaderPlacement(bool onLevelMap)
+        {
+            if (badgeRect == null) return;
+            Vector2 targetSize = onLevelMap ? new Vector2(118f, 38f) : new Vector2(114f, 34f);
+            badgeRect.anchoredPosition = onLevelMap ? new Vector2(-12f, -71f) : new Vector2(0f, -24f);
+            badgeRect.sizeDelta = targetSize;
+            Image bg = badgeRect.GetComponent<Image>();
+            if (bg != null) GeometryMazeUIKit.ConfigureSlicedImage(bg, bg.sprite, targetSize);
+        }
+
+        private void Awake()
+        {
+            EnsureLabelCache();
+        }
+
+        private void Update()
+        {
+            frameCount++;
+            accumTime += Time.unscaledDeltaTime;
+
+            if (accumTime < refreshInterval) return;
+
+            if (fpsLabelCache == null) EnsureLabelCache();
+            int fps = Mathf.Clamp(Mathf.RoundToInt(frameCount / Mathf.Max(0.0001f, accumTime)), 0, MAX_CACHED_FPS);
+            frameCount = 0;
+            accumTime = 0f;
+            refreshInterval = 0.5f;
+
+            if (fps != lastDisplayedFps && fpsText != null)
+            {
+                lastDisplayedFps = fps;
+                fpsText.text = fpsLabelCache[fps];
+            }
+
+            int bucket = fps >= 50 ? 2 : (fps >= 35 ? 1 : 0);
+            if (bucket != lastColorBucket)
+            {
+                lastColorBucket = bucket;
+                Color accent = bucket == 2
+                    ? GeometryMazeUIKit.EmeraldPlay
+                    : (bucket == 1 ? GeometryMazeUIKit.GoldStar : GeometryMazeUIKit.CoralSpin);
+
+                if (dotImage != null) dotImage.color = accent;
+                if (fpsText != null) fpsText.color = bucket == 2 ? Color.white : accent;
+            }
+        }
+
+        private static void EnsureLabelCache()
+        {
+            if (fpsLabelCache != null) return;
+            fpsLabelCache = new string[MAX_CACHED_FPS + 1];
+            for (int i = 0; i <= MAX_CACHED_FPS; i++)
+            {
+                fpsLabelCache[i] = string.Concat(i.ToString(), " FPS");
+            }
+        }
+    }
+}

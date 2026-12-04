@@ -14,6 +14,9 @@ namespace GeometryBoxMaze
         private float holeWorldRadius = 0.42f;
         private Action<GeometryMazeBallController, Vector3> onBallCaptured;
         private bool triggered;
+        private GeometryMazeBallController.ColliderBallCache ballCache;
+
+        public float HoleWorldRadius => holeWorldRadius;
 
         public void Initialize(float radius, Action<GeometryMazeBallController, Vector3> captureCallback)
         {
@@ -30,27 +33,35 @@ namespace GeometryBoxMaze
             col.radius = scale > 0.01f ? ((holeWorldRadius * 1.1f) / scale) : 0.62f;
         }
 
+        public void ResetTrigger()
+        {
+            triggered = false;
+        }
+
         private void OnTriggerStay2D(Collider2D other)
         {
             if (triggered) return;
 
-            GeometryMazeBallController ball = other.GetComponent<GeometryMazeBallController>();
-            if (ball == null || ball.IsFrozenOrTransitioning) return;
+            GeometryMazeBallController ball = ballCache.Resolve(other);
+            if (ball == null || ball.IsFrozenOrTransitioning || ball.HasHoleImmunity) return;
 
             Vector2 toHole = (Vector2)(transform.position - ball.transform.position);
-            float dist = toHole.magnitude;
+            float sqrDist = toHole.sqrMagnitude;
+            float rimLimit = holeWorldRadius * 0.66f;
+            float captureLimit = holeWorldRadius * 0.42f;
 
             // Subtle natural rim dip: only gently pulls when ball genuinely tips over the inner lip
-            if (dist < holeWorldRadius * 0.66f && dist > 0.001f)
+            if (sqrDist < rimLimit * rimLimit && sqrDist > 0.000001f)
             {
-                Rigidbody2D ballRb = ball.GetComponent<Rigidbody2D>();
+                Rigidbody2D ballRb = ball.AttachedRigidbody;
                 if (ballRb != null)
                 {
-                    ballRb.AddForce(toHole.normalized * 3.2f, ForceMode2D.Force);
+                    float invDist = 1f / Mathf.Sqrt(sqrDist);
+                    ballRb.AddForce(toHole * (3.2f * invDist), ForceMode2D.Force);
                 }
             }
 
-            if (dist <= holeWorldRadius * 0.42f)
+            if (sqrDist <= captureLimit * captureLimit)
             {
                 triggered = true;
                 onBallCaptured?.Invoke(ball, transform.position);

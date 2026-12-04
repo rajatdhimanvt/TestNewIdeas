@@ -15,6 +15,7 @@ namespace GeometryBoxMaze
         private float goalRadius = 0.50f;
         private Action<GeometryMazeBallController, Vector3> onGoalReached;
         private bool completed;
+        private GeometryMazeBallController.ColliderBallCache ballCache;
 
         public void Initialize(float radius, Sprite ringSprite, Action<GeometryMazeBallController, Vector3> goalCallback)
         {
@@ -66,11 +67,12 @@ namespace GeometryBoxMaze
         {
             if (completed) return;
 
-            GeometryMazeBallController ball = other.GetComponent<GeometryMazeBallController>();
+            GeometryMazeBallController ball = ballCache.Resolve(other);
             if (ball == null || ball.IsFrozenOrTransitioning) return;
 
-            float dist = Vector2.Distance(ball.transform.position, transform.position);
-            if (dist <= goalRadius * 0.78f)
+            Vector2 diff = (Vector2)(ball.transform.position - transform.position);
+            float captureR = goalRadius * 0.78f;
+            if (diff.sqrMagnitude <= captureR * captureR)
             {
                 completed = true;
                 if (pulseRing != null) pulseRing.localScale = new Vector3(1.1f, 1.1f, 1f);
