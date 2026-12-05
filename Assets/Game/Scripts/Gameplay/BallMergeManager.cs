@@ -19,6 +19,8 @@ public class BallMergeManager : Singleton<BallMergeManager>
     [SerializeField] private string mergeSoundKey = "Merge";
     [SerializeField] private float comboWindowSeconds = 1.35f;
 
+    private static readonly float[] MusicalComboScale = { 1.0f, 1.122f, 1.260f, 1.335f, 1.498f, 1.682f, 1.888f, 2.0f };
+
     private int activeMergeCount = 0;
     private int mergeSessionToken = 0;
     private int currentComboCount = 0;
@@ -141,9 +143,10 @@ public class BallMergeManager : Singleton<BallMergeManager>
         }
         lastMergeTime = Time.time;
 
-        float comboPitch = 1f + Mathf.Min(currentComboCount - 1, 7) * 0.08f;
+        float comboPitch = MusicalComboScale[Mathf.Clamp(currentComboCount - 1, 0, MusicalComboScale.Length - 1)];
 
         BallDataSO nextTier = currentLevelData.GetNextTier(currentTier);
+        Color pulseColor = nextTier != null ? nextTier.ballColor : (currentTier != null ? currentTier.ballColor : new Color(0.42f, 0.92f, 1f));
         if (nextTier != null)
         {
             Ball newBall = InstantiateBall(nextTier, spawnPosition);
@@ -152,11 +155,12 @@ public class BallMergeManager : Singleton<BallMergeManager>
             // Smoothly bloom newly merged ball from small seed size to full tier size
             newBall.PlayMergeSpawnGrow(startFactor: 0.24f, duration: 0.28f);
 
-            // Trigger score, recipe/mission craft, block merge-shockwave, & pitched audio events
+            // Trigger score, recipe/mission craft, block merge-shockwave, & musical pitched audio events
             GameEvents.OnBallCrafted?.Invoke(nextTier);
             GameEvents.OnScoreAdded?.Invoke(nextTier.scoreValue);
             GameEvents.OnScoreAddedAtPosition?.Invoke(nextTier.scoreValue, spawnPosition);
             GameEvents.OnBallsMerged?.Invoke(spawnPosition, nextTier.radius, nextTier.tier);
+            GameEvents.OnContainerAuroraPulse?.Invoke(spawnPosition, currentComboCount, pulseColor);
             GameEvents.OnPlaySFXPitched?.Invoke(mergeSoundKey, comboPitch);
         }
         else
@@ -170,6 +174,7 @@ public class BallMergeManager : Singleton<BallMergeManager>
             GameEvents.OnScoreAdded?.Invoke(jackpotScore);
             GameEvents.OnScoreAddedAtPosition?.Invoke(jackpotScore, spawnPosition);
             GameEvents.OnBallsMerged?.Invoke(spawnPosition, blastRadius, tierVal);
+            GameEvents.OnContainerAuroraPulse?.Invoke(spawnPosition, Mathf.Max(currentComboCount, 3), pulseColor);
             GameEvents.OnPlaySFXPitched?.Invoke(mergeSoundKey, comboPitch);
         }
 
@@ -180,7 +185,7 @@ public class BallMergeManager : Singleton<BallMergeManager>
             {
                 string comboText = currentComboCount >= 4 ? $"MEGA x{currentComboCount}!" : $"COMBO x{currentComboCount}!";
                 Color comboCol = currentComboCount >= 4 ? new Color(1f, 0.45f, 0.95f) : new Color(0.35f, 0.95f, 1f);
-                BlockRuntimeVisuals.SpawnFloatingTag(comboText, spawnPosition + Vector3.up * 0.5f, comboCol, 4.8f);
+                BlockRuntimeVisuals.SpawnFloatingTag(comboText, spawnPosition + Vector3.up * 0.92f, comboCol, 4.8f);
             }
             CameraShake2D.TriggerShake(0.06f, 0.12f);
         }
@@ -213,5 +218,36 @@ public class BallMergeManager : Singleton<BallMergeManager>
         }
         ballComponent.Initialize(data);
         return ballComponent;
+    }
+
+    /// <summary>
+    /// Directly upgrades a single dropped ball +1 tier (used by Cosmic Cat Paw Assist).
+    /// </summary>
+    public bool UpgradeSingleBall(Ball targetBall)
+    {
+        if (targetBall == null || targetBall.IsMerging || !targetBall.IsDropped || targetBall.Data == null || currentLevelData == null)
+        {
+            return false;
+        }
+
+        BallDataSO nextTier = currentLevelData.GetNextTier(targetBall.Data);
+        if (nextTier == null) return false;
+
+        Vector3 pos = targetBall.GetWorldCenter();
+        Destroy(targetBall.gameObject);
+
+        Ball upgraded = InstantiateBall(nextTier, pos);
+        upgraded.Drop();
+        upgraded.PlayMergeSpawnGrow(startFactor: 0.35f, duration: 0.24f);
+
+        BlockRuntimeVisuals.SpawnDebrisBurst(pos, new Color(0.45f, 0.94f, 1f), count: 14, speed: 3.4f, scale: 0.12f);
+        BlockRuntimeVisuals.SpawnFloatingTag("+1 PAW!", pos + Vector3.up * 0.4f, new Color(1f, 0.86f, 0.30f), 4.4f);
+
+        GameEvents.OnBallCrafted?.Invoke(nextTier);
+        GameEvents.OnScoreAdded?.Invoke(nextTier.scoreValue);
+        GameEvents.OnScoreAddedAtPosition?.Invoke(nextTier.scoreValue, pos);
+        GameEvents.OnBallsMerged?.Invoke(pos, nextTier.radius, nextTier.tier);
+        GameEvents.OnContainerAuroraPulse?.Invoke(pos, 2, nextTier.ballColor);
+        return true;
     }
 }

@@ -16,6 +16,17 @@ public class ContainerBoundary : MonoBehaviour
     [SerializeField] private BoxCollider2D rightWallCollider;
     [SerializeField] private BoxCollider2D floorCollider;
 
+    private SpriteRenderer leftAuroraStrip;
+    private SpriteRenderer rightAuroraStrip;
+    private SpriteRenderer floorAuroraStrip;
+    private SpriteRenderer leftRippleWave;
+    private SpriteRenderer rightRippleWave;
+
+    private float auroraPulseStrength;
+    private float rippleProgress = 1f;
+    private Color auroraPulseColor = new Color(0.32f, 0.92f, 1f, 1f);
+    private bool isFeverShimmerActive;
+
     public float FloorY => floorY;
     public float ContainerWidth => levelData != null ? levelData.containerWidth : 5.5f;
     public float ContainerHeight => levelData != null ? levelData.containerHeight : 8.5f;
@@ -29,11 +40,70 @@ public class ContainerBoundary : MonoBehaviour
     private void OnEnable()
     {
         ThemeManager.OnThemeChanged += HandleThemeChanged;
+        GameEvents.OnContainerAuroraPulse += HandleContainerAuroraPulse;
+        GameEvents.OnFeverStateUpdated += HandleFeverStateUpdated;
     }
 
     private void OnDisable()
     {
         ThemeManager.OnThemeChanged -= HandleThemeChanged;
+        GameEvents.OnContainerAuroraPulse -= HandleContainerAuroraPulse;
+        GameEvents.OnFeverStateUpdated -= HandleFeverStateUpdated;
+    }
+
+    private void HandleContainerAuroraPulse(Vector3 worldPos, int comboCount, Color tint)
+    {
+        float boost = Mathf.Clamp(0.45f + comboCount * 0.18f, 0.45f, 1.25f);
+        auroraPulseStrength = Mathf.Max(auroraPulseStrength, boost);
+        auroraPulseColor = Color.Lerp(wallColor, tint, 0.55f);
+        auroraPulseColor.a = 1f;
+        rippleProgress = 0f;
+    }
+
+    private void HandleFeverStateUpdated(float _, bool active, float __, float ___)
+    {
+        isFeverShimmerActive = active;
+    }
+
+    private void Update()
+    {
+        if (auroraPulseStrength > 0.001f)
+        {
+            auroraPulseStrength = Mathf.MoveTowards(auroraPulseStrength, 0f, Time.deltaTime * 2.1f);
+        }
+        if (rippleProgress < 1f)
+        {
+            rippleProgress = Mathf.Min(1f, rippleProgress + Time.deltaTime * 2.4f);
+        }
+
+        float feverWave = isFeverShimmerActive ? (0.45f + 0.35f * Mathf.Sin(Time.time * 7.5f)) : 0f;
+        Color activeNeon = isFeverShimmerActive
+            ? Color.Lerp(new Color(0.28f, 0.92f, 1f), new Color(1f, 0.48f, 0.88f), 0.5f + 0.5f * Mathf.Sin(Time.time * 4.5f))
+            : auroraPulseColor;
+
+        float stripAlpha = Mathf.Clamp01(Mathf.Max(auroraPulseStrength * 0.78f, feverWave));
+        UpdateAuroraStrip(leftAuroraStrip, activeNeon, stripAlpha);
+        UpdateAuroraStrip(rightAuroraStrip, activeNeon, stripAlpha);
+        UpdateAuroraStrip(floorAuroraStrip, activeNeon, stripAlpha * 0.85f);
+
+        float rippleAlpha = rippleProgress < 1f ? Mathf.Sin(rippleProgress * Mathf.PI) * Mathf.Max(0.45f, auroraPulseStrength) : 0f;
+        UpdateRippleWave(leftRippleWave, activeNeon, rippleAlpha, rippleProgress);
+        UpdateRippleWave(rightRippleWave, activeNeon, rippleAlpha, rippleProgress);
+    }
+
+    private static void UpdateAuroraStrip(SpriteRenderer sr, Color col, float alpha)
+    {
+        if (sr == null) return;
+        col.a = alpha;
+        sr.color = col;
+    }
+
+    private static void UpdateRippleWave(SpriteRenderer sr, Color col, float alpha, float progress)
+    {
+        if (sr == null) return;
+        sr.transform.localPosition = new Vector3(0f, Mathf.Lerp(-0.42f, 0.44f, progress), -0.05f);
+        col.a = alpha;
+        sr.color = col;
     }
 
     private void HandleThemeChanged(ThemeDataSO newTheme)
@@ -108,6 +178,35 @@ public class ContainerBoundary : MonoBehaviour
             rightWallCollider = CreateWallSegment("RightWall_Collider");
         }
         ConfigureSegment(rightWallCollider, new Vector2(thickness, height), new Vector3(halfWidth + (thickness * 0.5f), wallCenterY, 0f));
+
+        EnsureAuroraOverlays();
+    }
+
+    private void EnsureAuroraOverlays()
+    {
+        leftAuroraStrip = EnsureChildStrip(leftWallCollider, "AuroraNeonStrip", new Vector3(0f, 0f, -0.02f), new Vector3(1.45f, 1f, 1f), 4);
+        rightAuroraStrip = EnsureChildStrip(rightWallCollider, "AuroraNeonStrip", new Vector3(0f, 0f, -0.02f), new Vector3(1.45f, 1f, 1f), 4);
+        floorAuroraStrip = EnsureChildStrip(floorCollider, "AuroraNeonStrip", new Vector3(0f, 0f, -0.02f), new Vector3(1f, 1.45f, 1f), 4);
+
+        leftRippleWave = EnsureChildStrip(leftWallCollider, "AuroraRippleWave", new Vector3(0f, -0.4f, -0.05f), new Vector3(1.9f, 0.16f, 1f), 5);
+        rightRippleWave = EnsureChildStrip(rightWallCollider, "AuroraRippleWave", new Vector3(0f, -0.4f, -0.05f), new Vector3(1.9f, 0.16f, 1f), 5);
+    }
+
+    private static SpriteRenderer EnsureChildStrip(BoxCollider2D parentCol, string childName, Vector3 localPos, Vector3 localScale, int sortingOrder)
+    {
+        if (parentCol == null) return null;
+        Transform existing = parentCol.transform.Find(childName);
+        GameObject go = existing != null ? existing.gameObject : new GameObject(childName);
+        go.transform.SetParent(parentCol.transform, false);
+        go.transform.localPosition = localPos;
+        go.transform.localScale = localScale;
+
+        SpriteRenderer sr = go.GetComponent<SpriteRenderer>();
+        if (sr == null) sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateBoxSprite();
+        sr.sortingOrder = sortingOrder;
+        sr.color = new Color(1f, 1f, 1f, 0f);
+        return sr;
     }
 
     private void ConfigureSegment(BoxCollider2D col, Vector2 worldSize, Vector3 localPos)

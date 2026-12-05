@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 
 /// <summary>
@@ -46,6 +47,18 @@ public class GameplayController : Singleton<GameplayController>
     private int revivesUsedThisRun = 0;
     private int reviveSavedScore = 0;
     private int reviveSavedDropsUsed = 0;
+
+    [Header("Purr Fever & Cat Paw Assist")]
+    [SerializeField] private int feverTriggerMerges = 15;
+    [SerializeField] private float feverDurationSeconds = 10f;
+    private int feverMeterUnits = 0;
+    private bool isFeverActive = false;
+    private float feverRemainingSec = 0f;
+    private int lastComboForFever = 1;
+    private static Sprite s_catPawSprite;
+
+    public bool IsFeverActive => isFeverActive;
+    public float FeverProgress01 => feverTriggerMerges > 0 ? Mathf.Clamp01(feverMeterUnits / (float)feverTriggerMerges) : 0f;
 
     public int CurrentScore => currentScore;
     public int HighScore => highScore;
@@ -215,6 +228,8 @@ public class GameplayController : Singleton<GameplayController>
         GameEvents.OnBallDropped += HandleBallDropped;
         GameEvents.OnBonusDropsEarned += HandleBonusDropsEarned;
         GameEvents.OnBallCrafted += HandleBallCrafted;
+        GameEvents.OnBallsMerged += HandleBallsMergedFever;
+        GameEvents.OnComboAchieved += HandleComboAchievedFever;
     }
 
     private void OnDisable()
@@ -225,6 +240,23 @@ public class GameplayController : Singleton<GameplayController>
         GameEvents.OnBallDropped -= HandleBallDropped;
         GameEvents.OnBonusDropsEarned -= HandleBonusDropsEarned;
         GameEvents.OnBallCrafted -= HandleBallCrafted;
+        GameEvents.OnBallsMerged -= HandleBallsMergedFever;
+        GameEvents.OnComboAchieved -= HandleComboAchievedFever;
+    }
+
+    private void Update()
+    {
+        if (!isSessionActive || levelCompleted || !isFeverActive) return;
+
+        feverRemainingSec -= Time.deltaTime;
+        if (feverRemainingSec <= 0f)
+        {
+            EndCosmicFever();
+        }
+        else
+        {
+            GameEvents.OnFeverStateUpdated?.Invoke(1f, true, feverRemainingSec, feverDurationSeconds);
+        }
     }
 
     private void HandleGameStateChanged(GameState newState, GameState oldState)
@@ -292,7 +324,240 @@ public class GameplayController : Singleton<GameplayController>
 
     private void HandleScoreAdded(int points)
     {
-        AddScore(points);
+        int finalPoints = points;
+        if (isFeverActive && points > 0)
+        {
+            finalPoints = points * 2;
+            if (PlayerDataManager.HasInstance)
+            {
+                PlayerDataManager.Instance.AddCoins(2);
+            }
+        }
+        AddScore(finalPoints);
+    }
+
+    private void HandleComboAchievedFever(int comboCount, Vector3 _)
+    {
+        lastComboForFever = comboCount;
+    }
+
+    private void HandleBallsMergedFever(Vector3 worldPos, float _, int __)
+    {
+        if (!isSessionActive || levelCompleted || isFeverActive) return;
+
+        int gain = lastComboForFever >= 2 ? 2 : 1;
+        lastComboForFever = 1;
+        feverMeterUnits = Mathf.Min(feverTriggerMerges, feverMeterUnits + gain);
+        GameEvents.OnFeverStateUpdated?.Invoke(FeverProgress01, false, 0f, feverDurationSeconds);
+
+        if (feverMeterUnits >= feverTriggerMerges)
+        {
+            StartCosmicFeverAndCatPaw();
+        }
+    }
+
+    private Coroutine catPawCoroutine;
+
+    private void StartCosmicFeverAndCatPaw()
+    {
+        feverMeterUnits = 0;
+        isFeverActive = true;
+        feverRemainingSec = feverDurationSeconds;
+
+        if (animatedBackground != null)
+        {
+            animatedBackground.SetFeverMode(true);
+        }
+
+        GameEvents.OnPlaySFX?.Invoke("FeverStart");
+        GameEvents.OnFeverStateUpdated?.Invoke(1f, true, feverRemainingSec, feverDurationSeconds);
+        if (catPawCoroutine != null) StopCoroutine(catPawCoroutine);
+        catPawCoroutine = StartCoroutine(CatPawAssistRoutine());
+    }
+
+    private void EndCosmicFever()
+    {
+        isFeverActive = false;
+        feverRemainingSec = 0f;
+        feverMeterUnits = 0;
+        if (animatedBackground != null)
+        {
+            animatedBackground.SetFeverMode(false);
+        }
+        GameEvents.OnFeverStateUpdated?.Invoke(0f, false, 0f, feverDurationSeconds);
+    }
+
+    private void ResetCosmicFeverState()
+    {
+        if (catPawCoroutine != null)
+        {
+            StopCoroutine(catPawCoroutine);
+            catPawCoroutine = null;
+        }
+        isFeverActive = false;
+        feverRemainingSec = 0f;
+        feverMeterUnits = 0;
+        lastComboForFever = 1;
+        if (animatedBackground != null)
+        {
+            animatedBackground.SetFeverMode(false);
+        }
+        GameEvents.OnFeverStateUpdated?.Invoke(0f, false, 0f, feverDurationSeconds);
+    }
+
+    private IEnumerator CatPawAssistRoutine()
+    {
+        List<Ball> pickedBalls = new List<Ball>(2);
+        if (BallMergeManager.HasInstance)
+        {
+            var allBalls = Ball.ActiveBalls;
+            List<Ball> smallCandidates = new List<Ball>(8);
+            for (int i = 0; i < allBalls.Count; i++)
+            {
+                Ball b = allBalls[i];
+                if (b == null || !b.IsDropped || b.IsMerging || b.IsFrozen || b.Data == null) continue;
+                if (b.Data.tier <= 2 && levelData != null && levelData.GetNextTier(b.Data) != null)
+                {
+                    smallCandidates.Add(b);
+                }
+            }
+
+            int upgrades = Mathf.Min(2, smallCandidates.Count);
+            for (int u = 0; u < upgrades; u++)
+            {
+                int pickIdx = UnityEngine.Random.Range(0, smallCandidates.Count);
+                pickedBalls.Add(smallCandidates[pickIdx]);
+                smallCandidates.RemoveAt(pickIdx);
+            }
+        }
+
+        List<DestructibleBlock> pickedBlocks = new List<DestructibleBlock>(2);
+        if (blockManager != null && blockManager.ActiveBlocks != null)
+        {
+            for (int i = blockManager.ActiveBlocks.Count - 1; i >= 0 && pickedBlocks.Count < 2; i--)
+            {
+                DestructibleBlock blk = blockManager.ActiveBlocks[i];
+                if (blk == null || !blk.IsDestructible) continue;
+                if (blk.BehaviorType == BlockBehaviorType.IceFrozen ||
+                    blk.BehaviorType == BlockBehaviorType.Standard)
+                {
+                    pickedBlocks.Add(blk);
+                }
+            }
+        }
+
+        Vector3 swipeTarget = pickedBalls.Count > 0 && pickedBalls[0] != null
+            ? pickedBalls[0].GetWorldCenter()
+            : (pickedBlocks.Count > 0 && pickedBlocks[0] != null ? pickedBlocks[0].transform.position : Vector3.zero);
+
+        bool hasAssistTarget = pickedBalls.Count > 0 || pickedBlocks.Count > 0;
+        GameEvents.OnCatPawAssistTriggered?.Invoke(swipeTarget, hasAssistTarget ? "FEVER PAW! ★" : "PURR FEVER! ★");
+
+        SpawnCosmicPawSwipeVisual(swipeTarget);
+        yield return new WaitForSeconds(0.18f);
+        if (!isSessionActive || levelCompleted) { catPawCoroutine = null; yield break; }
+
+        GameEvents.OnPlaySFX?.Invoke("CatPaw");
+        CameraShake2D.TriggerShake(0.08f, 0.14f);
+
+        if (pickedBalls.Count > 0 && pickedBalls[0] != null && BallMergeManager.HasInstance)
+        {
+            BallMergeManager.Instance.UpgradeSingleBall(pickedBalls[0]);
+        }
+        if (pickedBlocks.Count > 0 && pickedBlocks[0] != null && !pickedBlocks[0].IsDestroyed)
+        {
+            pickedBlocks[0].TakeDamage(1, pickedBlocks[0].transform.position, isExplosion: false);
+        }
+
+        if (pickedBalls.Count > 1 || pickedBlocks.Count > 1)
+        {
+            yield return new WaitForSeconds(0.18f);
+            if (!isSessionActive || levelCompleted) { catPawCoroutine = null; yield break; }
+
+            if (pickedBalls.Count > 1 && pickedBalls[1] != null && BallMergeManager.HasInstance)
+            {
+                BallMergeManager.Instance.UpgradeSingleBall(pickedBalls[1]);
+            }
+            if (pickedBlocks.Count > 1 && pickedBlocks[1] != null && !pickedBlocks[1].IsDestroyed)
+            {
+                pickedBlocks[1].TakeDamage(1, pickedBlocks[1].transform.position, isExplosion: false);
+            }
+        }
+
+        catPawCoroutine = null;
+    }
+
+    private void SpawnCosmicPawSwipeVisual(Vector3 targetPos)
+    {
+        GameObject pawObj = new GameObject("CosmicCatPawSwipe");
+        float startX = targetPos.x >= 0f ? -3.8f : 3.8f;
+        float endX = -startX;
+        Vector3 startPos = new Vector3(startX, targetPos.y + 0.9f, -1f);
+        Vector3 midPos = new Vector3(targetPos.x, targetPos.y, -1f);
+        Vector3 endPos = new Vector3(endX, targetPos.y - 0.5f, -1f);
+
+        pawObj.transform.position = startPos;
+        pawObj.transform.localScale = Vector3.one * 0.75f;
+        pawObj.transform.rotation = Quaternion.Euler(0f, 0f, startX < 0f ? -28f : 28f);
+
+        SpriteRenderer sr = pawObj.AddComponent<SpriteRenderer>();
+        sr.sprite = GetCatPawSprite();
+        sr.sortingOrder = 25;
+        sr.color = new Color(1f, 0.92f, 1f, 0f);
+
+        Sequence seq = DOTween.Sequence();
+        seq.Append(sr.DOFade(0.96f, 0.10f));
+        seq.Join(pawObj.transform.DOMove(midPos, 0.22f).SetEase(Ease.OutQuad));
+        seq.Join(pawObj.transform.DOScale(1.12f, 0.22f).SetEase(Ease.OutBack));
+        seq.AppendCallback(() =>
+        {
+            BlockRuntimeVisuals.SpawnDebrisBurst(midPos, new Color(1f, 0.58f, 0.88f), count: 14, speed: 3.6f, scale: 0.13f);
+        });
+        seq.Append(pawObj.transform.DOMove(endPos, 0.24f).SetEase(Ease.InQuad));
+        seq.Join(sr.DOFade(0f, 0.22f));
+        seq.OnComplete(() => { if (pawObj != null) Destroy(pawObj); });
+        seq.SetLink(pawObj);
+    }
+
+    private static Sprite GetCatPawSprite()
+    {
+        if (s_catPawSprite != null) return s_catPawSprite;
+        const int sz = 128;
+        Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+        Color furCol = new Color(1f, 0.88f, 0.76f, 1f);
+        Color padCol = new Color(1f, 0.52f, 0.74f, 1f);
+        Color glowCol = new Color(0.45f, 0.92f, 1f, 0.55f);
+
+        for (int y = 0; y < sz; y++)
+        {
+            for (int x = 0; x < sz; x++)
+            {
+                float nx = (x + 0.5f) / sz * 2f - 1f;
+                float ny = (y + 0.5f) / sz * 2f - 1f;
+
+                float dPalm = Vector2.Distance(new Vector2(nx / 0.52f, (ny + 0.16f) / 0.44f), Vector2.zero) - 1f;
+                float dToe1 = Vector2.Distance(new Vector2((nx + 0.44f) / 0.16f, (ny - 0.34f) / 0.18f), Vector2.zero) - 1f;
+                float dToe2 = Vector2.Distance(new Vector2((nx + 0.16f) / 0.16f, (ny - 0.50f) / 0.19f), Vector2.zero) - 1f;
+                float dToe3 = Vector2.Distance(new Vector2((nx - 0.16f) / 0.16f, (ny - 0.50f) / 0.19f), Vector2.zero) - 1f;
+                float dToe4 = Vector2.Distance(new Vector2((nx - 0.44f) / 0.16f, (ny - 0.34f) / 0.18f), Vector2.zero) - 1f;
+                float dArm = (ny < -0.15f && Mathf.Abs(nx) < 0.46f) ? (Mathf.Abs(nx) - 0.44f) : 1f;
+
+                float dShape = Mathf.Min(Mathf.Min(dPalm, dArm), Mathf.Min(Mathf.Min(dToe1, dToe2), Mathf.Min(dToe3, dToe4)));
+                float bodyFill = Mathf.Clamp01((-dShape) * 14f);
+                float halo = dShape > 0f ? Mathf.Exp(-dShape * 7.5f) * 0.55f : 0f;
+
+                float dMainPad = Vector2.Distance(new Vector2(nx / 0.25f, (ny + 0.18f) / 0.20f), Vector2.zero) - 1f;
+                float dPadMin = Mathf.Min(dMainPad, Mathf.Min(Mathf.Min(dToe1 + 0.35f, dToe2 + 0.35f), Mathf.Min(dToe3 + 0.35f, dToe4 + 0.35f)));
+                float padMask = Mathf.Clamp01((-dPadMin) * 14f) * bodyFill;
+
+                Color c = Color.Lerp(glowCol, Color.Lerp(furCol, padCol, padMask), bodyFill);
+                c.a = Mathf.Clamp01(Mathf.Max(bodyFill, halo));
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.Apply();
+        s_catPawSprite = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 64f);
+        return s_catPawSprite;
     }
 
     public void NotifyBlockProgressChanged()
@@ -487,6 +752,7 @@ public class GameplayController : Singleton<GameplayController>
         {
             PowerUpManager.Instance.ResetState();
         }
+        ResetCosmicFeverState();
 
         Debug.Log($"[GameplayController] Level {levelData.levelNumber} COMPLETED! Score: {currentScore}, Drops Used: {totalDropsUsed}");
 
@@ -647,6 +913,7 @@ public class GameplayController : Singleton<GameplayController>
         {
             PowerUpManager.Instance.ResetState();
         }
+        ResetCosmicFeverState();
 
         currentScore = 0;
         totalDropsUsed = 0;
@@ -745,6 +1012,7 @@ public class GameplayController : Singleton<GameplayController>
         {
             PowerUpManager.Instance.ResetState();
         }
+        ResetCosmicFeverState();
 
         if (blockManager != null)
         {

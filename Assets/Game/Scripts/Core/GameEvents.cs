@@ -53,6 +53,11 @@ public static class GameEvents
     public static Action<GravityShiftDirection, float, float> OnGravityShiftUpdated; // (direction, remainingSec, totalSec)
     public static Action<int> OnWindZonesCountChanged; // active wind fan count in current level
 
+    // Cosmic Fever, Cat Paw Assist & Container Neon FX Events
+    public static Action<float, bool, float, float> OnFeverStateUpdated; // (progress01, isFeverActive, remainingSec, totalSec)
+    public static Action<Vector3, string> OnCatPawAssistTriggered; // (worldPos, label)
+    public static Action<Vector3, int, Color> OnContainerAuroraPulse; // (worldPos, comboCount, tint)
+
     // Audio Events
     public static Action<string> OnPlaySFX;
     public static Action<string, float> OnPlaySFXPitched;
@@ -93,6 +98,9 @@ public static class GameEvents
         OnPowerUpsStateChanged = null;
         OnGravityShiftUpdated = null;
         OnWindZonesCountChanged = null;
+        OnFeverStateUpdated = null;
+        OnCatPawAssistTriggered = null;
+        OnContainerAuroraPulse = null;
         OnPlaySFX = null;
         OnPlaySFXPitched = null;
         OnPlayMusic = null;

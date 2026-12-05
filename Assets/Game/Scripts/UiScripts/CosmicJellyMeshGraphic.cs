@@ -11,8 +11,8 @@ using UnityEngine.UI;
 public class CosmicJellyMeshGraphic : MaskableGraphic
 {
     [SerializeField] private Sprite targetSprite;
-    [SerializeField] private int subdivisionsX = 26;
-    [SerializeField] private int subdivisionsY = 26;
+    [SerializeField] private int subdivisionsX = 32;
+    [SerializeField] private int subdivisionsY = 32;
 
     public Sprite TargetSprite => targetSprite;
 
@@ -21,7 +21,7 @@ public class CosmicJellyMeshGraphic : MaskableGraphic
             ? targetSprite.texture
             : s_WhiteTexture;
 
-    public void Configure(Sprite sprite, Material mat, int gridX = 26, int gridY = 26)
+    public void Configure(Sprite sprite, Material mat, int gridX = 32, int gridY = 32)
     {
         targetSprite = sprite;
         subdivisionsX = Mathf.Clamp(gridX, 4, 48);

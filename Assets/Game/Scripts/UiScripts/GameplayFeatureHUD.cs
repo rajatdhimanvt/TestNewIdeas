@@ -46,6 +46,12 @@ public class GameplayFeatureHUD : MonoBehaviour
     private TMP_Text missionToastText;
     private Tween toastTween;
 
+    private GameObject feverBarObj;
+    private Image feverFillImage;
+    private Outline feverBarOutline;
+    private TMP_Text feverLabelText;
+    private TMP_Text feverValueText;
+
     private bool built = false;
 
     public static GameplayFeatureHUD AttachTo(Transform parent)
@@ -81,6 +87,7 @@ public class GameplayFeatureHUD : MonoBehaviour
         GameEvents.OnOverflowWarningUpdated += HandleOverflowWarningUpdated;
         GameEvents.OnMissionCompleted += HandleMissionCompleted;
         GameEvents.OnLevelStarted += HandleLevelStarted;
+        GameEvents.OnFeverStateUpdated += HandleFeverStateUpdated;
 
         if (built)
         {
@@ -95,6 +102,7 @@ public class GameplayFeatureHUD : MonoBehaviour
         GameEvents.OnOverflowWarningUpdated -= HandleOverflowWarningUpdated;
         GameEvents.OnMissionCompleted -= HandleMissionCompleted;
         GameEvents.OnLevelStarted -= HandleLevelStarted;
+        GameEvents.OnFeverStateUpdated -= HandleFeverStateUpdated;
     }
 
     private void EnsureBuilt()
@@ -107,6 +115,7 @@ public class GameplayFeatureHUD : MonoBehaviour
         BuildDailySeedPill();
         BuildDangerBanner();
         BuildMissionToast();
+        BuildFeverBar();
     }
 
     public void RefreshAll()
@@ -139,6 +148,11 @@ public class GameplayFeatureHUD : MonoBehaviour
         if (liveBoss == null)
         {
             HandleBossUpdated(string.Empty, 0, 0, 0);
+        }
+
+        if (gc != null)
+        {
+            HandleFeverStateUpdated(gc.FeverProgress01, gc.IsFeverActive, 0f, 10f);
         }
     }
 
@@ -359,8 +373,8 @@ public class GameplayFeatureHUD : MonoBehaviour
         dailySeedPillObj = new GameObject("DailySeedBadge");
         dailySeedPillObj.transform.SetParent(transform, false);
         RectTransform rt = dailySeedPillObj.AddComponent<RectTransform>();
-        rt.anchoredPosition = new Vector2(0f, 586f);
-        rt.sizeDelta = new Vector2(440f, 40f);
+        rt.anchoredPosition = new Vector2(0f, 622f);
+        rt.sizeDelta = new Vector2(380f, 36f);
         Image bg = dailySeedPillObj.AddComponent<Image>();
         bg.sprite = BallMergeUITheme.GetRoundedRectSprite();
         bg.type = Image.Type.Sliced;
@@ -472,6 +486,93 @@ public class GameplayFeatureHUD : MonoBehaviour
             .OnComplete(() => { if (missionToastObj != null) missionToastObj.SetActive(false); })
             .SetUpdate(true)
             .SetLink(missionToastObj);
+    }
+
+    private void BuildFeverBar()
+    {
+        feverBarObj = new GameObject("PurrFeverMeter");
+        feverBarObj.transform.SetParent(transform, false);
+        RectTransform rt = feverBarObj.AddComponent<RectTransform>();
+        rt.anchoredPosition = new Vector2(0f, 668f);
+        rt.sizeDelta = new Vector2(420f, 38f);
+
+        Image bg = feverBarObj.AddComponent<Image>();
+        bg.sprite = BallMergeUITheme.GetRoundedRectSprite();
+        bg.type = Image.Type.Sliced;
+        bg.color = new Color(0.11f, 0.08f, 0.22f, 0.90f);
+        bg.raycastTarget = false;
+
+        feverBarOutline = feverBarObj.AddComponent<Outline>();
+        feverBarOutline.effectColor = new Color(0.98f, 0.50f, 0.86f, 0.78f);
+        feverBarOutline.effectDistance = new Vector2(2f, -2f);
+
+        GameObject track = new GameObject("Track");
+        track.transform.SetParent(feverBarObj.transform, false);
+        RectTransform trt = track.AddComponent<RectTransform>();
+        trt.anchoredPosition = new Vector2(0f, -9f);
+        trt.sizeDelta = new Vector2(390f, 10f);
+        Image trackImg = track.AddComponent<Image>();
+        trackImg.sprite = BallMergeUITheme.GetRoundedRectSprite();
+        trackImg.type = Image.Type.Sliced;
+        trackImg.color = new Color(0.05f, 0.03f, 0.10f, 1f);
+        trackImg.raycastTarget = false;
+
+        GameObject fill = new GameObject("Fill");
+        fill.transform.SetParent(track.transform, false);
+        RectTransform frt = fill.AddComponent<RectTransform>();
+        frt.anchorMin = Vector2.zero;
+        frt.anchorMax = Vector2.one;
+        frt.offsetMin = new Vector2(2f, 2f);
+        frt.offsetMax = new Vector2(-2f, -2f);
+        feverFillImage = fill.AddComponent<Image>();
+        feverFillImage.sprite = BallMergeUITheme.GetWhiteSprite();
+        feverFillImage.type = Image.Type.Filled;
+        feverFillImage.fillMethod = Image.FillMethod.Horizontal;
+        feverFillImage.fillAmount = 0f;
+        feverFillImage.color = new Color(1.0f, 0.45f, 0.78f, 1f);
+        feverFillImage.raycastTarget = false;
+
+        feverLabelText = CreateHudText(feverBarObj.transform, "Title", "PURR FEVER", 15f, new Color(1f, 0.84f, 0.96f), new Vector2(-105f, 7f), new Vector2(180f, 20f), TextAlignmentOptions.Left);
+        feverValueText = CreateHudText(feverBarObj.transform, "Value", "0%", 15f, new Color(0.55f, 0.96f, 1f), new Vector2(105f, 7f), new Vector2(180f, 20f), TextAlignmentOptions.Right);
+    }
+
+    private void HandleFeverStateUpdated(float progress01, bool isFeverActive, float remainingSec, float totalSec)
+    {
+        if (feverBarObj == null || feverFillImage == null) return;
+
+        if (isFeverActive)
+        {
+            float normRem = totalSec > 0.01f ? Mathf.Clamp01(remainingSec / totalSec) : 0f;
+            feverFillImage.fillAmount = normRem;
+            feverFillImage.color = Color.Lerp(new Color(0.32f, 0.95f, 1f), new Color(1f, 0.85f, 0.28f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f));
+            if (feverBarOutline != null) feverBarOutline.effectColor = new Color(1f, 0.84f, 0.28f, 0.95f);
+            if (feverLabelText != null)
+            {
+                feverLabelText.text = "COSMIC FEVER 2x!";
+                feverLabelText.color = new Color(1f, 0.90f, 0.35f);
+            }
+            if (feverValueText != null)
+            {
+                feverValueText.text = $"{Mathf.Max(0f, remainingSec):F1}s";
+                feverValueText.color = Color.white;
+            }
+        }
+        else
+        {
+            feverFillImage.fillAmount = Mathf.Clamp01(progress01);
+            feverFillImage.color = Color.Lerp(new Color(0.95f, 0.42f, 0.78f), new Color(0.36f, 0.92f, 1f), progress01);
+            if (feverBarOutline != null) feverBarOutline.effectColor = new Color(0.98f, 0.50f, 0.86f, 0.78f);
+            if (feverLabelText != null)
+            {
+                feverLabelText.text = "PURR FEVER / PAW";
+                feverLabelText.color = new Color(1f, 0.84f, 0.96f);
+            }
+            if (feverValueText != null)
+            {
+                feverValueText.text = $"{Mathf.RoundToInt(progress01 * 100f)}%";
+                feverValueText.color = new Color(0.55f, 0.96f, 1f);
+            }
+        }
     }
 
     private static TMP_Text CreateHudText(Transform parent, string name, string text, float fontSize, Color color, Vector2 pos, Vector2 size, TextAlignmentOptions align)

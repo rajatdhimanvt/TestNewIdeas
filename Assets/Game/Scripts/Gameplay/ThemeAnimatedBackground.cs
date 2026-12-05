@@ -47,6 +47,22 @@ public class ThemeAnimatedBackground : MonoBehaviour
     private static Sprite bubbleSprite;
     private static Sprite cloudSprite;
     private static Sprite emberSprite;
+    private float feverSpeedMultiplier = 1f;
+
+    public void SetFeverMode(bool active)
+    {
+        feverSpeedMultiplier = active ? 2.8f : 1.0f;
+        if (twinkleStarParticles != null)
+        {
+            var main = twinkleStarParticles.main;
+            main.simulationSpeed = active ? 2.6f : 1.0f;
+        }
+        if (glowGradientParticles != null)
+        {
+            var main = glowGradientParticles.main;
+            main.simulationSpeed = active ? 2.2f : 1.0f;
+        }
+    }
 
     private void OnEnable()
     {
@@ -480,8 +496,8 @@ public class ThemeAnimatedBackground : MonoBehaviour
 
     private void Update()
     {
-        float dt = Time.deltaTime;
-        float t = Time.time;
+        float dt = Time.deltaTime * feverSpeedMultiplier;
+        float t = Time.time * Mathf.Lerp(1f, 1.85f, Mathf.Clamp01((feverSpeedMultiplier - 1f) / 1.8f));
 
         for (int i = 0; i < activeItems.Count; i++)
         {

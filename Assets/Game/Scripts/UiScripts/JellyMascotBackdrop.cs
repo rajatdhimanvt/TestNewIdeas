@@ -1,8 +1,17 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+
+public enum CatAccessoryType
+{
+    None = 0,
+    GoldCrown = 1,
+    CosmicBellCollar = 2,
+    SleepyNightcap = 3
+}
 
 public enum MascotContextMode
 {
@@ -16,7 +25,8 @@ public enum CatIdleAction
     HappyTailGroove = 1,
     SleepyStretchYawn = 2,
     PurrKneadHearts = 3,
-    PeekabooShyPop = 4
+    PeekabooShyPop = 4,
+    EarWiggleDance = 5
 }
 
 public enum CatMergeAction
@@ -47,6 +57,10 @@ public class CatIdleActionConfig
 public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerMoveHandler
 {
     private const string PREF_SAVED_IDLE_ACTION = "CatMascot_SavedMenuIdleAction";
+    private const string PREF_LOVE_POINTS = "CatMascot_LovePoints";
+    private const string PREF_LOVE_STREAK = "CatMascot_LoveStreakDays";
+    private const string PREF_LAST_LOVE_DATE = "CatMascot_LastLoveDate";
+    private const string PREF_EQUIPPED_ACCESSORY = "CatMascot_EquippedAccessory";
 
     private struct FloatingSparkle
     {
@@ -56,7 +70,36 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         public float lifetime;
         public float maxLifetime;
         public float spinSpeed;
+        public float swayAmp;
+        public float swayFreq;
+        public float swayPhase;
+        public float tiltAmp;
+        public bool isHeart;
         public Color baseColor;
+    }
+
+    private struct HomeInteractiveBubble
+    {
+        public RectTransform rect;
+        public Image image;
+        public Button button;
+        public Vector2 basePos;
+        public float baseSize;
+        public float phaseOffset;
+        public float orbitAmpX;
+        public float orbitAmpY;
+        public float respawnTimer;
+        public bool isPopped;
+        public Color tint;
+    }
+
+    private struct SpeechBubbleInstance
+    {
+        public RectTransform rect;
+        public CanvasGroup group;
+        public float lifetime;
+        public float duration;
+        public Vector2 basePos;
     }
 
     private struct OrbitStar
@@ -79,6 +122,9 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         public float waveFreq;
         public float earL;
         public float earR;
+        public float earTiltL;
+        public float earTiltR;
+        public float earTwitchAmp;
         public float blinkL;
         public float blinkR;
         public float happySmile;
@@ -103,6 +149,9 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
     private static Sprite s_softGlowSprite;
     private static Sprite s_fourPointStarSprite;
     private static Sprite s_heartSprite;
+    private static Sprite s_bubbleOrbSprite;
+    private static Sprite s_collarBellSprite;
+    private static Sprite s_nightcapSprite;
 
     // Shader property IDs cached cleanly
     private static readonly int PropCustomTime = Shader.PropertyToID("_CustomTime");
@@ -111,6 +160,9 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
     private static readonly int PropSwayLean = Shader.PropertyToID("_SwayLean");
     private static readonly int PropEarPerkL = Shader.PropertyToID("_EarPerkL");
     private static readonly int PropEarPerkR = Shader.PropertyToID("_EarPerkR");
+    private static readonly int PropEarTiltL = Shader.PropertyToID("_EarTiltL");
+    private static readonly int PropEarTiltR = Shader.PropertyToID("_EarTiltR");
+    private static readonly int PropEarTwitchAmp = Shader.PropertyToID("_EarTwitchAmp");
 
     private static readonly int PropPokeUV = Shader.PropertyToID("_PokeUV");
     private static readonly int PropPokeForce = Shader.PropertyToID("_PokeForce");
@@ -140,13 +192,16 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
     private static readonly int PropMouthOpen = Shader.PropertyToID("_MouthOpen");
     private static readonly int PropSleepyDroop = Shader.PropertyToID("_SleepyDroop");
     private static readonly int PropEyeSparkle = Shader.PropertyToID("_EyeSparkle");
+    private static readonly int PropPanicAmount = Shader.PropertyToID("_PanicAmount");
+    private static readonly int PropAlertAngry = Shader.PropertyToID("_AlertAngry");
+    private static readonly int PropFeverAmount = Shader.PropertyToID("_FeverAmount");
 
-    [Header("Mascot Mode & Saved Idle Actions (5 Actions)")]
+    [Header("Mascot Mode & Saved Idle Actions (Home Screen)")]
     [SerializeField] private MascotContextMode contextMode = MascotContextMode.MainMenu;
     [SerializeField] private bool autoPlayRandomIdleActions = true;
-    [SerializeField] private bool playIdleActionOnMenuClick = true;
+    [SerializeField] private bool playIdleActionOnMenuClick = false;
     [SerializeField] private bool persistLastIdleAction = true;
-    [SerializeField] private Vector2 menuIdleCooldownRange = new Vector2(1.5f, 2.7f);
+    [SerializeField] private Vector2 menuIdleCooldownRange = new Vector2(1.1f, 2.0f);
     [SerializeField] private Vector2 gameplayIdleCooldownRange = new Vector2(1.8f, 3.0f);
     [SerializeField] private CatIdleActionConfig[] savedIdleActions;
 
@@ -158,6 +213,9 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
     private CanvasGroup backdropCanvasGroup;
     private RectTransform rootRect;
     private RectTransform stageRect;
+    private RectTransform fxOverlayRect;
+    private RectTransform externalSpeechParent;
+    private Vector2 externalSpeechOffset = new Vector2(340f, 615f);
     private RectTransform motionPivotRect;
     private RectTransform bodyRect;
     private RectTransform tailRect;
@@ -229,12 +287,50 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
     private float earPerkR;
     private float earTargetL;
     private float earTargetR;
+    private float earTiltCurrentL;
+    private float earTiltCurrentR;
+    private float earTiltTargetL;
+    private float earTiltTargetR;
+    private float earTwitchAmpCurrent = 1f;
+    private float earTwitchBoost;
+
+    private float tapLoveTimer;
+    private float dragHeartCooldown;
+
+    // Gameplay Danger Panic, Boss Alert, Relief, & Cosmic Fever States
+    private bool isDangerActive;
+    private float dangerUrgency;
+    private float panicAmount;
+    private float reliefSmileTimer;
+    private bool isBossActive;
+    private bool isBossFreezeImminent;
+    private float alertAngry;
+    private bool isFeverActive;
+    private float feverAmount;
+    private float nextDangerBubbleTime;
+
+    // Home Screen Affection / Love Meter, Accessories & Interactive Bubbles
+    private int catLovePoints;
+    private int catLoveStreakDays = 1;
+    private CatAccessoryType equippedAccessory = CatAccessoryType.None;
+    private RectTransform accessoryCrownRect;
+    private RectTransform accessoryCollarRect;
+    private RectTransform accessoryNightcapRect;
+    private RectTransform loveMeterPillRect;
+    private Image loveMeterFillImage;
+    private TMP_Text loveMeterText;
+    private TMP_Text accessoryBadgeText;
+    private readonly List<HomeInteractiveBubble> homeBubbles = new List<HomeInteractiveBubble>(3);
+    private readonly List<SpeechBubbleInstance> activeSpeechBubbles = new List<SpeechBubbleInstance>(4);
+    private float homeBubbleGazeCooldown = 2.8f;
+    private float speechBubbleCooldown = 0f;
 
     private Vector2 gazeCurrent;
     private Vector2 gazeTarget;
     private Vector2 gazeVel;
     private float idleGazeTimer = 2.4f;
     private float pointerActiveTimer;
+    private float externalFocusTimer;
 
     private float blinkTimer = 2.4f;
     private float blinkAnim = -1f;
@@ -364,6 +460,13 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         {
             LoadSavedMenuIdleAction();
         }
+        else
+        {
+            // Random idle actions are strictly for the Home Screen only
+            isPlayingIdleAction = false;
+        }
+
+        EnsureFxOverlayLayer();
     }
 
     public void SetDynamicStagePlacement(Vector2 anchoredPos, float newVisualScale)
@@ -381,15 +484,16 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
 
     private void EnsureDefaultSavedIdleActions()
     {
-        if (savedIdleActions != null && savedIdleActions.Length >= 5) return;
+        if (savedIdleActions != null && savedIdleActions.Length >= 6) return;
 
         savedIdleActions = new[]
         {
-            new CatIdleActionConfig { action = CatIdleAction.BounceLookAround, displayName = "Curious Firefly Gaze", enabled = true, duration = 3.2f, weight = 1.1f },
-            new CatIdleActionConfig { action = CatIdleAction.HappyTailGroove,  displayName = "Soft Bounce & Wink",   enabled = true, duration = 2.6f, weight = 1.1f },
-            new CatIdleActionConfig { action = CatIdleAction.SleepyStretchYawn,displayName = "Cozy Stretch & Yawn",  enabled = true, duration = 3.6f, weight = 1.0f },
-            new CatIdleActionConfig { action = CatIdleAction.PurrKneadHearts,  displayName = "Cozy Purr & Hearts",   enabled = true, duration = 3.2f, weight = 1.0f },
-            new CatIdleActionConfig { action = CatIdleAction.PeekabooShyPop,   displayName = "Shy Crouch & Pop",     enabled = true, duration = 2.6f, weight = 1.0f },
+            new CatIdleActionConfig { action = CatIdleAction.BounceLookAround, displayName = "Curious Firefly Gaze",   enabled = true, duration = 3.2f, weight = 1.1f },
+            new CatIdleActionConfig { action = CatIdleAction.HappyTailGroove,  displayName = "Soft Bounce & Wink",     enabled = true, duration = 2.6f, weight = 1.1f },
+            new CatIdleActionConfig { action = CatIdleAction.SleepyStretchYawn,displayName = "Cozy Stretch & Yawn",    enabled = true, duration = 3.4f, weight = 0.9f },
+            new CatIdleActionConfig { action = CatIdleAction.PurrKneadHearts,  displayName = "Cozy Purr & Hearts",     enabled = true, duration = 3.2f, weight = 1.1f },
+            new CatIdleActionConfig { action = CatIdleAction.PeekabooShyPop,   displayName = "Shy Crouch & Pop",       enabled = true, duration = 2.6f, weight = 1.0f },
+            new CatIdleActionConfig { action = CatIdleAction.EarWiggleDance,   displayName = "Playful Ear Wiggle",     enabled = true, duration = 2.8f, weight = 1.2f },
         };
     }
 
@@ -519,22 +623,54 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         if (contextMode == MascotContextMode.MainMenu)
         {
             LoadSavedMenuIdleAction();
+            LoadLoveAndAccessories();
             hasPlayedInitialMenuIdle = false;
             nextIdleActionCountdown = 0.25f;
         }
         else
         {
-            nextIdleActionCountdown = 0.65f;
+            LoadLoveAndAccessories();
+            isPlayingIdleAction = false;
+            isDangerActive = false;
+            dangerUrgency = 0f;
+            panicAmount = 0f;
+            reliefSmileTimer = 0f;
+            isBossActive = false;
+            isBossFreezeImminent = false;
+            alertAngry = 0f;
+            isFeverActive = false;
+            feverAmount = 0f;
         }
+
+        if (fxOverlayRect != null)
+        {
+            fxOverlayRect.gameObject.SetActive(true);
+        }
+        RefreshAccessoryVisuals();
+        RefreshHomeInteractiveWidgetsVisibility();
     }
 
     private void OnDisable()
     {
         ThemeManager.OnThemeChanged -= HandleThemeChanged;
+        ClearActiveParticles();
+        ClearSpeechBubbles();
+        if (fxOverlayRect != null)
+        {
+            fxOverlayRect.gameObject.SetActive(false);
+        }
     }
 
     private void OnDestroy()
     {
+        ClearActiveParticles();
+        ClearSpeechBubbles();
+        if (fxOverlayRect != null)
+        {
+            Destroy(fxOverlayRect.gameObject);
+            fxOverlayRect = null;
+        }
+
         if (bodyJellyMat != null)
         {
             Destroy(bodyJellyMat);
@@ -558,8 +694,10 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 Mathf.Clamp((uv.x - 0.491f) * 2.2f, -1f, 1f),
                 Mathf.Clamp((uv.y - 0.60f) * 2.2f, -0.75f, 0.75f));
 
-            earTargetL = uv.x < 0.491f ? 10.5f : -2.0f;
-            earTargetR = uv.x >= 0.491f ? 10.5f : -2.0f;
+            earTargetL = uv.x < 0.491f ? 12.5f : -2.5f;
+            earTargetR = uv.x >= 0.491f ? 12.5f : -2.5f;
+            earTiltTargetL = uv.x < 0.491f ? -0.14f : 0.08f;
+            earTiltTargetR = uv.x >= 0.491f ? 0.14f : -0.08f;
         }
     }
 
@@ -574,7 +712,7 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         }
 
         ApplyPokeImpulse(hitUV, strength: 1.0f);
-        TriggerMenuClickReaction(hitUV);
+        TriggerMenuClickReaction(hitUV, eventData);
     }
 
     public void OnDrag(PointerEventData eventData)
@@ -591,23 +729,208 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             gazeTarget = new Vector2(
                 Mathf.Clamp((uv.x - 0.491f) * 2.4f, -1f, 1f),
                 Mathf.Clamp((uv.y - 0.60f) * 2.4f, -0.75f, 0.75f));
+
+            earTargetL = uv.x < 0.491f ? 12f : 4f;
+            earTargetR = uv.x >= 0.491f ? 12f : 4f;
+            earTiltTargetL = Mathf.Clamp((0.491f - uv.x) * -0.45f, -0.24f, 0.24f);
+            earTiltTargetR = Mathf.Clamp((uv.x - 0.491f) * 0.45f, -0.24f, 0.24f);
+
+            if (contextMode == MascotContextMode.MainMenu)
+            {
+                tapLoveTimer = Mathf.Max(tapLoveTimer, 0.45f);
+                if (dragHeartCooldown <= 0f)
+                {
+                    dragHeartCooldown = 0.18f;
+                    Vector2 fxPos = TryGetFxLocalPosition(eventData, out Vector2 localPos)
+                        ? localPos
+                        : BodyUVToFxLocal(uv);
+                    SpawnHeartTapBurst(fxPos, heartCount: 2, includeSparkles: false);
+                    AddLovePoint(1, showBubble: false);
+                    GameEvents.OnPlaySFX?.Invoke("CatPurr");
+                }
+            }
         }
     }
 
-    private void TriggerMenuClickReaction(Vector2 hitUV)
+    private void TriggerMenuClickReaction(Vector2 hitUV, PointerEventData eventData)
     {
         swayVel += (hitUV.x - 0.491f) * -28f;
-        squishVel -= 0.36f;
+        squishVel -= 0.42f;
+        tapLoveTimer = 0.95f;
+        earTwitchBoost = 1.15f;
+        earTargetL = 16f;
+        earTargetR = 16f;
+        earTiltTargetL = 0.22f;
+        earTiltTargetR = -0.22f;
 
-        if (playIdleActionOnMenuClick)
+        // If the cat was yawning sleepily, wake it up happily!
+        if (isPlayingIdleAction && activeIdleAction == CatIdleAction.SleepyStretchYawn)
         {
-            // Clicking in MainMenu runs the saved Idle Actions randomly and persists it!
-            PlayRandomIdleAction(avoidRepeat: true, saveAsPreferred: contextMode == MascotContextMode.MainMenu);
+            isPlayingIdleAction = false;
+            nextIdleActionCountdown = 1.1f;
         }
 
-        SpawnBurstParticles(3, includeHearts: true);
-        GameEvents.OnPlaySFX?.Invoke("Click");
+        if (playIdleActionOnMenuClick && contextMode == MascotContextMode.MainMenu)
+        {
+            PlayRandomIdleAction(avoidRepeat: true, saveAsPreferred: true);
+        }
+
+        Vector2 fxOrigin = TryGetFxLocalPosition(eventData, out Vector2 localPos)
+            ? localPos
+            : BodyUVToFxLocal(hitUV);
+        SpawnHeartTapBurst(fxOrigin, heartCount: 9, includeSparkles: true);
+
+        if (contextMode == MascotContextMode.MainMenu)
+        {
+            AddLovePoint(1, showBubble: true);
+        }
+
+        GameEvents.OnPlaySFXPitched?.Invoke("CatLove", UnityEngine.Random.Range(0.96f, 1.08f));
         HapticManager.Play(HapticType.Light);
+    }
+
+    public void SetExternalSpeechContainer(RectTransform parent, Vector2 anchoredPos)
+    {
+        externalSpeechParent = parent;
+        externalSpeechOffset = anchoredPos;
+    }
+
+    public void SetDangerState(bool active, float urgency01)
+    {
+        bool wasActive = isDangerActive;
+        isDangerActive = active;
+        dangerUrgency = active ? Mathf.Clamp01(urgency01) : 0f;
+
+        if (active && !wasActive)
+        {
+            nextDangerBubbleTime = Time.unscaledTime + 2.5f;
+            ShowSpeechBubble("Uh oh!!", 1.35f, new Color(1f, 0.45f, 0.48f), isPriority: true);
+        }
+        else if (active && Time.unscaledTime >= nextDangerBubbleTime && urgency01 > 0.72f)
+        {
+            nextDangerBubbleTime = Time.unscaledTime + 3.2f;
+            ShowSpeechBubble("Careful!!", 1.15f, new Color(1f, 0.36f, 0.42f), isPriority: true);
+        }
+        else if (!active && wasActive)
+        {
+            reliefSmileTimer = 1.45f;
+            ShowSpeechBubble("Phew~! ♥", 1.45f, new Color(0.42f, 0.96f, 0.72f), isPriority: true);
+        }
+    }
+
+    public void SetBossActiveState(bool active, bool freezeImminent)
+    {
+        bool wasBoss = isBossActive;
+        isBossActive = active;
+        isBossFreezeImminent = active && freezeImminent;
+
+        if (active && !wasBoss)
+        {
+            ShowSpeechBubble("Grr! Boss!", 1.50f, new Color(1f, 0.44f, 0.85f), isPriority: true);
+        }
+        else if (active && freezeImminent && speechBubbleCooldown <= 0f)
+        {
+            ShowSpeechBubble("Watch out!", 1.30f, new Color(0.55f, 0.92f, 1f), isPriority: false);
+        }
+    }
+
+    public void SetFeverState(bool active, bool announceBubble = true)
+    {
+        bool wasFever = isFeverActive;
+        isFeverActive = active;
+        if (active && !wasFever)
+        {
+            SpawnBurstParticles(6, includeHearts: true);
+            if (announceBubble)
+            {
+                ShowSpeechBubble("PURR FEVER! ★", 1.75f, new Color(1f, 0.85f, 0.32f), isPriority: true);
+            }
+        }
+    }
+
+    public void ShowSpeechBubble(string text, float duration = 1.65f, Color? accentColor = null, bool isPriority = false)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+
+        // Prevent speech bubbles from piling up or spamming during rapid merges
+        if (!isPriority && (speechBubbleCooldown > 0f || activeSpeechBubbles.Count > 0))
+        {
+            return;
+        }
+
+        EnsureFxOverlayLayer();
+        RectTransform parent = externalSpeechParent != null
+            ? externalSpeechParent
+            : ((contextMode == MascotContextMode.MainMenu && fxOverlayRect != null) ? fxOverlayRect : stageRect);
+        if (parent == null) return;
+
+        // Strictly allow at most 1 active speech bubble at a time so text never overlaps
+        ClearSpeechBubbles();
+
+        speechBubbleCooldown = isPriority ? 1.25f : 2.60f;
+        Color accent = accentColor ?? new Color(0.95f, 0.58f, 0.92f);
+
+        GameObject go = new GameObject("CatSpeechBubble");
+        go.transform.SetParent(parent, false);
+        go.transform.SetAsLastSibling();
+
+        RectTransform rt = go.AddComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        Vector2 startPos = externalSpeechParent != null
+            ? externalSpeechOffset
+            : new Vector2(UnityEngine.Random.Range(165f, 205f), UnityEngine.Random.Range(255f, 285f));
+        rt.anchoredPosition = startPos;
+        rt.sizeDelta = new Vector2(Mathf.Clamp(text.Length * 16f + 62f, 156f, 286f), 58f);
+
+        CanvasGroup cg = go.AddComponent<CanvasGroup>();
+        cg.interactable = false;
+        cg.blocksRaycasts = false;
+        cg.alpha = 0f;
+
+        Image bg = go.AddComponent<Image>();
+        bg.sprite = BallMergeUITheme.GetRoundedRectSprite();
+        bg.type = Image.Type.Sliced;
+        bg.color = new Color(0.12f, 0.10f, 0.24f, 0.96f);
+        bg.raycastTarget = false;
+
+        Outline ol = go.AddComponent<Outline>();
+        ol.effectColor = accent;
+        ol.effectDistance = new Vector2(2.5f, -2.5f);
+
+        // Cute little bubble pointer dot toward the cat's ear
+        RectTransform dotRt = CreateRect("BubbleTailDot", go.transform, new Vector2(-rt.sizeDelta.x * 0.34f, -34f), new Vector2(14f, 14f));
+        Image dotImg = dotRt.gameObject.AddComponent<Image>();
+        dotImg.sprite = GetBubbleOrbSprite();
+        dotImg.color = accent;
+        dotImg.raycastTarget = false;
+
+        GameObject txtGo = new GameObject("Label");
+        txtGo.transform.SetParent(go.transform, false);
+        RectTransform trt = txtGo.AddComponent<RectTransform>();
+        trt.anchorMin = Vector2.zero;
+        trt.anchorMax = Vector2.one;
+        trt.offsetMin = new Vector2(14f, 6f);
+        trt.offsetMax = new Vector2(-14f, -6f);
+
+        TMP_Text tmp = txtGo.AddComponent<TextMeshProUGUI>();
+        BallMergeUITheme.ApplyFont(tmp);
+        tmp.text = text;
+        tmp.fontSize = 23f;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.color = Color.white;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.raycastTarget = false;
+
+        activeSpeechBubbles.Add(new SpeechBubbleInstance
+        {
+            rect = rt,
+            group = cg,
+            lifetime = 0f,
+            duration = Mathf.Max(0.8f, duration),
+            basePos = startPos
+        });
     }
 
     public void TriggerCelebrateReaction()
@@ -615,13 +938,64 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         StartMergeAction(CatMergeAction.ComboPartyDance, 1.55f, new Vector2(0.491f, 0.45f), spawnBurst: true, burstCount: 6, includeHearts: true);
     }
 
-    public void SetExternalLookHint(Vector2 normalizedGaze)
+    public void SetExternalLookHint(Vector2 normalizedGaze, bool snappyFocus = false)
     {
         if (pointerActiveTimer > 0f) return;
         gazeTarget = new Vector2(
-            Mathf.Clamp(normalizedGaze.x, -0.85f, 0.85f),
-            Mathf.Clamp(normalizedGaze.y, -0.55f, 0.55f));
+            Mathf.Clamp(normalizedGaze.x, -1.0f, 1.0f),
+            Mathf.Clamp(normalizedGaze.y, -0.95f, 0.95f));
         idleGazeTimer = 1.4f;
+        if (snappyFocus)
+        {
+            externalFocusTimer = 0.25f;
+        }
+    }
+
+    public void LookAtWorldPosition(Vector3 worldPos, bool curiousFocus = true)
+    {
+        if (pointerActiveTimer > 0f) return;
+
+        Vector2 gaze = new Vector2(
+            Mathf.Clamp(worldPos.x / 2.6f, -1.0f, 1.0f),
+            Mathf.Clamp((worldPos.y - 0.1f) / 3.9f, -0.95f, 0.95f));
+
+        Camera cam = Camera.main;
+        if (cam != null && bodyRect != null)
+        {
+            Vector3 screenPt = cam.WorldToScreenPoint(worldPos);
+            Canvas parentCanvas = GetComponentInParent<Canvas>();
+            Camera uiCam = (parentCanvas != null && parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                ? parentCanvas.worldCamera
+                : null;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(bodyRect, screenPt, uiCam, out Vector2 localPt))
+            {
+                Rect r = bodyRect.rect;
+                if (r.width > 1f && r.height > 1f)
+                {
+                    float ux = (localPt.x - r.xMin) / r.width;
+                    float uy = (localPt.y - r.yMin) / r.height;
+                    gaze = new Vector2(
+                        Mathf.Clamp((ux - 0.491f) * 2.15f, -1.0f, 1.0f),
+                        Mathf.Clamp((uy - 0.42f) * 1.15f, -0.95f, 0.95f));
+                }
+            }
+        }
+
+        gazeTarget = gaze;
+        idleGazeTimer = 0.9f;
+        externalFocusTimer = curiousFocus ? 0.30f : 0.12f;
+
+        if (curiousFocus && !isPlayingMergeAction)
+        {
+            earTargetL = Mathf.Max(earTargetL, gaze.x < 0f ? 8.5f : 4.5f);
+            earTargetR = Mathf.Max(earTargetR, gaze.x >= 0f ? 8.5f : 4.5f);
+        }
+    }
+
+    public void ReleaseExternalLookHint(float nextWanderDelay = 0.8f)
+    {
+        externalFocusTimer = 0f;
+        idleGazeTimer = Mathf.Clamp(nextWanderDelay, 0.25f, 2.5f);
     }
 
     /// <summary>
@@ -861,11 +1235,14 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             tailMesh.raycastTarget = interactiveTap;
         }
 
-        // 5. Subdivided 26x26 Vertex Soft-Body Cat Mesh
+        // 5. Subdivided 32x32 Vertex Soft-Body Cat Mesh (extra smooth ear pivot bends & jelly curves)
         bodyRect = CreateRect("JellyCatBodyMesh", motionPivotRect, BodyOffsetFromPivot, BodyRectSize);
         bodyMesh = bodyRect.gameObject.AddComponent<CosmicJellyMeshGraphic>();
-        bodyMesh.Configure(bodySprite, bodyJellyMat, 26, 26);
+        bodyMesh.Configure(bodySprite, bodyJellyMat, 32, 32);
         bodyMesh.raycastTarget = interactiveTap;
+
+        // 5b. Unlockable Cat Accessories (attached to motionPivotRect so they ride head/body organically)
+        BuildAccessoryObjects();
 
         // 6. Three orbiting cosmic sparkle stars attached to motion pivot
         AddOrbitStar(new Vector2(-232f, 504f), 42f, StarGold, 0.0f, 9f);
@@ -881,6 +1258,61 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         curiousFireflyRect.gameObject.SetActive(false);
 
         ApplyThemePalette(instant: true);
+        LoadLoveAndAccessories();
+        EnsureFxOverlayLayer();
+        RefreshAccessoryVisuals();
+        RefreshHomeInteractiveWidgetsVisibility();
+    }
+
+    private void EnsureFxOverlayLayer()
+    {
+        if (fxOverlayRect != null || rootRect == null) return;
+
+        Transform fxParent = rootRect.parent != null ? rootRect.parent : transform;
+        GameObject fxGo = new GameObject("JellyCatHeartFXLayer");
+        fxGo.transform.SetParent(fxParent, false);
+        fxGo.transform.SetAsLastSibling();
+
+        fxOverlayRect = fxGo.AddComponent<RectTransform>();
+        fxOverlayRect.anchorMin = new Vector2(0.5f, 0.5f);
+        fxOverlayRect.anchorMax = new Vector2(0.5f, 0.5f);
+        fxOverlayRect.pivot = new Vector2(0.5f, 0.5f);
+        fxOverlayRect.sizeDelta = new Vector2(860f, 780f);
+        fxOverlayRect.anchoredPosition = rootRect.anchoredPosition;
+        fxOverlayRect.localScale = Vector3.one * visualScale;
+
+        // blocksRaycasts = true lets ONLY interactive children (Love Pill & 3 Floating Bubbles) receive taps;
+        // fxOverlayRect has no Image, so all empty space passes through cleanly to buttons and cat!
+        CanvasGroup cg = fxGo.AddComponent<CanvasGroup>();
+        cg.interactable = true;
+        cg.blocksRaycasts = true;
+        cg.ignoreParentGroups = true;
+
+        BuildHomeLovePillAndBubbles();
+    }
+
+    private void ClearSpeechBubbles()
+    {
+        for (int i = activeSpeechBubbles.Count - 1; i >= 0; i--)
+        {
+            if (activeSpeechBubbles[i].rect != null)
+            {
+                Destroy(activeSpeechBubbles[i].rect.gameObject);
+            }
+        }
+        activeSpeechBubbles.Clear();
+    }
+
+    private void ClearActiveParticles()
+    {
+        for (int i = activeParticles.Count - 1; i >= 0; i--)
+        {
+            if (activeParticles[i].rect != null)
+            {
+                Destroy(activeParticles[i].rect.gameObject);
+            }
+        }
+        activeParticles.Clear();
     }
 
     private void AddOrbitStar(Vector2 basePosFromPivot, float size, Color tint, float phaseOffset, float bobAmp)
@@ -923,6 +1355,22 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         {
             pointerActiveTimer -= dt;
         }
+        if (tapLoveTimer > 0f)
+        {
+            tapLoveTimer = Mathf.Max(0f, tapLoveTimer - dt);
+        }
+        if (dragHeartCooldown > 0f)
+        {
+            dragHeartCooldown = Mathf.Max(0f, dragHeartCooldown - dt);
+        }
+        if (reliefSmileTimer > 0f)
+        {
+            reliefSmileTimer = Mathf.Max(0f, reliefSmileTimer - dt);
+        }
+        if (speechBubbleCooldown > 0f)
+        {
+            speechBubbleCooldown = Mathf.Max(0f, speechBubbleCooldown - dt);
+        }
 
         if (isPlayingMergeAction)
         {
@@ -931,8 +1379,15 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             {
                 isPlayingMergeAction = false;
                 activeMergeAction = CatMergeAction.None;
-                nextIdleActionCountdown = UnityEngine.Random.Range(gameplayIdleCooldownRange.x, gameplayIdleCooldownRange.y);
+                nextIdleActionCountdown = UnityEngine.Random.Range(menuIdleCooldownRange.x, menuIdleCooldownRange.y);
             }
+            return;
+        }
+
+        // Random idle actions ONLY run on the Home Screen (MainMenu)
+        if (contextMode != MascotContextMode.MainMenu)
+        {
+            isPlayingIdleAction = false;
             return;
         }
 
@@ -942,19 +1397,18 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             if (idleActionTimer >= idleActionDuration)
             {
                 isPlayingIdleAction = false;
-                Vector2 range = contextMode == MascotContextMode.MainMenu ? menuIdleCooldownRange : gameplayIdleCooldownRange;
-                nextIdleActionCountdown = UnityEngine.Random.Range(range.x, range.y);
+                nextIdleActionCountdown = UnityEngine.Random.Range(menuIdleCooldownRange.x, menuIdleCooldownRange.y);
             }
             return;
         }
 
-        // Between actions: count down and trigger next saved Idle Action randomly
+        // Between actions on Home Screen: count down and trigger next random Idle Action
         if (autoPlayRandomIdleActions)
         {
             nextIdleActionCountdown -= dt;
             if (nextIdleActionCountdown <= 0f)
             {
-                if (contextMode == MascotContextMode.MainMenu && !hasPlayedInitialMenuIdle)
+                if (!hasPlayedInitialMenuIdle)
                 {
                     hasPlayedInitialMenuIdle = true;
                     LoadSavedMenuIdleAction();
@@ -962,7 +1416,7 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 }
                 else
                 {
-                    PlayRandomIdleAction(avoidRepeat: true, saveAsPreferred: contextMode == MascotContextMode.MainMenu);
+                    PlayRandomIdleAction(avoidRepeat: true, saveAsPreferred: true);
                 }
             }
         }
@@ -979,8 +1433,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             swayLean = Mathf.Sin(phaseTime * 0.92f) * 6.5f + gazeCurrent.x * 6.5f,
             waveAmp = 0f,
             waveFreq = 7.0f,
-            earL = Mathf.Sin(phaseTime * 1.8f) * 1.8f,
-            earR = Mathf.Sin(phaseTime * 1.8f + 0.9f) * 1.8f,
+            earL = Mathf.Sin(phaseTime * 1.8f) * 3.5f,
+            earR = Mathf.Sin(phaseTime * 1.8f + 0.9f) * 3.5f,
+            earTiltL = Mathf.Sin(phaseTime * 1.4f) * 0.05f,
+            earTiltR = Mathf.Sin(phaseTime * 1.4f + 1.0f) * 0.05f,
+            earTwitchAmp = 1.0f,
             blinkL = -1f,
             blinkR = -1f,
             happySmile = 0f,
@@ -998,10 +1455,87 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             float u = Mathf.Clamp01(mergeActionTimer / Mathf.Max(0.1f, mergeActionDuration));
             EvaluateMergeActionPose(u, ref pose);
         }
-        else if (isPlayingIdleAction)
+        else if (isPlayingIdleAction && contextMode == MascotContextMode.MainMenu)
         {
             float u = Mathf.Clamp01(idleActionTimer / Mathf.Max(0.1f, idleActionDuration));
             EvaluateIdleActionPose(u, ref pose);
+        }
+
+        if (tapLoveTimer > 0f && contextMode == MascotContextMode.MainMenu)
+        {
+            float loveEnv = Mathf.Clamp01(tapLoveTimer / 0.35f);
+            float wiggle = Mathf.Sin(phaseTime * 16f);
+            pose.happySmile = Mathf.Max(pose.happySmile, loveEnv);
+            pose.eyeSparkle = Mathf.Max(pose.eyeSparkle, loveEnv);
+            pose.sleepyDroop = 0f;
+            pose.mouthOpen = 0f;
+            if (tapLoveTimer > 0.42f)
+            {
+                pose.blinkL = Mathf.Max(pose.blinkL, 0.95f);
+                pose.blinkR = Mathf.Max(pose.blinkR, 0.95f);
+            }
+            pose.earL = Mathf.Max(pose.earL, 14f * loveEnv);
+            pose.earR = Mathf.Max(pose.earR, 14f * loveEnv);
+            pose.earTiltL += wiggle * 0.16f * loveEnv;
+            pose.earTiltR -= wiggle * 0.16f * loveEnv;
+            pose.earTwitchAmp = Mathf.Max(pose.earTwitchAmp, 1.45f);
+            pose.tailSpeed = Mathf.Max(pose.tailSpeed, 4.2f);
+            pose.tailAmp = Mathf.Max(pose.tailAmp, 24f);
+        }
+
+        if (contextMode == MascotContextMode.Gameplay)
+        {
+            if (isDangerActive)
+            {
+                float urg = Mathf.Lerp(0.55f, 1.0f, dangerUrgency);
+                float nervousBreath = Mathf.Sin(phaseTime * 9.5f);
+                pose.squish = nervousBreath * 0.045f * urg;
+                pose.earL = -16f * urg;
+                pose.earR = -16f * urg;
+                pose.earTiltL = 0.40f * urg;
+                pose.earTiltR = -0.40f * urg;
+                pose.earTwitchAmp = 0.35f;
+                pose.blinkL = 0f;
+                pose.blinkR = 0f;
+                pose.happySmile = 0f;
+                pose.sleepyDroop = 0f;
+                pose.tailSpeed = 4.6f;
+                pose.tailAmp = 9f;
+            }
+            else if (reliefSmileTimer > 0f && !isPlayingMergeAction)
+            {
+                float rel = Mathf.Clamp01(reliefSmileTimer / 0.45f);
+                pose.happySmile = Mathf.Max(pose.happySmile, 0.95f * rel);
+                pose.blinkL = Mathf.Max(pose.blinkL, 0.92f * rel);
+                pose.blinkR = Mathf.Max(pose.blinkR, 0.92f * rel);
+                pose.earL = 10f * rel;
+                pose.earR = 10f * rel;
+            }
+            else if (isBossActive && !isPlayingMergeAction)
+            {
+                float fierce = isBossFreezeImminent ? 1.0f : 0.72f;
+                pose.earL = Mathf.Max(pose.earL, 14f * fierce);
+                pose.earR = Mathf.Max(pose.earR, 14f * fierce);
+                pose.earTiltL = -0.14f * fierce;
+                pose.earTiltR = 0.14f * fierce;
+                pose.earTwitchAmp = 1.4f;
+                pose.tailSpeed = 3.2f;
+                pose.tailAmp = 21f;
+            }
+
+            if (isFeverActive)
+            {
+                pose.eyeSparkle = 1.0f;
+                pose.happySmile = Mathf.Max(pose.happySmile, 0.75f);
+                pose.tailSpeed = Mathf.Max(pose.tailSpeed, 4.4f);
+                pose.tailAmp = Mathf.Max(pose.tailAmp, 25f);
+                pose.earTwitchAmp = Mathf.Max(pose.earTwitchAmp, 1.5f);
+                if (!isPlayingMergeAction && !isDangerActive)
+                {
+                    pose.waveAmp = Mathf.Max(pose.waveAmp, 3.2f);
+                    pose.waveFreq = 5.4f;
+                }
+            }
         }
 
         return pose;
@@ -1025,8 +1559,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 p.scale = new Vector2(1f - hop * 0.03f + land * 0.04f, 1f + hop * 0.04f - land * 0.04f);
                 p.squish = (hop * 0.05f - land * 0.05f);
                 p.swayLean = -lookWave * 9f;
-                p.earL = Mathf.Lerp(12f, -3f, 0.5f - 0.5f * lookWave) * env;
-                p.earR = Mathf.Lerp(-3f, 12f, 0.5f - 0.5f * lookWave) * env;
+                p.earL = Mathf.Lerp(15f, -5f, 0.5f - 0.5f * lookWave) * env;
+                p.earR = Mathf.Lerp(-5f, 15f, 0.5f - 0.5f * lookWave) * env;
+                p.earTiltL = -0.18f * lookWave * env;
+                p.earTiltR = -0.18f * lookWave * env;
+                p.earTwitchAmp = 1.35f;
                 p.hasGazeOverride = true;
                 p.gazeOverride = new Vector2(-lookWave * 0.90f, 0.28f + 0.14f * Mathf.Cos(u * Mathf.PI * 4f));
                 p.eyeSparkle = 0.88f * env;
@@ -1059,8 +1596,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 p.waveAmp = 3.5f * bounce;
                 p.waveFreq = 4.2f;
 
-                p.earL = 10f * winkHold;
-                p.earR = 3f * winkHold;
+                p.earL = 14f * winkHold;
+                p.earR = 4f * winkHold;
+                p.earTiltL = 0.22f * winkHold;
+                p.earTiltR = -0.06f * winkHold;
+                p.earTwitchAmp = 1.25f;
                 p.happySmile = 0.95f * env;
                 p.eyeSparkle = 0.75f * env;
                 p.blinkL = winkHold > 0.12f ? Mathf.Min(0.95f, winkHold * 1.15f) : -1f;
@@ -1089,8 +1629,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                     1f + 0.065f * crouch - 0.05f * stretchYawn + 0.025f * settleSmile,
                     1f - 0.075f * crouch + 0.085f * stretchYawn - 0.025f * settleSmile);
                 p.squish = -0.09f * crouch + 0.11f * stretchYawn;
-                p.earL = -4f * crouch + 12f * stretchYawn;
-                p.earR = -4f * crouch + 12f * stretchYawn;
+                p.earL = -10f * crouch + 16f * stretchYawn;
+                p.earR = -10f * crouch + 16f * stretchYawn;
+                p.earTiltL = 0.28f * crouch - 0.10f * stretchYawn;
+                p.earTiltR = -0.28f * crouch + 0.10f * stretchYawn;
+                p.earTwitchAmp = 0.45f;
 
                 p.mouthOpen = Mathf.Pow(stretchYawn, 0.70f) * 0.92f;
                 p.sleepyDroop = Mathf.Clamp01(crouch * 0.92f + (1f - stretchYawn) * 0.50f * SmoothStep01(u, 0.22f, 0.85f));
@@ -1116,8 +1659,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 p.scale = Vector2.Lerp(Vector2.one, new Vector2(1.035f - Mathf.Abs(breath) * 0.025f, 0.965f + Mathf.Abs(breath) * 0.03f), env);
                 p.squish = (0.04f + breath * 0.03f) * env;
                 p.swayLean = sway * 6f * env;
-                p.earL = (4f + sway * 3f) * env;
-                p.earR = (4f - sway * 3f) * env;
+                p.earL = (7f + sway * 5f) * env;
+                p.earR = (7f - sway * 5f) * env;
+                p.earTiltL = (0.12f + sway * 0.14f) * env;
+                p.earTiltR = (-0.12f + sway * 0.14f) * env;
+                p.earTwitchAmp = 1.20f;
                 p.blinkL = 0.95f * env;
                 p.blinkR = 0.95f * env;
                 p.happySmile = 0.92f * env;
@@ -1151,8 +1697,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                     1f + 0.065f * hide - 0.045f * pop + 0.05f * land,
                     1f - 0.085f * hide + 0.065f * pop - 0.05f * land);
                 p.squish = -0.09f * hide + 0.09f * pop - 0.06f * land;
-                p.earL = -6f * hide + 15f * pop;
-                p.earR = -6f * hide + 15f * pop;
+                p.earL = -12f * hide + 19f * pop;
+                p.earR = -12f * hide + 19f * pop;
+                p.earTiltL = 0.30f * hide - 0.12f * pop;
+                p.earTiltR = -0.30f * hide + 0.12f * pop;
+                p.earTwitchAmp = 1.35f;
 
                 if (hide > 0.18f)
                 {
@@ -1170,6 +1719,40 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 {
                     actionFxStage = 1;
                     pokeGlow = 0.75f;
+                    SpawnBurstParticles(3, includeHearts: true);
+                }
+                break;
+            }
+
+            case CatIdleAction.EarWiggleDance:
+            {
+                // Playful Ear-Wiggle & Jelly Groove: alternating lively shader ear-flips, happy :3 smile & sparkle hearts
+                float groove = Mathf.Sin(u * Mathf.PI * 4f);
+                float bounce = Mathf.Abs(Mathf.Sin(u * Mathf.PI * 3f));
+                float doubleBeat = Mathf.Sin(u * Mathf.PI * 6f);
+
+                p.posOffset = new Vector2(groove * 6f * env, bounce * 12f * env);
+                p.rotZ = -groove * 2.2f * env;
+                p.scale = Vector2.Lerp(Vector2.one, new Vector2(1.04f - bounce * 0.045f, 0.96f + bounce * 0.055f), env);
+                p.squish = (0.04f - bounce * 0.06f) * env;
+                p.swayLean = groove * 8f * env;
+                p.waveAmp = 4.2f * env;
+                p.waveFreq = 4.8f;
+
+                p.earL = (10f + doubleBeat * 10f) * env;
+                p.earR = (10f - doubleBeat * 10f) * env;
+                p.earTiltL = (0.08f + doubleBeat * 0.28f) * env;
+                p.earTiltR = (-0.08f + doubleBeat * 0.28f) * env;
+                p.earTwitchAmp = 1.65f;
+
+                p.happySmile = 0.95f * env;
+                p.eyeSparkle = 0.92f * env;
+                p.tailSpeed = 3.9f;
+                p.tailAmp = 24f;
+
+                if (actionFxStage == 0 && u >= 0.45f)
+                {
+                    actionFxStage = 1;
                     SpawnBurstParticles(3, includeHearts: true);
                 }
                 break;
@@ -1193,8 +1776,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 p.rotZ = -mergeDirectionSign * 1.8f * hop;
                 p.scale = new Vector2(1f - hop * 0.04f + land * 0.06f, 1f + hop * 0.06f - land * 0.06f);
                 p.squish = hop * 0.08f - land * 0.08f;
-                p.earL = (9f * env) + (hop * 6f);
-                p.earR = (9f * env) + (hop * 6f);
+                p.earL = (12f * env) + (hop * 8f);
+                p.earR = (12f * env) + (hop * 8f);
+                p.earTiltL = -0.14f * hop;
+                p.earTiltR = 0.14f * hop;
+                p.earTwitchAmp = 1.4f;
                 p.blinkL = 0.95f * env;
                 p.blinkR = 0.95f * env;
                 p.happySmile = 0.95f * env;
@@ -1221,8 +1807,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 p.waveAmp = 5.5f * env;
                 p.waveFreq = 4.6f;
                 p.swayLean = wave * 9f * env;
-                p.earL = (6f + wave * 9f) * env;
-                p.earR = (6f - wave * 9f) * env;
+                p.earL = (8f + wave * 12f) * env;
+                p.earR = (8f - wave * 12f) * env;
+                p.earTiltL = wave * 0.24f * env;
+                p.earTiltR = wave * 0.24f * env;
+                p.earTwitchAmp = 1.5f;
                 p.eyeSparkle = 0.92f * env;
                 p.happySmile = 0.80f * env;
                 p.tailSpeed = 4.5f;
@@ -1243,8 +1832,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                     1f + 0.07f * squat - 0.05f * leap + 0.08f * land,
                     1f - 0.085f * squat + 0.075f * leap - 0.08f * land);
                 p.squish = -0.10f * squat + 0.10f * leap - 0.10f * land;
-                p.earL = -6f * squat + 16f * leap;
-                p.earR = -6f * squat + 16f * leap;
+                p.earL = -10f * squat + 20f * leap;
+                p.earR = -10f * squat + 20f * leap;
+                p.earTiltL = 0.24f * squat - 0.16f * leap;
+                p.earTiltR = -0.24f * squat + 0.16f * leap;
+                p.earTwitchAmp = 1.5f;
                 p.eyeSparkle = (1f - squat) * env;
                 p.mouthOpen = leap * 0.58f;
                 p.happySmile = (1f - leap) * env;
@@ -1280,8 +1872,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 p.scale = Vector2.Lerp(Vector2.one, new Vector2(1.04f - hop * 0.05f, 0.96f + hop * 0.06f), env);
                 p.waveAmp = 5.5f * env;
                 p.waveFreq = 5.0f;
-                p.earL = (8f + partyBeat * 8f) * env;
-                p.earR = (8f - partyBeat * 8f) * env;
+                p.earL = (10f + partyBeat * 10f) * env;
+                p.earR = (10f - partyBeat * 10f) * env;
+                p.earTiltL = partyBeat * 0.26f * env;
+                p.earTiltR = partyBeat * 0.26f * env;
+                p.earTwitchAmp = 1.6f;
                 p.blinkL = partyBeat > 0.15f ? 0.94f * env : 0f;
                 p.blinkR = partyBeat < -0.15f ? 0.94f * env : 0f;
                 p.happySmile = 0.95f * env;
@@ -1309,8 +1904,11 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 p.scale = Vector2.Lerp(Vector2.one, new Vector2(1.05f - doubleHop * 0.06f, 0.95f + doubleHop * 0.075f), env);
                 p.waveAmp = 6.5f * env;
                 p.waveFreq = 5.2f;
-                p.earL = 14f * env;
-                p.earR = 14f * env;
+                p.earL = 18f * env;
+                p.earR = 18f * env;
+                p.earTiltL = rave * 0.22f * env;
+                p.earTiltR = -rave * 0.22f * env;
+                p.earTwitchAmp = 1.75f;
                 p.mouthOpen = doubleHop * 0.55f * env;
                 p.happySmile = 0.95f * env;
                 p.eyeSparkle = 1.0f * env;
@@ -1341,21 +1939,27 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         rigRotCurrent = Mathf.LerpAngle(rigRotCurrent, targetPose.rotZ, dt * 8.0f);
         rigScaleCurrent = Vector2.Lerp(rigScaleCurrent, targetPose.scale, dt * 9.5f);
 
-        // Gaze update (explicit action override vs cursor vs gentle wander)
+        if (externalFocusTimer > 0f)
+        {
+            externalFocusTimer = Mathf.Max(0f, externalFocusTimer - dt);
+        }
+
+        // Gaze update (explicit action override vs cursor/ball tracking vs gentle random wander)
         if (targetPose.hasGazeOverride)
         {
             gazeTarget = targetPose.gazeOverride;
         }
-        else if (pointerActiveTimer <= 0f)
+        else if (pointerActiveTimer <= 0f && externalFocusTimer <= 0f)
         {
             idleGazeTimer -= dt;
             if (idleGazeTimer <= 0f)
             {
-                idleGazeTimer = UnityEngine.Random.Range(2.0f, 3.8f);
-                gazeTarget = new Vector2(UnityEngine.Random.Range(-0.62f, 0.62f), UnityEngine.Random.Range(-0.24f, 0.34f));
+                idleGazeTimer = UnityEngine.Random.Range(1.5f, 3.3f);
+                gazeTarget = new Vector2(UnityEngine.Random.Range(-0.72f, 0.72f), UnityEngine.Random.Range(-0.45f, 0.45f));
             }
         }
-        gazeCurrent = Vector2.SmoothDamp(gazeCurrent, gazeTarget, ref gazeVel, 0.26f, 4.2f, dt);
+        float gazeSmooth = externalFocusTimer > 0f ? 0.11f : 0.24f;
+        gazeCurrent = Vector2.SmoothDamp(gazeCurrent, gazeTarget, ref gazeVel, gazeSmooth, 6.5f, dt);
 
         // 1. Damped gelatin belly squish spring
         float squishAcc = 92f * (targetPose.squish - squishDisp) - 7.6f * squishVel;
@@ -1377,11 +1981,19 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         pokePhase += dt * 15f;
         pokeGlow = Mathf.MoveTowards(pokeGlow, 0f, dt * 0.85f);
 
-        // 4. Independent smooth ear perks
-        earPerkL = Mathf.Lerp(earPerkL, earTargetL + targetPose.earL, dt * 10f);
-        earPerkR = Mathf.Lerp(earPerkR, earTargetR + targetPose.earR, dt * 10f);
-        earTargetL = Mathf.MoveTowards(earTargetL, 0f, dt * 14f);
-        earTargetR = Mathf.MoveTowards(earTargetR, 0f, dt * 14f);
+        // 4. Independent smooth shader ear perks, pivot tilts & twitch intensity
+        earPerkL = Mathf.Lerp(earPerkL, earTargetL + targetPose.earL, dt * 11f);
+        earPerkR = Mathf.Lerp(earPerkR, earTargetR + targetPose.earR, dt * 11f);
+        earTargetL = Mathf.MoveTowards(earTargetL, 0f, dt * 15f);
+        earTargetR = Mathf.MoveTowards(earTargetR, 0f, dt * 15f);
+
+        earTiltCurrentL = Mathf.Lerp(earTiltCurrentL, earTiltTargetL + targetPose.earTiltL, dt * 12f);
+        earTiltCurrentR = Mathf.Lerp(earTiltCurrentR, earTiltTargetR + targetPose.earTiltR, dt * 12f);
+        earTiltTargetL = Mathf.MoveTowards(earTiltTargetL, 0f, dt * 0.45f);
+        earTiltTargetR = Mathf.MoveTowards(earTiltTargetR, 0f, dt * 0.45f);
+
+        earTwitchBoost = Mathf.MoveTowards(earTwitchBoost, 0f, dt * 0.9f);
+        earTwitchAmpCurrent = Mathf.Lerp(earTwitchAmpCurrent, targetPose.earTwitchAmp + earTwitchBoost, dt * 10f);
 
         // 5. Dance wave + Tail velocity
         jellyWaveAmp = Mathf.Lerp(jellyWaveAmp, targetPose.waveAmp, dt * 10f);
@@ -1423,6 +2035,18 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
         mouthOpen = Mathf.Lerp(mouthOpen, targetPose.mouthOpen, dt * 11f);
         sleepyDroop = Mathf.Lerp(sleepyDroop, targetPose.sleepyDroop, dt * 9f);
         eyeSparkle = Mathf.Lerp(eyeSparkle, targetPose.eyeSparkle, dt * 10f);
+
+        float targetPanic = (contextMode == MascotContextMode.Gameplay && isDangerActive)
+            ? Mathf.Lerp(0.55f, 1.0f, dangerUrgency)
+            : 0f;
+        float targetAlert = (contextMode == MascotContextMode.Gameplay && isBossActive && !isDangerActive)
+            ? (isBossFreezeImminent ? 1.0f : 0.78f)
+            : 0f;
+        float targetFever = (contextMode == MascotContextMode.Gameplay && isFeverActive) ? 1.0f : 0f;
+
+        panicAmount = Mathf.Lerp(panicAmount, targetPanic, dt * 10f);
+        alertAngry = Mathf.Lerp(alertAngry, targetAlert, dt * 8f);
+        feverAmount = Mathf.Lerp(feverAmount, targetFever, dt * 7f);
     }
 
     private void PushShaderUniforms()
@@ -1441,6 +2065,9 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             bodyJellyMat.SetFloat(PropSwayLean, swayDisp);
             bodyJellyMat.SetFloat(PropEarPerkL, earPerkL);
             bodyJellyMat.SetFloat(PropEarPerkR, earPerkR);
+            bodyJellyMat.SetFloat(PropEarTiltL, earTiltCurrentL);
+            bodyJellyMat.SetFloat(PropEarTiltR, earTiltCurrentR);
+            bodyJellyMat.SetFloat(PropEarTwitchAmp, earTwitchAmpCurrent);
 
             bodyJellyMat.SetVector(PropPokeUV, new Vector4(pokeUV.x, pokeUV.y, 0f, 0f));
             bodyJellyMat.SetFloat(PropPokeForce, pokeForceDisp);
@@ -1463,6 +2090,9 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             bodyJellyMat.SetFloat(PropMouthOpen, mouthOpen);
             bodyJellyMat.SetFloat(PropSleepyDroop, sleepyDroop);
             bodyJellyMat.SetFloat(PropEyeSparkle, eyeSparkle);
+            bodyJellyMat.SetFloat(PropPanicAmount, panicAmount);
+            bodyJellyMat.SetFloat(PropAlertAngry, alertAngry);
+            bodyJellyMat.SetFloat(PropFeverAmount, feverAmount);
         }
 
         if (tailJellyMat != null)
@@ -1537,9 +2167,15 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             auraImage.color = ac;
         }
 
+        if (fxOverlayRect != null && rootRect != null)
+        {
+            fxOverlayRect.anchoredPosition = rootRect.anchoredPosition;
+            fxOverlayRect.localScale = Vector3.one * visualScale;
+        }
+
         if (curiousFireflyRect != null && curiousFireflyImage != null)
         {
-            bool showFirefly = !isPlayingMergeAction && isPlayingIdleAction && activeIdleAction == CatIdleAction.BounceLookAround;
+            bool showFirefly = contextMode == MascotContextMode.MainMenu && !isPlayingMergeAction && isPlayingIdleAction && activeIdleAction == CatIdleAction.BounceLookAround;
             if (curiousFireflyRect.gameObject.activeSelf != showFirefly)
             {
                 curiousFireflyRect.gameObject.SetActive(showFirefly);
@@ -1610,40 +2246,183 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             }
 
             float norm = p.lifetime / p.maxLifetime;
-            p.rect.anchoredPosition += p.velocity * dt;
-            p.velocity.y += 24f * dt;
-            p.rect.Rotate(0f, 0f, p.spinSpeed * dt);
+            float swayVelX = p.isHeart
+                ? Mathf.Cos(p.lifetime * p.swayFreq + p.swayPhase) * p.swayAmp
+                : 0f;
+            p.rect.anchoredPosition += new Vector2(p.velocity.x + swayVelX, p.velocity.y) * dt;
 
-            float popScale = norm < 0.2f ? Mathf.Lerp(0.3f, 1.1f, norm / 0.2f) : Mathf.Lerp(1.1f, 0.45f, (norm - 0.2f) / 0.8f);
-            p.rect.localScale = Vector3.one * popScale;
+            if (p.isHeart)
+            {
+                p.velocity.x *= Mathf.Clamp01(1f - dt * 2.2f);
+                p.velocity.y += 38f * dt;
+                float tilt = Mathf.Sin(p.lifetime * p.swayFreq + p.swayPhase) * p.tiltAmp;
+                p.rect.localRotation = Quaternion.Euler(0f, 0f, tilt);
+
+                float popScale = norm < 0.16f
+                    ? Mathf.Lerp(0.18f, 1.26f, Smooth01(norm / 0.16f))
+                    : (norm < 0.30f
+                        ? Mathf.Lerp(1.26f, 1.0f, Smooth01((norm - 0.16f) / 0.14f))
+                        : Mathf.Lerp(1.0f, 0.72f, (norm - 0.30f) / 0.70f));
+                p.rect.localScale = Vector3.one * popScale;
+            }
+            else
+            {
+                p.velocity.y += 24f * dt;
+                p.rect.Rotate(0f, 0f, p.spinSpeed * dt);
+
+                float popScale = norm < 0.2f ? Mathf.Lerp(0.3f, 1.1f, norm / 0.2f) : Mathf.Lerp(1.1f, 0.45f, (norm - 0.2f) / 0.8f);
+                p.rect.localScale = Vector3.one * popScale;
+            }
 
             Color c = p.baseColor;
-            c.a = Mathf.Clamp01((1f - norm) * 1.4f);
+            float fadeIn = norm < 0.10f ? norm / 0.10f : 1f;
+            float fadeOut = norm > 0.58f ? Mathf.Clamp01(1f - (norm - 0.58f) / 0.42f) : 1f;
+            c.a = p.baseColor.a * fadeIn * fadeOut;
             p.image.color = c;
+            activeParticles[i] = p;
+        }
+
+        UpdateHomeBubblesAndSpeech(dt);
+        UpdateAccessoryMotion();
+    }
+
+    private bool TryGetFxLocalPosition(PointerEventData eventData, out Vector2 localPos)
+    {
+        localPos = Vector2.zero;
+        RectTransform targetRect = fxOverlayRect != null ? fxOverlayRect : stageRect;
+        if (eventData == null || targetRect == null) return false;
+        return RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            targetRect, eventData.position, eventData.pressEventCamera, out localPos);
+    }
+
+    private Vector2 BodyUVToFxLocal(Vector2 uv)
+    {
+        return BodyOffsetFromPivot + PawPivotBasePos + new Vector2(
+            (uv.x - 0.5f) * BodyRectSize.x,
+            (uv.y - 0.5f) * BodyRectSize.y);
+    }
+
+    private void SpawnHeartTapBurst(Vector2 originLocal, int heartCount, bool includeSparkles)
+    {
+        EnsureFxOverlayLayer();
+        RectTransform fxParent = fxOverlayRect != null ? fxOverlayRect : stageRect;
+        if (fxParent == null) return;
+        fxParent.SetAsLastSibling();
+
+        Color[] heartPalette =
+        {
+            new Color(1.00f, 0.34f, 0.58f, 1.0f), // Hot Rose
+            new Color(1.00f, 0.48f, 0.62f, 1.0f), // Coral Pink
+            new Color(1.00f, 0.60f, 0.80f, 1.0f), // Cotton Candy
+            new Color(1.00f, 0.56f, 0.48f, 1.0f), // Warm Peach Love
+            new Color(0.96f, 0.38f, 0.84f, 1.0f), // Berry Magenta
+        };
+
+        for (int i = 0; i < heartCount; i++)
+        {
+            if (activeParticles.Count >= 32) break;
+
+            float angle = Mathf.Lerp(-1.15f, 1.15f, heartCount <= 1 ? 0.5f : i / (float)(heartCount - 1))
+                        + UnityEngine.Random.Range(-0.22f, 0.22f);
+            float speed = UnityEngine.Random.Range(85f, 185f);
+
+            bool isHero = (i == 0 || i == heartCount / 2);
+            float sz = isHero
+                ? UnityEngine.Random.Range(54f, 68f)
+                : (i % 3 == 0 ? UnityEngine.Random.Range(26f, 34f) : UnityEngine.Random.Range(38f, 48f));
+
+            Vector2 spawnOffset = new Vector2(
+                UnityEngine.Random.Range(-38f, 38f),
+                UnityEngine.Random.Range(-16f, 34f));
+
+            GameObject go = new GameObject("JellyTapHeartFX");
+            go.transform.SetParent(fxParent, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchoredPosition = originLocal + spawnOffset;
+            rt.sizeDelta = new Vector2(sz, sz);
+            rt.localScale = Vector3.one * 0.2f;
+
+            Image img = go.AddComponent<Image>();
+            img.sprite = GetHeartSprite();
+            img.raycastTarget = false;
+            Color col = heartPalette[(i + UnityEngine.Random.Range(0, heartPalette.Length)) % heartPalette.Length];
+            img.color = col;
+
+            activeParticles.Add(new FloatingSparkle
+            {
+                rect = rt,
+                image = img,
+                velocity = new Vector2(Mathf.Sin(angle) * speed * 1.15f, Mathf.Cos(angle) * speed * 0.85f + 95f),
+                lifetime = 0f,
+                maxLifetime = UnityEngine.Random.Range(1.10f, 1.65f),
+                spinSpeed = 0f,
+                swayAmp = UnityEngine.Random.Range(28f, 56f),
+                swayFreq = UnityEngine.Random.Range(4.0f, 6.2f),
+                swayPhase = UnityEngine.Random.Range(0f, Mathf.PI * 2f),
+                tiltAmp = UnityEngine.Random.Range(12f, 22f),
+                isHeart = true,
+                baseColor = col
+            });
+        }
+
+        if (includeSparkles)
+        {
+            for (int s = 0; s < 3; s++)
+            {
+                if (activeParticles.Count >= 34) break;
+
+                GameObject go = new GameObject("JellyTapSparkleFX");
+                go.transform.SetParent(fxParent, false);
+                RectTransform rt = go.AddComponent<RectTransform>();
+                rt.anchoredPosition = originLocal + new Vector2(UnityEngine.Random.Range(-75f, 75f), UnityEngine.Random.Range(-25f, 55f));
+                float sz = UnityEngine.Random.Range(20f, 30f);
+                rt.sizeDelta = new Vector2(sz, sz);
+
+                Image img = go.AddComponent<Image>();
+                img.sprite = GetFourPointStarSprite();
+                img.raycastTarget = false;
+                Color col = s == 1 ? new Color(1f, 0.78f, 0.92f, 0.95f) : StarGold;
+                img.color = col;
+
+                activeParticles.Add(new FloatingSparkle
+                {
+                    rect = rt,
+                    image = img,
+                    velocity = new Vector2(UnityEngine.Random.Range(-90f, 90f), UnityEngine.Random.Range(75f, 150f)),
+                    lifetime = 0f,
+                    maxLifetime = UnityEngine.Random.Range(0.75f, 1.10f),
+                    spinSpeed = UnityEngine.Random.Range(-160f, 160f),
+                    isHeart = false,
+                    baseColor = col
+                });
+            }
         }
     }
 
     private void SpawnBurstParticles(int count, bool includeHearts)
     {
-        if (stageRect == null) return;
+        RectTransform fxParent = (contextMode == MascotContextMode.MainMenu && fxOverlayRect != null)
+            ? fxOverlayRect
+            : stageRect;
+        if (fxParent == null) return;
 
         for (int i = 0; i < count; i++)
         {
-            if (activeParticles.Count >= 18) break;
+            if (activeParticles.Count >= 26) break;
 
             bool isHeart = includeHearts && (i % 2 == 0);
             GameObject go = new GameObject(isHeart ? "JellyHeartFX" : "JellyStarFX");
-            go.transform.SetParent(stageRect, false);
+            go.transform.SetParent(fxParent, false);
             RectTransform rt = go.AddComponent<RectTransform>();
             rt.anchoredPosition = new Vector2(UnityEngine.Random.Range(-210f, 210f), UnityEngine.Random.Range(40f, 240f) + rigPosCurrent.y);
-            float sz = isHeart ? UnityEngine.Random.Range(30f, 40f) : UnityEngine.Random.Range(22f, 34f);
+            float sz = isHeart ? UnityEngine.Random.Range(34f, 48f) : UnityEngine.Random.Range(22f, 34f);
             rt.sizeDelta = new Vector2(sz, sz);
 
             Image img = go.AddComponent<Image>();
             img.sprite = isHeart ? GetHeartSprite() : GetFourPointStarSprite();
             img.raycastTarget = false;
             Color col = isHeart
-                ? new Color(1.0f, 0.56f, 0.68f, 0.94f)
+                ? new Color(1.0f, 0.46f, 0.66f, 0.98f)
                 : (i % 3 == 0 ? StarGold : currentAuroraColor);
             img.color = col;
 
@@ -1653,8 +2432,13 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
                 image = img,
                 velocity = new Vector2(UnityEngine.Random.Range(-55f, 55f), UnityEngine.Random.Range(85f, 145f)),
                 lifetime = 0f,
-                maxLifetime = UnityEngine.Random.Range(0.95f, 1.35f),
-                spinSpeed = UnityEngine.Random.Range(-95f, 95f),
+                maxLifetime = UnityEngine.Random.Range(1.05f, 1.45f),
+                spinSpeed = isHeart ? 0f : UnityEngine.Random.Range(-95f, 95f),
+                swayAmp = isHeart ? UnityEngine.Random.Range(22f, 40f) : 0f,
+                swayFreq = isHeart ? UnityEngine.Random.Range(3.5f, 5.2f) : 0f,
+                swayPhase = UnityEngine.Random.Range(0f, Mathf.PI * 2f),
+                tiltAmp = isHeart ? 14f : 0f,
+                isHeart = isHeart,
                 baseColor = col
             });
         }
@@ -1681,12 +2465,633 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
             currentRimColor = new Color(0.86f, 0.54f, 1.0f, 1f);
         }
 
+        // Subtle Time-of-Day Belly Aura tint (Morning Sunrise / Day Sky / Evening Coral / Midnight Aurora)
+        int hour = DateTime.Now.Hour;
+        Color todAurora;
+        Color todRim;
+        if (hour >= 5 && hour < 11)
+        {
+            todAurora = new Color(0.98f, 0.78f, 0.48f, 1f);
+            todRim = new Color(1.0f, 0.58f, 0.72f, 1f);
+        }
+        else if (hour >= 11 && hour < 17)
+        {
+            todAurora = new Color(0.32f, 0.94f, 1.0f, 1f);
+            todRim = new Color(0.55f, 0.74f, 1.0f, 1f);
+        }
+        else if (hour >= 17 && hour < 21)
+        {
+            todAurora = new Color(1.0f, 0.54f, 0.68f, 1f);
+            todRim = new Color(0.84f, 0.48f, 1.0f, 1f);
+        }
+        else
+        {
+            todAurora = new Color(0.24f, 0.86f, 1.0f, 1f);
+            todRim = new Color(0.76f, 0.46f, 1.0f, 1f);
+        }
+        currentAuroraColor = Color.Lerp(currentAuroraColor, todAurora, 0.24f);
+        currentAuroraColor.a = 1f;
+        currentRimColor = Color.Lerp(currentRimColor, todRim, 0.24f);
+        currentRimColor.a = 1f;
+
         if (instant && bodyJellyMat != null)
         {
             bodyJellyMat.SetColor(PropAuroraColor, currentAuroraColor);
             bodyJellyMat.SetColor(PropRimGlowColor, currentRimColor);
         }
     }
+
+    #region Affection Meter, Accessories, Speech Bubbles & Home Interactive Bubbles
+
+    private void LoadLoveAndAccessories()
+    {
+        catLovePoints = Mathf.Max(0, PlayerPrefs.GetInt(PREF_LOVE_POINTS, 0));
+        catLoveStreakDays = Mathf.Max(1, PlayerPrefs.GetInt(PREF_LOVE_STREAK, 1));
+        int rawAcc = PlayerPrefs.GetInt(PREF_EQUIPPED_ACCESSORY, (int)CatAccessoryType.None);
+        equippedAccessory = Enum.IsDefined(typeof(CatAccessoryType), rawAcc)
+            ? (CatAccessoryType)rawAcc
+            : CatAccessoryType.None;
+
+        if (!IsAccessoryUnlocked(equippedAccessory))
+        {
+            equippedAccessory = CatAccessoryType.None;
+        }
+        RefreshLoveMeterUI();
+    }
+
+    private static int GetUnlockCostForAccessory(CatAccessoryType acc)
+    {
+        switch (acc)
+        {
+            case CatAccessoryType.GoldCrown: return 5;
+            case CatAccessoryType.CosmicBellCollar: return 15;
+            case CatAccessoryType.SleepyNightcap: return 30;
+            default: return 0;
+        }
+    }
+
+    private bool IsAccessoryUnlocked(CatAccessoryType acc)
+    {
+        return catLovePoints >= GetUnlockCostForAccessory(acc);
+    }
+
+    private void AddLovePoint(int delta, bool showBubble)
+    {
+        if (delta <= 0) return;
+
+        int oldLove = catLovePoints;
+        catLovePoints += delta;
+        PlayerPrefs.SetInt(PREF_LOVE_POINTS, catLovePoints);
+
+        // Track daily affection streak
+        string today = DateTime.Now.ToString("yyyy-MM-dd");
+        string lastDate = PlayerPrefs.GetString(PREF_LAST_LOVE_DATE, string.Empty);
+        if (lastDate != today)
+        {
+            if (DateTime.TryParse(lastDate, out DateTime prevDt) &&
+                (DateTime.Now.Date - prevDt.Date).TotalDays == 1)
+            {
+                catLoveStreakDays++;
+            }
+            else if (!string.IsNullOrEmpty(lastDate))
+            {
+                catLoveStreakDays = 1;
+            }
+            PlayerPrefs.SetString(PREF_LAST_LOVE_DATE, today);
+            PlayerPrefs.SetInt(PREF_LOVE_STREAK, catLoveStreakDays);
+        }
+
+        // Auto-equip newly unlocked accessories with celebration!
+        CatAccessoryType unlockedNow = CatAccessoryType.None;
+        if (oldLove < 5 && catLovePoints >= 5) unlockedNow = CatAccessoryType.GoldCrown;
+        else if (oldLove < 15 && catLovePoints >= 15) unlockedNow = CatAccessoryType.CosmicBellCollar;
+        else if (oldLove < 30 && catLovePoints >= 30) unlockedNow = CatAccessoryType.SleepyNightcap;
+
+        if (unlockedNow != CatAccessoryType.None)
+        {
+            equippedAccessory = unlockedNow;
+            PlayerPrefs.SetInt(PREF_EQUIPPED_ACCESSORY, (int)equippedAccessory);
+            RefreshAccessoryVisuals();
+            SpawnBurstParticles(6, includeHearts: true);
+            GameEvents.OnPlaySFX?.Invoke("MissionDone");
+            ShowSpeechBubble($"Unlocked {GetAccessoryShortName(unlockedNow)}! ★", 2.1f, StarGold, isPriority: true);
+        }
+        else if (showBubble && speechBubbleCooldown <= 0f && UnityEngine.Random.value < 0.45f)
+        {
+            string[] lines = { "Purr~ ♥", "Meow!", "Hehe~", "So cozy!", "Love u! ♥", "Cosmic Kitty!" };
+            ShowSpeechBubble(lines[UnityEngine.Random.Range(0, lines.Length)], 1.45f, new Color(1f, 0.56f, 0.78f), isPriority: false);
+        }
+
+        PlayerPrefs.Save();
+        RefreshLoveMeterUI();
+    }
+
+    private void CycleEquippedAccessory()
+    {
+        CatAccessoryType[] order =
+        {
+            CatAccessoryType.None,
+            CatAccessoryType.GoldCrown,
+            CatAccessoryType.CosmicBellCollar,
+            CatAccessoryType.SleepyNightcap
+        };
+
+        int curIdx = Array.IndexOf(order, equippedAccessory);
+        for (int step = 1; step <= order.Length; step++)
+        {
+            CatAccessoryType next = order[(curIdx + step) % order.Length];
+            if (IsAccessoryUnlocked(next))
+            {
+                equippedAccessory = next;
+                PlayerPrefs.SetInt(PREF_EQUIPPED_ACCESSORY, (int)equippedAccessory);
+                PlayerPrefs.Save();
+                RefreshAccessoryVisuals();
+                RefreshLoveMeterUI();
+                squishVel -= 0.25f;
+                GameEvents.OnPlaySFX?.Invoke("CatLove");
+                ShowSpeechBubble(next == CatAccessoryType.None ? "Natural Look~" : $"{GetAccessoryShortName(next)} On! ★", 1.35f, StarGold, isPriority: true);
+                return;
+            }
+        }
+    }
+
+    private static string GetAccessoryShortName(CatAccessoryType acc)
+    {
+        switch (acc)
+        {
+            case CatAccessoryType.GoldCrown: return "Crown";
+            case CatAccessoryType.CosmicBellCollar: return "Bell";
+            case CatAccessoryType.SleepyNightcap: return "Cap";
+            default: return "None";
+        }
+    }
+
+    private void BuildAccessoryObjects()
+    {
+        if (motionPivotRect == null) return;
+
+        // 1. Golden Crown (uses existing project asset Jelly_GoldCrown.png!)
+        Sprite crownSprite = Resources.Load<Sprite>("BallMerge/UI/Jelly_GoldCrown");
+        if (crownSprite != null)
+        {
+            accessoryCrownRect = CreateRect("Acc_GoldCrown", motionPivotRect, new Vector2(-6f, 578f), new Vector2(148f, 98f));
+            Image crownImg = accessoryCrownRect.gameObject.AddComponent<Image>();
+            crownImg.sprite = crownSprite;
+            crownImg.preserveAspect = true;
+            crownImg.raycastTarget = false;
+            accessoryCrownRect.gameObject.SetActive(false);
+        }
+
+        // 2. Cosmic Collar & Golden Bell below chin
+        accessoryCollarRect = CreateRect("Acc_CosmicBellCollar", motionPivotRect, new Vector2(-6f, 294f), new Vector2(265f, 118f));
+        Image collarImg = accessoryCollarRect.gameObject.AddComponent<Image>();
+        collarImg.sprite = GetCollarBellSprite();
+        collarImg.preserveAspect = true;
+        collarImg.raycastTarget = false;
+        accessoryCollarRect.gameObject.SetActive(false);
+
+        // 3. Cozy Sleepy Nightcap perched jauntily on left ear
+        accessoryNightcapRect = CreateRect("Acc_SleepyNightcap", motionPivotRect, new Vector2(-148f, 594f), new Vector2(188f, 168f));
+        accessoryNightcapRect.localRotation = Quaternion.Euler(0f, 0f, 14f);
+        Image capImg = accessoryNightcapRect.gameObject.AddComponent<Image>();
+        capImg.sprite = GetNightcapSprite();
+        capImg.preserveAspect = true;
+        capImg.raycastTarget = false;
+        accessoryNightcapRect.gameObject.SetActive(false);
+    }
+
+    private void RefreshAccessoryVisuals()
+    {
+        if (accessoryCrownRect != null) accessoryCrownRect.gameObject.SetActive(equippedAccessory == CatAccessoryType.GoldCrown);
+        if (accessoryCollarRect != null) accessoryCollarRect.gameObject.SetActive(equippedAccessory == CatAccessoryType.CosmicBellCollar);
+        if (accessoryNightcapRect != null) accessoryNightcapRect.gameObject.SetActive(equippedAccessory == CatAccessoryType.SleepyNightcap);
+    }
+
+    private void UpdateAccessoryMotion()
+    {
+        float headOffsetX = swayDisp * 0.72f;
+        float headSquishY = squishDisp * 120f;
+
+        if (accessoryCrownRect != null && accessoryCrownRect.gameObject.activeSelf)
+        {
+            accessoryCrownRect.anchoredPosition = new Vector2(-6f + headOffsetX, 578f + headSquishY + Mathf.Sin(phaseTime * 2.2f) * 3f);
+            accessoryCrownRect.localRotation = Quaternion.Euler(0f, 0f, -swayDisp * 0.14f + Mathf.Sin(phaseTime * 1.6f) * 2.5f);
+        }
+        if (accessoryCollarRect != null && accessoryCollarRect.gameObject.activeSelf)
+        {
+            accessoryCollarRect.anchoredPosition = new Vector2(-6f + headOffsetX * 0.55f, 294f + headSquishY * 0.45f);
+            accessoryCollarRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(phaseTime * 3.1f) * 3.0f);
+        }
+        if (accessoryNightcapRect != null && accessoryNightcapRect.gameObject.activeSelf)
+        {
+            accessoryNightcapRect.anchoredPosition = new Vector2(-148f + headOffsetX, 594f + headSquishY + earPerkL * 0.5f);
+            accessoryNightcapRect.localRotation = Quaternion.Euler(0f, 0f, 14f - swayDisp * 0.18f + Mathf.Sin(phaseTime * 1.9f) * 3f);
+        }
+    }
+
+    private void BuildHomeLovePillAndBubbles()
+    {
+        if (fxOverlayRect == null) return;
+
+        // Compact Cat Affection & Accessory Pill (left side of cat paws, unobtrusive)
+        loveMeterPillRect = CreateRect("CatLoveMeterPill", fxOverlayRect, new Vector2(-345f, -135f), new Vector2(210f, 74f));
+        Image pillBg = loveMeterPillRect.gameObject.AddComponent<Image>();
+        pillBg.sprite = BallMergeUITheme.GetRoundedRectSprite();
+        pillBg.type = Image.Type.Sliced;
+        pillBg.color = new Color(0.14f, 0.10f, 0.28f, 0.88f);
+        pillBg.raycastTarget = true;
+
+        Outline pillOutline = loveMeterPillRect.gameObject.AddComponent<Outline>();
+        pillOutline.effectColor = new Color(1.0f, 0.48f, 0.78f, 0.85f);
+        pillOutline.effectDistance = new Vector2(2f, -2f);
+
+        Button pillBtn = loveMeterPillRect.gameObject.AddComponent<Button>();
+        pillBtn.targetGraphic = pillBg;
+        pillBtn.onClick.AddListener(CycleEquippedAccessory);
+
+        // Progress bar track
+        RectTransform trackRt = CreateRect("LoveTrack", loveMeterPillRect, new Vector2(0f, -18f), new Vector2(182f, 14f));
+        Image trackImg = trackRt.gameObject.AddComponent<Image>();
+        trackImg.sprite = BallMergeUITheme.GetRoundedRectSprite();
+        trackImg.type = Image.Type.Sliced;
+        trackImg.color = new Color(0.06f, 0.04f, 0.12f, 0.95f);
+        trackImg.raycastTarget = false;
+
+        RectTransform fillRt = CreateRect("LoveFill", trackRt, Vector2.zero, new Vector2(176f, 8f));
+        fillRt.anchorMin = Vector2.zero;
+        fillRt.anchorMax = Vector2.one;
+        fillRt.offsetMin = new Vector2(3f, 3f);
+        fillRt.offsetMax = new Vector2(-3f, -3f);
+        loveMeterFillImage = fillRt.gameObject.AddComponent<Image>();
+        loveMeterFillImage.sprite = BallMergeUITheme.GetWhiteSprite();
+        loveMeterFillImage.type = Image.Type.Filled;
+        loveMeterFillImage.fillMethod = Image.FillMethod.Horizontal;
+        loveMeterFillImage.color = new Color(1.0f, 0.42f, 0.72f, 1f);
+        loveMeterFillImage.raycastTarget = false;
+
+        GameObject loveTxtGo = new GameObject("LoveText");
+        loveTxtGo.transform.SetParent(loveMeterPillRect, false);
+        RectTransform ltrt = loveTxtGo.AddComponent<RectTransform>();
+        ltrt.anchoredPosition = new Vector2(0f, 14f);
+        ltrt.sizeDelta = new Vector2(190f, 26f);
+        loveMeterText = loveTxtGo.AddComponent<TextMeshProUGUI>();
+        BallMergeUITheme.ApplyFont(loveMeterText);
+        loveMeterText.fontSize = 18f;
+        loveMeterText.fontStyle = FontStyles.Bold;
+        loveMeterText.color = new Color(1f, 0.84f, 0.94f);
+        loveMeterText.alignment = TextAlignmentOptions.Center;
+        loveMeterText.raycastTarget = false;
+
+        GameObject accTxtGo = new GameObject("AccessoryBadge");
+        accTxtGo.transform.SetParent(loveMeterPillRect, false);
+        RectTransform atrt = accTxtGo.AddComponent<RectTransform>();
+        atrt.anchoredPosition = new Vector2(0f, -2f);
+        atrt.sizeDelta = new Vector2(190f, 20f);
+        accessoryBadgeText = accTxtGo.AddComponent<TextMeshProUGUI>();
+        BallMergeUITheme.ApplyFont(accessoryBadgeText);
+        accessoryBadgeText.fontSize = 14f;
+        accessoryBadgeText.fontStyle = FontStyles.Bold;
+        accessoryBadgeText.color = new Color(1f, 0.90f, 0.45f);
+        accessoryBadgeText.alignment = TextAlignmentOptions.Center;
+        accessoryBadgeText.raycastTarget = false;
+
+        // Three Floating Interactive Cosmic Bubbles on Home Screen
+        homeBubbles.Clear();
+        Vector2[] bubblePositions =
+        {
+            new Vector2(-345f, 155f),
+            new Vector2(355f, 175f),
+            new Vector2(342f, -45f)
+        };
+        float[] bubbleSizes = { 74f, 66f, 60f };
+        Color[] bubbleTints =
+        {
+            new Color(0.55f, 0.94f, 1.00f, 0.88f),
+            new Color(0.95f, 0.65f, 1.00f, 0.88f),
+            new Color(1.00f, 0.78f, 0.56f, 0.88f)
+        };
+
+        for (int i = 0; i < bubblePositions.Length; i++)
+        {
+            int idx = i;
+            RectTransform brt = CreateRect($"HomeCosmicBubble_{i}", fxOverlayRect, bubblePositions[i], new Vector2(bubbleSizes[i], bubbleSizes[i]));
+            Image bImg = brt.gameObject.AddComponent<Image>();
+            bImg.sprite = GetBubbleOrbSprite();
+            bImg.color = bubbleTints[i];
+            bImg.raycastTarget = true;
+
+            Button bBtn = brt.gameObject.AddComponent<Button>();
+            bBtn.targetGraphic = bImg;
+            bBtn.transition = Selectable.Transition.None;
+            bBtn.onClick.AddListener(() => OnHomeBubbleClicked(idx));
+
+            homeBubbles.Add(new HomeInteractiveBubble
+            {
+                rect = brt,
+                image = bImg,
+                button = bBtn,
+                basePos = bubblePositions[i],
+                baseSize = bubbleSizes[i],
+                phaseOffset = i * 2.1f,
+                orbitAmpX = 14f + i * 3f,
+                orbitAmpY = 18f + i * 2f,
+                respawnTimer = 0f,
+                isPopped = false,
+                tint = bubbleTints[i]
+            });
+        }
+
+        RefreshLoveMeterUI();
+        RefreshHomeInteractiveWidgetsVisibility();
+    }
+
+    private void RefreshHomeInteractiveWidgetsVisibility()
+    {
+        bool isHome = contextMode == MascotContextMode.MainMenu;
+        if (loveMeterPillRect != null)
+        {
+            loveMeterPillRect.gameObject.SetActive(isHome);
+        }
+        for (int i = 0; i < homeBubbles.Count; i++)
+        {
+            if (homeBubbles[i].rect != null)
+            {
+                homeBubbles[i].rect.gameObject.SetActive(isHome && !homeBubbles[i].isPopped);
+            }
+        }
+    }
+
+    private void RefreshLoveMeterUI()
+    {
+        if (loveMeterText == null || loveMeterFillImage == null) return;
+
+        int nextGoal = catLovePoints < 5 ? 5 : (catLovePoints < 15 ? 15 : 30);
+        int prevGoal = catLovePoints < 5 ? 0 : (catLovePoints < 15 ? 5 : 15);
+        float fill = catLovePoints >= 30
+            ? 1f
+            : Mathf.Clamp01((catLovePoints - prevGoal) / (float)Mathf.Max(1, nextGoal - prevGoal));
+
+        loveMeterFillImage.fillAmount = fill;
+        loveMeterText.text = $"♥ {catLovePoints}  •  {catLoveStreakDays}D";
+
+        if (accessoryBadgeText != null)
+        {
+            if (catLovePoints < 5) accessoryBadgeText.text = $"CROWN AT 5 ♥";
+            else if (catLovePoints < 15) accessoryBadgeText.text = $"{GetAccessoryShortName(equippedAccessory).ToUpperInvariant()} • BELL @15";
+            else if (catLovePoints < 30) accessoryBadgeText.text = $"{GetAccessoryShortName(equippedAccessory).ToUpperInvariant()} • CAP @30";
+            else accessoryBadgeText.text = $"STYLE: {GetAccessoryShortName(equippedAccessory).ToUpperInvariant()} (TAP)";
+        }
+    }
+
+    private void OnHomeBubbleClicked(int index)
+    {
+        if (index < 0 || index >= homeBubbles.Count) return;
+        HomeInteractiveBubble b = homeBubbles[index];
+        if (b.isPopped || b.rect == null) return;
+
+        Vector2 popPos = b.rect.anchoredPosition;
+        b.isPopped = true;
+        b.respawnTimer = 1.65f;
+        b.rect.gameObject.SetActive(false);
+        homeBubbles[index] = b;
+
+        SpawnHeartTapBurst(popPos, heartCount: 4, includeSparkles: true);
+        AddLovePoint(1, showBubble: false);
+
+        // Cat playfully glances at the popped bubble and perks ears!
+        SetExternalLookHint(new Vector2(popPos.x / 360f, popPos.y / 360f), snappyFocus: true);
+        earTargetL = popPos.x < 0f ? 15f : 6f;
+        earTargetR = popPos.x >= 0f ? 15f : 6f;
+        tapLoveTimer = Mathf.Max(tapLoveTimer, 0.45f);
+
+        GameEvents.OnPlaySFXPitched?.Invoke("BubblePop", UnityEngine.Random.Range(0.92f, 1.15f));
+        HapticManager.Play(HapticType.Light);
+    }
+
+    private void UpdateHomeBubblesAndSpeech(float dt)
+    {
+        // Update speech bubbles
+        for (int i = activeSpeechBubbles.Count - 1; i >= 0; i--)
+        {
+            SpeechBubbleInstance sb = activeSpeechBubbles[i];
+            sb.lifetime += dt;
+            if (sb.lifetime >= sb.duration || sb.rect == null || sb.group == null)
+            {
+                if (sb.rect != null) Destroy(sb.rect.gameObject);
+                activeSpeechBubbles.RemoveAt(i);
+                continue;
+            }
+
+            float norm = sb.lifetime / sb.duration;
+            float pop = norm < 0.14f
+                ? Mathf.Lerp(0.45f, 1.08f, Smooth01(norm / 0.14f))
+                : (norm < 0.24f ? Mathf.Lerp(1.08f, 1.0f, Smooth01((norm - 0.14f) / 0.10f)) : 1.0f);
+            sb.rect.localScale = Vector3.one * pop;
+            sb.rect.anchoredPosition = sb.basePos + new Vector2(0f, norm * 22f);
+            sb.group.alpha = norm < 0.12f
+                ? norm / 0.12f
+                : (norm > 0.72f ? Mathf.Clamp01(1f - (norm - 0.72f) / 0.28f) : 1f);
+            activeSpeechBubbles[i] = sb;
+        }
+
+        if (contextMode != MascotContextMode.MainMenu) return;
+
+        // Animate home interactive bubbles
+        int activeIdx = -1;
+        for (int i = 0; i < homeBubbles.Count; i++)
+        {
+            HomeInteractiveBubble b = homeBubbles[i];
+            if (b.rect == null) continue;
+
+            if (b.isPopped)
+            {
+                b.respawnTimer -= dt;
+                if (b.respawnTimer <= 0f)
+                {
+                    b.isPopped = false;
+                    b.rect.gameObject.SetActive(true);
+                    b.rect.localScale = Vector3.one * 0.2f;
+                }
+                homeBubbles[i] = b;
+                continue;
+            }
+
+            activeIdx = i;
+            float t = phaseTime + b.phaseOffset;
+            Vector2 pos = b.basePos + new Vector2(Mathf.Sin(t * 0.95f) * b.orbitAmpX, Mathf.Cos(t * 1.25f) * b.orbitAmpY);
+            b.rect.anchoredPosition = pos;
+            float s = Mathf.Lerp(b.rect.localScale.x, 1.0f + 0.06f * Mathf.Sin(t * 2.1f), dt * 9f);
+            b.rect.localScale = Vector3.one * s;
+            homeBubbles[i] = b;
+        }
+
+        // Cat occasionally notices & follows one of the floating bubbles on Home Screen
+        if (pointerActiveTimer <= 0f && externalFocusTimer <= 0f && !isPlayingIdleAction && activeIdx >= 0)
+        {
+            homeBubbleGazeCooldown -= dt;
+            if (homeBubbleGazeCooldown <= 0f)
+            {
+                homeBubbleGazeCooldown = UnityEngine.Random.Range(3.2f, 5.5f);
+                HomeInteractiveBubble pick = homeBubbles[UnityEngine.Random.Range(0, homeBubbles.Count)];
+                if (!pick.isPopped && pick.rect != null)
+                {
+                    Vector2 bp = pick.rect.anchoredPosition;
+                    SetExternalLookHint(new Vector2(bp.x / 360f, bp.y / 360f), snappyFocus: false);
+                }
+            }
+        }
+    }
+
+    private static Sprite GetBubbleOrbSprite()
+    {
+        if (s_bubbleOrbSprite != null) return s_bubbleOrbSprite;
+        const int sz = 128;
+        Texture2D tex = CreateTex(sz, sz);
+        Color[] px = new Color[sz * sz];
+        for (int y = 0; y < sz; y++)
+        {
+            for (int x = 0; x < sz; x++)
+            {
+                float nx = (x + 0.5f) / sz * 2f - 1f;
+                float ny = (y + 0.5f) / sz * 2f - 1f;
+                float r = Mathf.Sqrt(nx * nx + ny * ny);
+                if (r > 1f)
+                {
+                    px[y * sz + x] = Color.clear;
+                    continue;
+                }
+
+                float edge = Mathf.SmoothStep(1f, 0.88f, r);
+                float rim = Mathf.Pow(Mathf.Clamp01(r), 2.4f) * 0.72f + 0.16f;
+                Vector2 specPt = new Vector2((nx + 0.38f) * 1.4f, (ny - 0.38f) * 1.6f);
+                float spec = Mathf.Exp(-Vector2.Dot(specPt, specPt) * 10f) * 0.88f;
+                Vector2 dotPt = new Vector2((nx - 0.36f) * 2.1f, (ny + 0.36f) * 2.1f);
+                float dot = Mathf.Exp(-Vector2.Dot(dotPt, dotPt) * 16f) * 0.42f;
+                float a = Mathf.Clamp01((rim + spec + dot) * edge);
+                px[y * sz + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        s_bubbleOrbSprite = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 100f);
+        return s_bubbleOrbSprite;
+    }
+
+    private static Sprite GetCollarBellSprite()
+    {
+        if (s_collarBellSprite != null) return s_collarBellSprite;
+        const int w = 256, h = 128;
+        Texture2D tex = CreateTex(w, h);
+        Color[] px = new Color[w * h];
+        Color brownInk = new Color(48f / 255f, 22f / 255f, 14f / 255f, 1f);
+        Color collarCol = new Color(0.28f, 0.76f, 1.0f, 1f);
+        Color bellGold = new Color(1.0f, 0.84f, 0.24f, 1f);
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                float nx = (x + 0.5f) / w * 2f - 1f; // -1..1
+                float ny = (y + 0.5f) / h * 2f - 1f; // -1..1
+
+                // Curved collar band across top
+                float arcY = 0.45f + (nx * nx) * 0.42f;
+                float bandDist = Mathf.Abs(ny - arcY);
+                bool inX = Mathf.Abs(nx) < 0.82f;
+                float bandFill = inX ? Mathf.Clamp01((0.15f - bandDist) * 28f) : 0f;
+                float bandOutline = inX ? Mathf.Clamp01((0.22f - bandDist) * 28f) : 0f;
+
+                // Golden round bell hanging at center (0, -0.10)
+                Vector2 bPt = new Vector2(nx * 1.95f, (ny + 0.08f) * 1.15f);
+                float bDist = bPt.magnitude;
+                float bellFill = Mathf.Clamp01((0.40f - bDist) * 18f);
+                float bellOutline = Mathf.Clamp01((0.50f - bDist) * 18f);
+                float bellShine = Mathf.Exp(-Vector2.Dot(bPt - new Vector2(-0.14f, 0.14f), bPt - new Vector2(-0.14f, 0.14f)) * 45f) * bellFill;
+
+                Color c = Color.clear;
+                if (bandOutline > 0.01f)
+                {
+                    c = Color.Lerp(brownInk, collarCol, bandFill);
+                    c.a = bandOutline;
+                }
+                if (bellOutline > 0.01f)
+                {
+                    Color bc = Color.Lerp(brownInk, Color.Lerp(bellGold, Color.white, bellShine * 0.75f), bellFill);
+                    bc.a = bellOutline;
+                    c = Color.Lerp(c, bc, bellOutline);
+                }
+                px[y * w + x] = c;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        s_collarBellSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        return s_collarBellSprite;
+    }
+
+    private static Sprite GetNightcapSprite()
+    {
+        if (s_nightcapSprite != null) return s_nightcapSprite;
+        const int sz = 160;
+        Texture2D tex = CreateTex(sz, sz);
+        Color[] px = new Color[sz * sz];
+        Color brownInk = new Color(48f / 255f, 22f / 255f, 14f / 255f, 1f);
+        Color capCol = new Color(0.52f, 0.44f, 0.96f, 1f);
+        Color trimCol = new Color(0.96f, 0.94f, 1.0f, 1f);
+
+        for (int y = 0; y < sz; y++)
+        {
+            for (int x = 0; x < sz; x++)
+            {
+                float nx = (x + 0.5f) / sz * 2f - 1f;
+                float ny = (y + 0.5f) / sz * 2f - 1f;
+
+                // Cone body curving slightly left
+                float coneCenterX = (ny + 0.45f) * -0.42f;
+                float halfW = Mathf.Lerp(0.62f, 0.06f, Mathf.Clamp01((ny + 0.48f) / 1.15f));
+                float dCone = (ny > -0.52f && ny < 0.68f) ? (Mathf.Abs(nx - coneCenterX) - halfW) : 1f;
+                float coneFill = Mathf.Clamp01((-dCone) * 18f);
+                float coneOutline = Mathf.Clamp01((0.08f - dCone) * 18f);
+
+                // Fluffy white cuff along bottom (-0.52)
+                Vector2 cuffPt = new Vector2(nx / 0.72f, (ny + 0.55f) / 0.18f);
+                float dCuff = cuffPt.magnitude - 1f;
+                float cuffFill = Mathf.Clamp01((-dCuff) * 16f);
+                float cuffOutline = Mathf.Clamp01((0.16f - dCuff) * 16f);
+
+                // Fluffy pom-pom at tip (-0.52, 0.64)
+                float dPom = Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.50f, 0.64f)) - 0.18f;
+                float pomFill = Mathf.Clamp01((-dPom) * 20f);
+                float pomOutline = Mathf.Clamp01((0.08f - dPom) * 20f);
+
+                Color c = Color.clear;
+                if (coneOutline > 0.01f)
+                {
+                    c = Color.Lerp(brownInk, capCol, coneFill);
+                    c.a = coneOutline;
+                }
+                if (cuffOutline > 0.01f)
+                {
+                    Color cc = Color.Lerp(brownInk, trimCol, cuffFill);
+                    cc.a = cuffOutline;
+                    c = Color.Lerp(c, cc, cuffOutline);
+                }
+                if (pomOutline > 0.01f)
+                {
+                    Color pc = Color.Lerp(brownInk, trimCol, pomFill);
+                    pc.a = pomOutline;
+                    c = Color.Lerp(c, pc, pomOutline);
+                }
+                px[y * sz + x] = c;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        s_nightcapSprite = Sprite.Create(tex, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), 100f);
+        return s_nightcapSprite;
+    }
+
+    #endregion
 
     // Smooth procedural curve helpers
     private static float Smooth01(float x)
@@ -1792,19 +3197,32 @@ public class JellyMascotBackdrop : MonoBehaviour, IPointerDownHandler, IDragHand
     private static Sprite GetHeartSprite()
     {
         if (s_heartSprite != null) return s_heartSprite;
-        const int sz = 96;
+        const int sz = 128;
         Texture2D tex = CreateTex(sz, sz);
         Color[] px = new Color[sz * sz];
         for (int y = 0; y < sz; y++)
         {
             for (int x = 0; x < sz; x++)
             {
-                float nx = ((x + 0.5f) / sz * 2f - 1f) * 1.22f;
-                float ny = ((y + 0.5f) / sz * 2f - 1f) * 1.22f + 0.15f;
+                float nx = ((x + 0.5f) / sz * 2f - 1f) * 1.28f;
+                float ny = ((y + 0.5f) / sz * 2f - 1f) * 1.28f + 0.14f;
                 float aTerm = nx * nx + ny * ny - 1f;
                 float implicitVal = aTerm * aTerm * aTerm - nx * nx * ny * ny * ny;
-                float a = Mathf.Clamp01((-implicitVal) * 8f);
-                px[y * sz + x] = new Color(1f, 1f, 1f, a);
+
+                // Crisp plump heart body + soft outer luminous halo
+                float fill = Mathf.Clamp01((-implicitVal) * 10f);
+                float halo = implicitVal > 0f ? Mathf.Exp(-implicitVal * 5.5f) * 0.34f : 0f;
+                float alpha = Mathf.Clamp01(Mathf.Max(fill, halo));
+
+                // Soft shading + cute glossy specular highlight on upper-left lobe
+                float shade = Mathf.Lerp(0.84f, 1.0f, Mathf.Clamp01((ny + 0.8f) * 0.55f));
+                Vector2 shinePt = new Vector2((nx + 0.44f) * 1.3f, (ny - 0.36f) * 1.6f);
+                float shine = Mathf.Exp(-Vector2.Dot(shinePt, shinePt) * 9.5f) * fill * 0.72f;
+                Vector2 dotPt = new Vector2((nx + 0.19f) * 1.8f, (ny - 0.52f) * 1.8f);
+                shine = Mathf.Max(shine, Mathf.Exp(-Vector2.Dot(dotPt, dotPt) * 22.0f) * fill * 0.55f);
+
+                Color baseCol = new Color(shade, shade * 0.94f, shade * 0.96f, alpha);
+                px[y * sz + x] = Color.Lerp(baseCol, new Color(1f, 1f, 1f, alpha), shine);
             }
         }
         tex.SetPixels(px);

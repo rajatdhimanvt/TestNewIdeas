@@ -10,8 +10,11 @@ Shader "BallMerge/UI/CosmicJellyWobble"
         _RectSize ("Canvas Rect Size (XY)", Vector) = (696, 730, 0, 0)
         _SquishAmount ("Belly Cushion Squish", Range(-0.35, 0.35)) = 0.0
         _SwayLean ("Spine Sway Lean (px)", Range(-60.0, 60.0)) = 0.0
-        _EarPerkL ("Left Ear Perk (px)", Range(-25.0, 35.0)) = 0.0
-        _EarPerkR ("Right Ear Perk (px)", Range(-25.0, 35.0)) = 0.0
+        _EarPerkL ("Left Ear Perk (px)", Range(-28.0, 42.0)) = 0.0
+        _EarPerkR ("Right Ear Perk (px)", Range(-28.0, 42.0)) = 0.0
+        _EarTiltL ("Left Ear Tilt (rad)", Range(-0.55, 0.55)) = 0.0
+        _EarTiltR ("Right Ear Tilt (rad)", Range(-0.55, 0.55)) = 0.0
+        _EarTwitchAmp ("Ear Shader Twitch Amp", Range(0.0, 2.0)) = 1.0
 
         [Header(Interactive Touch Poke Deformation)]
         _PokeUV ("Poke UV (XY)", Vector) = (0.5, 0.5, 0, 0)
@@ -49,6 +52,9 @@ Shader "BallMerge/UI/CosmicJellyWobble"
         _MouthOpen ("Open Yawn or Cheer Mouth (0..1)", Range(0.0, 1.0)) = 0.0
         _SleepyDroop ("Sleepy Eyelid Droop (0..1)", Range(0.0, 1.0)) = 0.0
         _EyeSparkle ("Starry Eye Highlight (0..1)", Range(0.0, 1.0)) = 0.0
+        _PanicAmount ("Danger Panic (0..1)", Range(0.0, 1.0)) = 0.0
+        _AlertAngry ("Boss Alert Glare (0..1)", Range(0.0, 1.0)) = 0.0
+        _FeverAmount ("Cosmic Fever Aura (0..1)", Range(0.0, 1.0)) = 0.0
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -133,6 +139,9 @@ Shader "BallMerge/UI/CosmicJellyWobble"
             float _SwayLean;
             float _EarPerkL;
             float _EarPerkR;
+            float _EarTiltL;
+            float _EarTiltR;
+            float _EarTwitchAmp;
 
             float4 _PokeUV;
             float _PokeForce;
@@ -164,6 +173,9 @@ Shader "BallMerge/UI/CosmicJellyWobble"
             float _MouthOpen;
             float _SleepyDroop;
             float _EyeSparkle;
+            float _PanicAmount;
+            float _AlertAngry;
+            float _FeverAmount;
 
             // Signed distance to a smooth rounded-cap circular arc centered at origin around +Y
             float sdArc(float2 p, float2 sca, float2 scb, float ra, float rb)
@@ -249,13 +261,53 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                     pos.x += sin(wavePhase) * _JellyWaveAmp * heightFactor;
                     pos.y += cos(wavePhase * 0.85) * (_JellyWaveAmp * 0.22) * heightFactor;
 
-                    // Independent vertex ear perks centered cleanly at measured ear UVs (0.280, 0.90) & (0.702, 0.90)
-                    float2 dEarL = (uv - float2(0.280, 0.895)) / float2(0.14, 0.16);
-                    float2 dEarR = (uv - float2(0.702, 0.895)) / float2(0.14, 0.16);
-                    float wEarL = exp(-dot(dEarL, dEarL) * 1.45);
-                    float wEarR = exp(-dot(dEarR, dEarR) * 1.45);
-                    pos.y += wEarL * _EarPerkL + wEarR * _EarPerkR;
-                    pos.x += (-wEarL * _EarPerkL + wEarR * _EarPerkR) * 0.35;
+                    // Subtle nervous shiver when DangerLine overflow panic is active
+                    if (_PanicAmount > 0.02)
+                    {
+                        pos.x += sin(t * 48.0 + uv.y * 6.0) * 1.55 * _PanicAmount * heightFactor;
+                    }
+
+                    // Shader-animated cat ears (pivot bend + organic feline ear twitch + perk/fold)
+                    // Strictly isolated above uv.y = 0.792 so forehead stripes & eyes never warp
+                    float earRise = smoothstep(0.792, 0.948, uv.y);
+                    float maskXL = smoothstep(0.455, 0.365, uv.x) * smoothstep(0.090, 0.195, uv.x);
+                    float maskXR = smoothstep(0.525, 0.615, uv.x) * smoothstep(0.895, 0.790, uv.x);
+                    float wEarL = pow(earRise, 1.10) * maskXL;
+                    float wEarR = pow(earRise, 1.10) * maskXR;
+
+                    // Built-in shader periodic feline double-flick & gentle breathing sway
+                    float cycleL = frac(t * 0.27);
+                    float flickL = sin(cycleL * 36.0) * exp(-cycleL * 11.5) * step(cycleL, 0.32);
+                    float cycleR = frac(t * 0.27 + 0.47);
+                    float flickR = sin(cycleR * 36.0) * exp(-cycleR * 11.5) * step(cycleR, 0.32);
+
+                    float breathEarL = sin(t * 2.1 + 0.3) * 0.045;
+                    float breathEarR = sin(t * 2.1 + 1.1) * 0.045;
+
+                    float totalTiltL = _EarTiltL + (flickL * 0.24 + breathEarL) * _EarTwitchAmp;
+                    float totalTiltR = _EarTiltR + (-flickR * 0.24 - breathEarR) * _EarTwitchAmp;
+                    float totalPerkL = _EarPerkL + (abs(flickL) * 11.0 + sin(t * 2.1) * 3.0) * _EarTwitchAmp;
+                    float totalPerkR = _EarPerkR + (abs(flickR) * 11.0 + cos(t * 2.1) * 3.0) * _EarTwitchAmp;
+
+                    float2 pivotL = float2(0.302, 0.815);
+                    float2 relL = (uv - pivotL) * _RectSize.xy;
+                    float angleL = clamp(totalTiltL * wEarL, -0.55, 0.55);
+                    float sL = sin(angleL);
+                    float cL = cos(angleL);
+                    float2 rotL = float2(relL.x * cL - relL.y * sL, relL.x * sL + relL.y * cL);
+                    pos.xy += (rotL - relL);
+                    pos.y += wEarL * totalPerkL;
+                    pos.x += -wEarL * totalPerkL * 0.22;
+
+                    float2 pivotR = float2(0.683, 0.815);
+                    float2 relR = (uv - pivotR) * _RectSize.xy;
+                    float angleR = clamp(totalTiltR * wEarR, -0.55, 0.55);
+                    float sR = sin(angleR);
+                    float cR = cos(angleR);
+                    float2 rotR = float2(relR.x * cR - relR.y * sR, relR.x * sR + relR.y * cR);
+                    pos.xy += (rotR - relR);
+                    pos.y += wEarR * totalPerkR;
+                    pos.x += wEarR * totalPerkR * 0.22;
 
                     // Interactive silicone jelly dent & bulge around user tap/drag coordinate!
                     float2 toVert = (uv - _PokeUV.xy);
@@ -323,13 +375,13 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                     float flowA = sin(nebulaUV1.x * 8.5 + t * 0.55 + sin(nebulaUV1.y * 5.2 - t * 0.42));
                     float flowB = cos(nebulaUV1.y * 7.8 - t * 0.48 + cos(nebulaUV1.x * 6.0 + t * 0.36));
                     float nebulaDensity = pow(saturate((flowA * flowB) * 0.5 + 0.42), 1.8) * bellyMask;
-                    col += _AuroraColor.rgb * (nebulaDensity * _CausticStrength);
+                    col += _AuroraColor.rgb * (nebulaDensity * (_CausticStrength + _FeverAmount * 0.32));
 
                     // 2 parallax twinkling cosmic star layers deep behind the belly surface
                     float starsFar = starLayer(nebulaUV1 * float2(0.9536, 1.0), 11.0, t) * 0.65;
                     float starsNear = starLayer(nebulaUV2 * float2(0.9536, 1.0) + 0.37, 7.5, t * 1.2) * 0.90;
                     fixed3 starTint = lerp(_AuroraColor.rgb, fixed3(1.0, 0.95, 0.72), 0.55);
-                    col += starTint * ((starsFar + starsNear) * bellyMask * _SparkleStrength);
+                    col += starTint * ((starsFar + starsNear) * bellyMask * (_SparkleStrength + _FeverAmount * 0.48));
                 }
 
                 // ------------------------------------------------------------------
@@ -342,10 +394,12 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                 float aU = tex2D(_MainTex, saturate(sampleUV + float2(0, px.y))).a;
                 float rimMask = saturate(1.0 - min(min(aL, aR), min(aD, aU))) * bodyInterior;
 
-                // Steady soap-bubble cyan <-> violet rim shimmer travelling around silhouette
-                float rimShift = 0.5 + 0.5 * sin(atan2(sampleUV.y - 0.48, sampleUV.x - 0.49) * 2.0 + t * 0.85);
+                // Steady soap-bubble cyan <-> violet rim shimmer travelling around silhouette (boosted in Fever)
+                float rimShift = 0.5 + 0.5 * sin(atan2(sampleUV.y - 0.48, sampleUV.x - 0.49) * 2.0 + t * lerp(0.85, 3.6, _FeverAmount));
                 fixed3 iridRim = lerp(_AuroraColor.rgb, _RimGlowColor.rgb, rimShift);
-                col += iridRim * (rimMask * _RimStrength);
+                fixed3 feverGold = fixed3(1.0, 0.86, 0.38);
+                iridRim = lerp(iridRim, lerp(iridRim, feverGold, 0.5 + 0.5 * sin(t * 5.0 + sampleUV.y * 8.0)), _FeverAmount * 0.65);
+                col += iridRim * (rimMask * (_RimStrength + _FeverAmount * 0.45));
 
                 // Twinkling built-in golden belly stars
                 float starTwinkle = 0.5 + 0.5 * sin(t * 2.4 + sampleUV.x * 16.0 + sampleUV.y * 19.0);
@@ -373,18 +427,32 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                     col = lerp(col, fixed3(1.0, 0.52, 0.48), blush * bodyInterior);
 
                     // Left & Right Eyes (smoothly morphs circle + catchlight -> curved ^ arc as blink/happy increases)
-                    float2 gaze = _GazeOffset.xy * float2(0.014, 0.010);
+                    float2 panicJitter = float2(sin(t * 42.0), cos(t * 37.0)) * (0.0018 * _PanicAmount);
+                    float2 gaze = _GazeOffset.xy * float2(0.016, 0.014) + panicJitter;
                     float2 pEyeL = (sampleUV - (float2(0.365, 0.672) + gaze)) * float2(0.9536, 1.0);
                     float2 pEyeR = (sampleUV - (float2(0.617, 0.672) + gaze)) * float2(0.9536, 1.0);
 
-                    // Open button circles squash gently before closing into ^ arc
+                    // Open button circles squash gently before closing into ^ arc (widen during Panic!)
                     float openL = saturate(1.0 - _BlinkL * 1.35);
                     float openR = saturate(1.0 - _BlinkR * 1.35);
                     float2 sqL = float2(pEyeL.x, pEyeL.y / max(0.18, lerp(0.18, 1.0, openL)));
                     float2 sqR = float2(pEyeR.x, pEyeR.y / max(0.18, lerp(0.18, 1.0, openR)));
 
-                    float circleL = (1.0 - smoothstep(0.0230, 0.0265, length(sqL))) * smoothstep(0.0, 0.35, openL);
-                    float circleR = (1.0 - smoothstep(0.0230, 0.0265, length(sqR))) * smoothstep(0.0, 0.35, openR);
+                    float eyeRadIn = lerp(0.0230, 0.0295, _PanicAmount);
+                    float eyeRadOut = eyeRadIn + 0.0035;
+                    float circleL = (1.0 - smoothstep(eyeRadIn, eyeRadOut, length(sqL))) * smoothstep(0.0, 0.35, openL);
+                    float circleR = (1.0 - smoothstep(eyeRadIn, eyeRadOut, length(sqR))) * smoothstep(0.0, 0.35, openR);
+
+                    // Wide alarmed sclera ring on panic (composited after dark eye ink)
+                    float panicWhiteL = 0.0;
+                    float panicWhiteR = 0.0;
+                    if (_PanicAmount > 0.08)
+                    {
+                        float pupilL = 1.0 - smoothstep(0.0085, 0.0115, length(pEyeL));
+                        float pupilR = 1.0 - smoothstep(0.0085, 0.0115, length(pEyeR));
+                        panicWhiteL = saturate(circleL - pupilL) * _PanicAmount * 0.90;
+                        panicWhiteR = saturate(circleR - pupilR) * _PanicAmount * 0.90;
+                    }
 
                     // Twin white specular eye catchlights + optional excited star sparkle
                     float catchL = (1.0 - smoothstep(0.0050, 0.0082, length(pEyeL - float2(-0.007, 0.008) - gaze * 0.25))) * circleL;
@@ -438,6 +506,15 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                     float finalEyeR = max(circleR, arcR * showWinkR);
                     float eyesMask = max(max(finalEyeL, finalEyeR), sleepyLidMask);
 
+                    // Determined / Angry anime eyebrows during Boss Monster alert
+                    if (_AlertAngry > 0.05)
+                    {
+                        float dBrowL = sdSegment(sampleUV, float2(0.335, 0.715), float2(0.398, 0.696));
+                        float dBrowR = sdSegment(sampleUV, float2(0.648, 0.715), float2(0.585, 0.696));
+                        float browMask = (1.0 - smoothstep(0.0048, 0.0072, min(dBrowL, dBrowR))) * smoothstep(0.05, 0.35, _AlertAngry);
+                        faceInkMask = max(faceInkMask, browMask);
+                    }
+
                     // Cute pink tongue peek below center of :3 when happy/celebrating/poked
                     float tongueShow = _HappySmile * saturate(1.0 - _MouthOpen * 0.9);
                     if (tongueShow > 0.05)
@@ -465,13 +542,35 @@ Shader "BallMerge/UI/CosmicJellyWobble"
                         faceInkMask = max(faceInkMask, openRim);
                     }
 
-                    // Classic Pusheen ':3' double U-lobe smile via analytic IQ sdArc (fades smoothly into open mouth when yawning/cheering)
+                    // Classic Pusheen ':3' double U-lobe smile via analytic IQ sdArc (fades into open mouth or wavy panic mouth)
                     float2 mouthLocal = float2(abs(sampleUV.x - centerX) * 0.9536, sampleUV.y - 0.646);
                     // Rotate downward around -Y with slight cheeky outward tilt (sca = cos,sin)
                     float2 mSca = float2(cos(0.06), sin(0.06));
                     float2 mScb = float2(sin(1.66), cos(1.66));
                     float dMouth = sdArc(float2(mouthLocal.x - 0.023, -(mouthLocal.y - 0.006)), mSca, mScb, 0.023, 0.0);
-                    float mouthMask = (1.0 - smoothstep(0.0052, 0.0076, dMouth)) * saturate(1.0 - _MouthOpen * 1.35);
+                    float mouthMask = (1.0 - smoothstep(0.0052, 0.0076, dMouth)) * saturate(1.0 - _MouthOpen * 1.35) * saturate(1.0 - _PanicAmount * 1.35);
+
+                    // Nervous wavy mouth + anime sweat drop when Danger Panic is active
+                    if (_PanicAmount > 0.08)
+                    {
+                        float mx = sampleUV.x - centerX;
+                        float waveY = 0.638 + sin(mx * 165.0 + t * 18.0) * 0.0048 * _PanicAmount;
+                        float dPanicMouth = abs(sampleUV.y - waveY) + max(0.0, abs(mx) - 0.036) * 2.0;
+                        float panicMouthMask = (1.0 - smoothstep(0.0045, 0.0072, dPanicMouth)) * smoothstep(0.08, 0.35, _PanicAmount);
+                        mouthMask = max(mouthMask, panicMouthMask);
+
+                        // Sliding anime blue sweat drop on right temple
+                        float dropCycle = frac(t * 0.95);
+                        float2 dropCenter = float2(0.742, 0.748 - dropCycle * 0.055);
+                        float2 dPt = (sampleUV - dropCenter) * float2(0.9536, 1.0);
+                        dPt.x /= lerp(0.015, 0.005, saturate((dPt.y + 0.015) / 0.038));
+                        dPt.y /= 0.024;
+                        float sweatFade = smoothstep(0.0, 0.15, dropCycle) * (1.0 - smoothstep(0.75, 1.0, dropCycle)) * _PanicAmount;
+                        float sweatFill = (1.0 - smoothstep(0.78, 1.02, length(dPt))) * sweatFade;
+                        float sweatRim = (smoothstep(0.72, 0.88, length(dPt)) - smoothstep(0.96, 1.12, length(dPt))) * sweatFade;
+                        col = lerp(col, fixed3(0.45, 0.88, 1.0), sweatFill * 0.92);
+                        faceInkMask = max(faceInkMask, sweatRim * 0.85);
+                    }
 
                     // Symmetrical cheek whiskers flexing softly with taps/ears
                     float2 wP = float2(abs(sampleUV.x - centerX) * 0.9536, sampleUV.y);
@@ -482,6 +581,7 @@ Shader "BallMerge/UI/CosmicJellyWobble"
 
                     faceInkMask = max(faceInkMask, max(eyesMask, max(mouthMask, whiskerAlpha)));
                     col = lerp(col, inkCol, faceInkMask);
+                    col = lerp(col, fixed3(1.0, 0.98, 0.96), saturate(max(panicWhiteL, panicWhiteR)));
                     // Glossy catchlights + starry glints on top of button eyes
                     float eyeHighlightL = max(catchL, starGlintL) * (1.0 - showWinkL * step(sampleUV.x, centerX));
                     float eyeHighlightR = max(catchR, starGlintR) * (1.0 - showWinkR * step(centerX, sampleUV.x));

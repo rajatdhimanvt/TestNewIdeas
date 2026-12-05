@@ -47,13 +47,16 @@ public class FloatingScoreManager : Singleton<FloatingScoreManager>
         GameObject popupObj = new GameObject($"ScorePopup_+{points}");
         popupObj.transform.position = spawnPos;
 
+        bool isFever = GameplayController.HasInstance && GameplayController.Instance.IsFeverActive;
+        int displayPoints = isFever ? points * 2 : points;
+
         // Add TextMeshPro (World Space component)
         TextMeshPro tmpText = popupObj.AddComponent<TextMeshPro>();
-        tmpText.text = $"+{points}";
-        tmpText.fontSize = fontSize;
+        tmpText.text = isFever ? $"+{displayPoints} 2x!" : $"+{displayPoints}";
+        tmpText.fontSize = isFever ? fontSize * 1.12f : fontSize;
         tmpText.fontStyle = FontStyles.Bold;
         tmpText.alignment = TextAlignmentOptions.Center;
-        tmpText.color = textColor;
+        tmpText.color = isFever ? new Color(0.45f, 0.96f, 1f, 1f) : textColor;
         tmpText.sortingOrder = sortingOrder;
 
         // Execute DOTween Animations

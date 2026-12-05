@@ -106,6 +106,21 @@ public static class ProceduralAudioGenerator
             case "MissionDone":
                 return BuildArpeggio("SFX_MissionDone", new[] { 659.25f, 880f, 1318.51f }, 0.09f, 0.28f);
 
+            case "CatLove":
+                return BuildArpeggio("SFX_CatLove", new[] { 783.99f, 987.77f, 1318.51f }, 0.055f, 0.22f);
+
+            case "CatPurr":
+                return BuildCatPurr("SFX_CatPurr", 0.36f);
+
+            case "BubblePop":
+                return BuildToneSweep("SFX_BubblePop", 0.085f, 540f, 1460f, 0.25f, addNoise: false);
+
+            case "CatPaw":
+                return BuildArpeggio("SFX_CatPaw", new[] { 587.33f, 880f, 1174.66f, 1567.98f }, 0.055f, 0.28f);
+
+            case "FeverStart":
+                return BuildArpeggio("SFX_FeverStart", new[] { 523.25f, 659.25f, 783.99f, 1046.5f, 1318.51f, 1567.98f }, 0.06f, 0.30f);
+
             default:
                 return BuildToneSweep($"SFX_{key}", 0.08f, 520f, 680f, 0.2f, addNoise: false);
         }
@@ -154,6 +169,31 @@ public static class ProceduralAudioGenerator
             float env = AttackDecayEnvelope(t, 0.06f);
             float s = (Mathf.Sin(p1) * 0.7f + Mathf.Sin(p2) * 0.3f) * env * 0.32f;
             data[i] = s;
+        }
+
+        return CreateClip(name, data);
+    }
+
+    private static AudioClip BuildCatPurr(string name, float duration)
+    {
+        int count = Mathf.Max(64, Mathf.RoundToInt(SAMPLE_RATE * duration));
+        float[] data = new float[count];
+        float pLow = 0f;
+        float pMod = 0f;
+        float pChime = 0f;
+
+        for (int i = 0; i < count; i++)
+        {
+            float t = (float)i / count;
+            pLow += 2f * Mathf.PI * 128f / SAMPLE_RATE;
+            pMod += 2f * Mathf.PI * 25f / SAMPLE_RATE;
+            pChime += 2f * Mathf.PI * Mathf.Lerp(660f, 880f, t) / SAMPLE_RATE;
+
+            float env = AttackDecayEnvelope(t, 0.14f);
+            float flutter = 0.55f + 0.45f * Mathf.Sin(pMod);
+            float purr = (Mathf.Sin(pLow) * 0.65f + Mathf.Sin(pLow * 2f) * 0.35f) * flutter * 0.16f;
+            float chime = Mathf.Sin(pChime) * (1f - t) * 0.11f;
+            data[i] = Mathf.Clamp((purr + chime) * env, -0.7f, 0.7f);
         }
 
         return CreateClip(name, data);
