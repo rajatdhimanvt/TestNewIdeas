@@ -6,16 +6,24 @@ namespace GeometryBoxMaze
 {
     /// <summary>
     /// Collectible brass pin / gold token inside the Geometry Box Maze.
-    /// Gently breathes & glints until the metallic ball rolls over it.
+    /// Gently breathes & glints, plays ascending musical combo pitches on sequential pickups,
+    /// and triggers a crisp floating +PIN world popup.
     /// </summary>
     [RequireComponent(typeof(CircleCollider2D), typeof(SpriteRenderer))]
     public class GeometryMazeCoin : MonoBehaviour
     {
+        private static int comboStep;
+
         private Sprite ringSprite;
         private Action onCollected;
         private bool collected;
         private Vector3 baseScale;
         private float phaseOffset;
+
+        public static void ResetCombo()
+        {
+            comboStep = 0;
+        }
 
         public void Initialize(Sprite flashRingSprite, Action collectedCallback)
         {
@@ -46,8 +54,15 @@ namespace GeometryBoxMaze
 
             collected = true;
             enabled = false;
-            GeometryMazeAudio.PlayPinPickup();
+            int myStep = comboStep++;
+            GeometryMazeAudio.PlayPinPickup(myStep);
             GeometryMazeHaptics.TriggerLightImpact();
+            GeometryMazeWorldPopup.Show(
+                transform.position + Vector3.up * 0.25f,
+                myStep > 0 ? $"+PIN x{myStep + 1}!" : "+PIN!",
+                new Color(1f, 0.90f, 0.28f, 1f),
+                0.70f,
+                0.95f);
             onCollected?.Invoke();
             StartCoroutine(CollectRoutine());
         }
@@ -61,10 +76,10 @@ namespace GeometryBoxMaze
             {
                 GameObject flash = new GameObject("PinFlash");
                 flash.transform.SetParent(transform.parent, false);
-                flash.transform.position = transform.position;
+                flash.transform.position = new Vector3(transform.position.x, transform.position.y, -0.05f);
                 SpriteRenderer fsr = flash.AddComponent<SpriteRenderer>();
                 fsr.sprite = ringSprite;
-                fsr.color = new Color(1f, 0.90f, 0.30f, 0.75f);
+                fsr.color = new Color(1f, 0.90f, 0.30f, 0.78f);
                 fsr.sortingOrder = 9;
                 StartCoroutine(ExpandFadeFlash(flash, fsr));
             }
@@ -95,12 +110,12 @@ namespace GeometryBoxMaze
             {
                 elapsed += Time.unscaledDeltaTime;
                 float u = Mathf.Clamp01(elapsed / 0.28f);
-                float s = Mathf.Lerp(0.35f, 1.35f, u);
+                float s = Mathf.Lerp(0.35f, 1.45f, u);
                 obj.transform.localScale = new Vector3(s, s, 1f);
                 if (sr != null)
                 {
                     Color c = sr.color;
-                    c.a = Mathf.Lerp(0.75f, 0f, u);
+                    c.a = Mathf.Lerp(0.78f, 0f, u);
                     sr.color = c;
                 }
                 yield return null;

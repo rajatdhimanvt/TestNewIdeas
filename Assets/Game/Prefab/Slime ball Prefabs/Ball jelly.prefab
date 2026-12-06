@@ -118,7 +118,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.79633665, y: 1.790758}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &3217335501736804494
 SpringJoint2D:
@@ -139,7 +139,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.62094015, y: -1.6859415}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &3408436026973353609
 SpringJoint2D:
@@ -160,7 +160,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 1.7622833, y: -1.7478024}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!1 &1068941544122433293
 GameObject:
@@ -280,7 +280,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.71905917, y: 1.7386023}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &2468135178133150136
 SpringJoint2D:
@@ -301,7 +301,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 2.6609817, y: -2.363142}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &52487739075169078
 SpringJoint2D:
@@ -322,7 +322,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: -1.6627264, y: -1.8280549}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!1 &1461774926793313750
 GameObject:
@@ -442,7 +442,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.7259269, y: 1.8012011}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &5796276209723414526
 SpringJoint2D:
@@ -463,7 +463,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.78471094, y: -1.769203}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &7134502387132304678
 SpringJoint2D:
@@ -484,7 +484,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: -1.8007586, y: 1.7280955}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!1 &1738179704937864454
 GameObject:
@@ -770,7 +770,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.665587, y: 1.6688205}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &878591028999714049
 SpringJoint2D:
@@ -791,7 +791,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.5994691, y: -1.7833734}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &4317489683751561749
 SpringJoint2D:
@@ -812,7 +812,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.11094498, y: -2.4556496}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!1 &2774909386176410923
 GameObject:
@@ -932,7 +932,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.65461403, y: 1.8213542}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &1472845667089981696
 SpringJoint2D:
@@ -953,7 +953,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.7812084, y: -1.7389336}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &8677092358375788069
 SpringJoint2D:
@@ -974,7 +974,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: -0.033506904, y: 2.5171902}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!1 &3152292223643850877
 GameObject:
@@ -1191,7 +1191,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.8549224, y: 1.7421379}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &4982027029658516951
 SpringJoint2D:
@@ -1212,7 +1212,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.81571853, y: -1.7623559}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &2123839860762210331
 SpringJoint2D:
@@ -1233,7 +1233,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: -2.50721, y: -0.08083241}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!1 &5193871168013183340
 GameObject:
@@ -1353,7 +1353,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.7215379, y: 1.7645283}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &7742948500459794127
 SpringJoint2D:
@@ -1374,7 +1374,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.67087203, y: -1.7549776}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &5959563814773386920
 SpringJoint2D:
@@ -1395,7 +1395,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 1.7328043, y: 1.8000293}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!1 &5916887093757739380
 GameObject:
@@ -1516,7 +1516,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.6514382, y: 1.7622837}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &8875995711252269620
 SpringJoint2D:
@@ -1537,7 +1537,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 0.7840514, y: -1.7961708}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &2472087161244335829
 SpringJoint2D:
@@ -1558,7 +1558,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 2.4796672, y: 0.07601936}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!231 &9080727930164529326
 SpringJoint2D:
@@ -1579,7 +1579,7 @@ SpringJoint2D:
   m_ConnectedAnchor: {x: 2.4796672, y: 0.07601936}
   m_AutoConfigureDistance: 1
   m_Distance: 0.005
-  m_DampingRatio: 0.25
+  m_DampingRatio: 0.8
   m_Frequency: 6.5
 --- !u!1001 &5809977764129542993
 PrefabInstance:

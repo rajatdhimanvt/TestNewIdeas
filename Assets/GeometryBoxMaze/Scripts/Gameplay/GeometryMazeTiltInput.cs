@@ -6,9 +6,9 @@ using UnityEngine.InputSystem;
 namespace GeometryBoxMaze
 {
     /// <summary>
-    /// Reads mobile Gyroscope-fused gravity (Input.gyro.gravity / GravitySensor) with automatic
-    /// accelerometer fallback, orthonormal 3D relative-tilt math around the player's current
-    /// centered holding pose, tap-settled auto-centering, and Editor Keyboard / Drag fallback.
+    /// Reads mobile Gyroscope-fused gravity + unbiased rotation-rate lead (with automatic
+    /// accelerometer fallback), supports 3 control modes (Gyro3DFull, HandHeld45, TabletopFlat),
+    /// tap-settled auto-centering, and Editor Keyboard / Drag fallback.
     /// </summary>
     public class GeometryMazeTiltInput : MonoBehaviour
     {
@@ -49,6 +49,7 @@ namespace GeometryBoxMaze
         private Vector2 dragTilt;
         private Vector2 dragStartScreenPos;
         private bool isDraggingTilt;
+        private float gyroTwistAccumX;
         private float sensitivity = GeometryMazeRuntimeTuning.DEFAULT_SENSITIVITY;
 
         private PointerEventData cachedPointerData;
@@ -56,7 +57,11 @@ namespace GeometryBoxMaze
 
         public Vector2 CurrentTilt => filteredTilt;
         public Vector3 LastRawAcceleration { get; private set; }
+        public Vector3 LastGyroRate { get; private set; }
+        public Vector2 TiltAngleDegrees { get; private set; }
         public bool IsCalibrating => calibrationState == CalibrationState.WaitTapSettle || calibrationState == CalibrationState.SamplingSteady;
+        public GeometryMazeTiltControlMode ControlMode => GeometryMazeCosmetics.TiltMode;
+
         public float Sensitivity
         {
             get => GeometryMazeRuntimeTuning.TiltSensitivity;
@@ -72,12 +77,13 @@ namespace GeometryBoxMaze
         private void Awake()
         {
             ApplyLiveTuning();
-            RebuildNeutralBasis();
+            ApplyPresetNeutralForMode();
         }
 
         private void OnEnable()
         {
             GeometryMazeRuntimeTuning.OnTuningChanged += ApplyLiveTuning;
+            GeometryMazeCosmetics.OnCosmeticsChanged += HandleCosmeticsOrModeChanged;
             ApplyLiveTuning();
             EnsureMobileSensorsEnabled(forceToggleGyro: false);
         }
@@ -85,6 +91,30 @@ namespace GeometryBoxMaze
         private void OnDisable()
         {
             GeometryMazeRuntimeTuning.OnTuningChanged -= ApplyLiveTuning;
+            GeometryMazeCosmetics.OnCosmeticsChanged -= HandleCosmeticsOrModeChanged;
+        }
+
+        private void HandleCosmeticsOrModeChanged()
+        {
+            ApplyPresetNeutralForMode();
+            BeginAutoCenterCalibration();
+        }
+
+        private void ApplyPresetNeutralForMode()
+        {
+            if (ControlMode == GeometryMazeTiltControlMode.TabletopFlat)
+            {
+                neutralGravity = new Vector3(0f, 0f, -1f);
+            }
+            else if (ControlMode == GeometryMazeTiltControlMode.HandHeld45)
+            {
+                neutralGravity = new Vector3(0f, -0.7071f, -0.7071f).normalized;
+            }
+            else
+            {
+                neutralGravity = new Vector3(0f, -0.45f, -0.89f).normalized;
+            }
+            RebuildNeutralBasis();
         }
 
         public void ApplyLiveTuning()
@@ -181,7 +211,7 @@ namespace GeometryBoxMaze
         /// </summary>
         public void CalibrateNeutral()
         {
-            StartCalibrationWindow(tapSettleDelay: 0.07f, maxDuration: 0.35f);
+            StartCalibrationWindow(tapSettleDelay: 0.06f, maxDuration: 0.32f);
         }
 
         /// <summary>
@@ -189,7 +219,7 @@ namespace GeometryBoxMaze
         /// </summary>
         public void BeginAutoCenterCalibration()
         {
-            StartCalibrationWindow(tapSettleDelay: 0.08f, maxDuration: 0.42f);
+            StartCalibrationWindow(tapSettleDelay: 0.08f, maxDuration: 0.40f);
         }
 
         public void PrepareGameplayAutoCalibrationOnce()
@@ -203,6 +233,15 @@ namespace GeometryBoxMaze
             keyboardTilt = Vector2.zero;
             dragTilt = Vector2.zero;
             isDraggingTilt = false;
+            gyroTwistAccumX = 0f;
+
+            if (ControlMode == GeometryMazeTiltControlMode.TabletopFlat)
+            {
+                neutralGravity = new Vector3(0f, 0f, -1f);
+                RebuildNeutralBasis();
+                calibrationState = CalibrationState.Calibrated;
+                return;
+            }
 
             calibrationState = CalibrationState.WaitTapSettle;
             calibTimer = 0f;
@@ -219,11 +258,12 @@ namespace GeometryBoxMaze
             keyboardTilt = Vector2.zero;
             dragTilt = Vector2.zero;
             isDraggingTilt = false;
+            gyroTwistAccumX = 0f;
+            TiltAngleDegrees = Vector2.zero;
         }
 
         private void Update()
         {
-            // Ensure late-registered Android sensors stay enabled at 60Hz
             if ((GravitySensor.current != null && !GravitySensor.current.enabled) ||
                 (Accelerometer.current != null && !Accelerometer.current.enabled) ||
                 (SystemInfo.supportsGyroscope && !Input.gyro.enabled))
@@ -240,8 +280,11 @@ namespace GeometryBoxMaze
                 IsUsingMobileSensor = true;
                 sensorTilt = ProcessCalibrationAndComputeTilt(gravityDir, isGyroFused);
             }
+            else
+            {
+                LastGyroRate = Vector3.zero;
+            }
 
-            // Combine keyboard & touch/mouse drag fallback seamlessly
             Vector2 simKeyboard = ReadKeyboardSimulation();
             Vector2 simDrag = ReadPointerOrTouchDrag();
             Vector2 rawTilt = sensorTilt;
@@ -275,6 +318,8 @@ namespace GeometryBoxMaze
             {
                 filteredTilt = Vector2.zero;
             }
+
+            TiltAngleDegrees = filteredTilt * Mathf.Clamp(maxTiltDegrees, 8f, 55f);
         }
 
         private Vector2 ProcessCalibrationAndComputeTilt(Vector3 gravityDir, bool isGyroFused)
@@ -301,9 +346,7 @@ namespace GeometryBoxMaze
             if (calibrationState == CalibrationState.SamplingSteady)
             {
                 calibTimer += Time.unscaledDeltaTime;
-
-                // If hardware gyro is supported, give it up to 0.20s to warm up instead of locking raw accel frame 1
-                bool waitingForGyroWarmup = SystemInfo.supportsGyroscope && Input.gyro.enabled && !isGyroFused && calibTimer < 0.20f;
+                bool waitingForGyroWarmup = SystemInfo.supportsGyroscope && Input.gyro.enabled && !isGyroFused && calibTimer < 0.18f;
                 if (!waitingForGyroWarmup)
                 {
                     bool steady = IsDeviceSteadyForCalibration(gravityDir);
@@ -314,7 +357,6 @@ namespace GeometryBoxMaze
                     }
                     else if (calibSampleCount > 0)
                     {
-                        // User is still shifting phone toward resting center pose; restart window on new pose
                         calibSum = gravityDir;
                         calibSampleCount = 1;
                     }
@@ -359,9 +401,9 @@ namespace GeometryBoxMaze
 
         private bool TryReadGravityDirection(out Vector3 gravityDir, out bool isGyroFused)
         {
-            // 1. Hardware Gyroscope-fused gravity (instant slight-tilt response, zero hand-shake spikes)
             if (SystemInfo.supportsGyroscope && Input.gyro.enabled)
             {
+                LastGyroRate = Input.gyro.rotationRateUnbiased;
                 Vector3 gyroGrav = Input.gyro.gravity;
                 if (gyroGrav.sqrMagnitude > 0.25f)
                 {
@@ -370,8 +412,15 @@ namespace GeometryBoxMaze
                     return true;
                 }
             }
+            else if (UnityEngine.InputSystem.Gyroscope.current != null && UnityEngine.InputSystem.Gyroscope.current.enabled)
+            {
+                LastGyroRate = UnityEngine.InputSystem.Gyroscope.current.angularVelocity.ReadValue();
+            }
+            else
+            {
+                LastGyroRate = Vector3.zero;
+            }
 
-            // 2. New Input System GravitySensor (already in G via AndroidCompensateDirectionProcessor)
             if (GravitySensor.current != null && GravitySensor.current.enabled)
             {
                 Vector3 g = GravitySensor.current.gravity.ReadValue();
@@ -383,7 +432,6 @@ namespace GeometryBoxMaze
                 }
             }
 
-            // 3. Legacy Input.acceleration fallback (for devices without hardware gyro)
             if (SystemInfo.supportsAccelerometer || Application.isMobilePlatform)
             {
                 Vector3 legacy = Input.acceleration;
@@ -395,7 +443,6 @@ namespace GeometryBoxMaze
                 }
             }
 
-            // 4. New Input System Accelerometer fallback
             if (Accelerometer.current != null && Accelerometer.current.enabled)
             {
                 Vector3 a = Accelerometer.current.acceleration.ReadValue();
@@ -434,7 +481,6 @@ namespace GeometryBoxMaze
                 : new Vector3(0f, -0.45f, -0.89f).normalized;
             neutralGravity = n;
 
-            // Project screen-right orthogonal to calibrated neutral gravity so center is exact (0, 0)
             Vector3 rightProj = Vector3.right - Vector3.Dot(Vector3.right, n) * n;
             if (rightProj.sqrMagnitude < 0.04f)
             {
@@ -452,6 +498,36 @@ namespace GeometryBoxMaze
 
             float angleXDeg = Mathf.Atan2(gRight, gNeutral) * Mathf.Rad2Deg;
             float angleYDeg = Mathf.Atan2(gUp, gNeutral) * Mathf.Rad2Deg;
+
+            // In Gyro3DFull mode, add steering-wheel twist + gyro rotation-rate predictive lead
+            // so turning the phone around Z OR quick wrist tilts rotate the ball immediately without gravity lag.
+            if (ControlMode == GeometryMazeTiltControlMode.Gyro3DFull && LastGyroRate.sqrMagnitude > 0.0001f)
+            {
+                float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+
+                // When holding phone upright or semi-upright, Z twist feels like steering wheel;
+                // when flat, gravity X already shrinks near steep pitch, so Z twist seamlessly boosts steering X!
+                float zSpinDegPerSec = -LastGyroRate.z * Mathf.Rad2Deg;
+                float flatWeight = Mathf.Abs(neutralGravity.z); // higher when flat, still active when angled
+                if (Mathf.Abs(zSpinDegPerSec) > 3.5f)
+                {
+                    gyroTwistAccumX = Mathf.Clamp(gyroTwistAccumX + zSpinDegPerSec * dt * Mathf.Lerp(0.45f, 0.90f, flatWeight), -18f, 18f);
+                }
+                else
+                {
+                    gyroTwistAccumX = Mathf.MoveTowards(gyroTwistAccumX, 0f, dt * 16f);
+                }
+
+                // Short predictive angular velocity lead (makes micro wrist turns snappy)
+                float leadX = -LastGyroRate.y * Mathf.Rad2Deg * 0.028f;
+                float leadY = -LastGyroRate.x * Mathf.Rad2Deg * 0.028f;
+                angleXDeg += gyroTwistAccumX + leadX;
+                angleYDeg += leadY;
+            }
+            else
+            {
+                gyroTwistAccumX = 0f;
+            }
 
             float maxDeg = Mathf.Clamp(maxTiltDegrees, 8f, 65f);
             return Vector2.ClampMagnitude(new Vector2(angleXDeg / maxDeg, angleYDeg / maxDeg), 1.65f);
@@ -480,7 +556,6 @@ namespace GeometryBoxMaze
 
         private Vector2 ReadPointerOrTouchDrag()
         {
-            // Touchscreen drag fallback works even on Android emulators / sensor-less phones
             if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
             {
                 var touch = Touchscreen.current.primaryTouch;

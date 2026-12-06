@@ -26,6 +26,15 @@ namespace GeometryBoxMaze
         private AudioClip speedBoostClip;
         private AudioClip pendulumClangClip;
         private AudioClip rollingLoopClip;
+        private AudioClip chalkBreakClip;
+        private AudioClip portalWarpClip;
+        private AudioClip hopClip;
+        private AudioClip brakeClip;
+        private AudioClip slingshotClip;
+        private AudioClip closeCallClip;
+        private AudioClip holeDangerTickClip;
+
+        private static readonly float[] PinPentatonicPitch = { 1.0f, 1.122f, 1.260f, 1.498f, 1.682f, 2.0f };
 
         public static bool IsMuted
         {
@@ -62,6 +71,13 @@ namespace GeometryBoxMaze
             speedBoostClip = BuildToneClip("GbmSpeedBoost", 0.16f, 340f, 860f, 0.30f, true);
             pendulumClangClip = BuildToneClip("GbmPendulumClang", 0.14f, 880f, 610f, 0.32f, false);
             rollingLoopClip = BuildRollingLoopClip("GbmRollLoop", 1.2f);
+            chalkBreakClip = BuildToneClip("GbmChalkBreak", 0.11f, 920f, 210f, 0.42f, false);
+            portalWarpClip = BuildArpeggioClip("GbmPortalWarp", new[] { 440f, 659.25f, 987.77f, 1318.5f }, 0.045f, 0.30f);
+            hopClip = BuildToneClip("GbmHop", 0.12f, 260f, 620f, 0.34f, true);
+            brakeClip = BuildToneClip("GbmBrake", 0.09f, 190f, 135f, 0.28f, true);
+            slingshotClip = BuildToneClip("GbmSlingshot", 0.16f, 180f, 520f, 0.38f, false);
+            closeCallClip = BuildArpeggioClip("GbmCloseCall", new[] { 783.99f, 1046.5f }, 0.055f, 0.32f);
+            holeDangerTickClip = BuildToneClip("GbmDangerTick", 0.04f, 210f, 150f, 0.18f, true);
             rollLoopSource.clip = rollingLoopClip;
         }
 
@@ -151,10 +167,11 @@ namespace GeometryBoxMaze
             instance.sfxSource.PlayOneShot(instance.calibrateClip, 0.75f);
         }
 
-        public static void PlayPinPickup()
+        public static void PlayPinPickup(int comboIndex = 0)
         {
             if (instance == null || IsMuted || instance.pinClip == null) return;
-            instance.sfxSource.pitch = 1f;
+            int idx = Mathf.Clamp(comboIndex, 0, PinPentatonicPitch.Length - 1);
+            instance.sfxSource.pitch = PinPentatonicPitch[idx];
             instance.sfxSource.PlayOneShot(instance.pinClip, 0.8f);
         }
 
@@ -184,6 +201,55 @@ namespace GeometryBoxMaze
             if (instance == null || IsMuted || instance.pendulumClangClip == null) return;
             instance.sfxSource.pitch = Random.Range(0.95f, 1.08f);
             instance.sfxSource.PlayOneShot(instance.pendulumClangClip, 0.72f);
+        }
+
+        public static void PlayChalkBreak()
+        {
+            if (instance == null || IsMuted || instance.chalkBreakClip == null) return;
+            instance.sfxSource.pitch = Random.Range(0.92f, 1.12f);
+            instance.sfxSource.PlayOneShot(instance.chalkBreakClip, 0.82f);
+        }
+
+        public static void PlayPortalWarp()
+        {
+            if (instance == null || IsMuted || instance.portalWarpClip == null) return;
+            instance.sfxSource.pitch = 1f;
+            instance.sfxSource.PlayOneShot(instance.portalWarpClip, 0.75f);
+        }
+
+        public static void PlayHop()
+        {
+            if (instance == null || IsMuted || instance.hopClip == null) return;
+            instance.sfxSource.pitch = 1f;
+            instance.sfxSource.PlayOneShot(instance.hopClip, 0.72f);
+        }
+
+        public static void PlayBrakeEngage()
+        {
+            if (instance == null || IsMuted || instance.brakeClip == null) return;
+            instance.sfxSource.pitch = 1f;
+            instance.sfxSource.PlayOneShot(instance.brakeClip, 0.62f);
+        }
+
+        public static void PlaySlingshotTwang()
+        {
+            if (instance == null || IsMuted || instance.slingshotClip == null) return;
+            instance.sfxSource.pitch = Random.Range(0.94f, 1.08f);
+            instance.sfxSource.PlayOneShot(instance.slingshotClip, 0.78f);
+        }
+
+        public static void PlayCloseCall()
+        {
+            if (instance == null || IsMuted || instance.closeCallClip == null) return;
+            instance.sfxSource.pitch = 1f;
+            instance.sfxSource.PlayOneShot(instance.closeCallClip, 0.72f);
+        }
+
+        public static void PlayHoleDangerTick()
+        {
+            if (instance == null || IsMuted || instance.holeDangerTickClip == null) return;
+            instance.sfxSource.pitch = 1f;
+            instance.sfxSource.PlayOneShot(instance.holeDangerTickClip, 0.55f);
         }
 
         private static AudioClip BuildToneClip(string name, float duration, float startFreq, float endFreq, float gain, bool sineOnly)

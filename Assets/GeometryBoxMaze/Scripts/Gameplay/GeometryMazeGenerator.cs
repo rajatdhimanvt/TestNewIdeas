@@ -32,6 +32,11 @@ namespace GeometryBoxMaze
             public bool includeSpeedStrip;
             public bool includeStickyStrip;
             public bool includeSecondBall;
+            public bool includePortalPair;
+            public bool includeBreakableWall;
+            public bool includeRotatingBridge;
+            public bool includeOneWayGate;
+            public bool includeSlingshot;
             public float threeStarTime;
             public float twoStarTime;
             public float timeTrialLimit;
@@ -80,6 +85,11 @@ namespace GeometryBoxMaze
             asset.magnets = new List<MazeMagnetDefinition>();
             asset.pendulums = new List<MazePendulumDefinition>();
             asset.surfaceZones = new List<MazeSurfaceZoneDefinition>();
+            asset.portalPairs = new List<MazePortalPairDefinition>();
+            asset.breakableWalls = new List<MazeBreakableWallDefinition>();
+            asset.rotatingBridges = new List<MazeRotatingBridgeDefinition>();
+            asset.oneWayGates = new List<MazeOneWayGateDefinition>();
+            asset.slingshots = new List<MazeSlingshotDefinition>();
             asset.hasSecondBall = cfg.includeSecondBall;
 
             System.Random rng = new System.Random(cfg.seed);
@@ -409,6 +419,98 @@ namespace GeometryBoxMaze
 
                     reservedCells.Add(kv.Key);
                     asset.magnets.Add(new MazeMagnetDefinition(pos, radius: Mathf.Clamp(cellW * 1.65f, 1.75f, 2.25f), pullStrength: 15.5f));
+                    break;
+                }
+            }
+
+            // 14. Optional Ink-Drop Portal Pair (bonus fast-travel shortcut between early and upper maze)
+            if (cfg.includePortalPair)
+            {
+                Vector2Int earlyCell = new Vector2Int(-1, -1);
+                Vector2Int lateCell = new Vector2Int(-1, -1);
+                foreach (var kv in distMap)
+                {
+                    if (reservedCells.Contains(kv.Key)) continue;
+                    if (earlyCell.x < 0 && kv.Value >= 2 && kv.Value <= 5) earlyCell = kv.Key;
+                    else if (kv.Value >= 7) lateCell = kv.Key;
+                }
+                if (earlyCell.x >= 0 && lateCell.x >= 0 && earlyCell != lateCell)
+                {
+                    reservedCells.Add(earlyCell);
+                    reservedCells.Add(lateCell);
+                    asset.portalPairs.Add(new MazePortalPairDefinition(
+                        CellCenter(earlyCell, cols, rows, traySize),
+                        CellCenter(lateCell, cols, rows, traySize),
+                        radius: Mathf.Clamp(Mathf.Min(cellW, cellH) * 0.28f, 0.25f, 0.36f)));
+                }
+            }
+
+            // 15. Optional Breakable Chalk Wall guarding a bonus dead-end pin entrance
+            if (cfg.includeBreakableWall)
+            {
+                List<Vector2Int> deadEnds = CollectDeadEnds(cols, rows, vWalls, hWalls, reservedCells);
+                if (deadEnds.Count > 0)
+                {
+                    Vector2Int bCell = deadEnds[rng.Next(deadEnds.Count)];
+                    Vector2 openDir = FindSingleOpenExitDirection(bCell, cols, rows, vWalls, hWalls);
+                    if (openDir.sqrMagnitude > 0.5f)
+                    {
+                        reservedCells.Add(bCell);
+                        Vector2 bCenter = CellCenter(bCell, cols, rows, traySize);
+                        Vector2 wallPos = bCenter + openDir * ((Mathf.Abs(openDir.x) > 0.5f ? cellW : cellH) * 0.5f);
+                        bool verticalSeam = Mathf.Abs(openDir.x) > 0.5f;
+                        Vector2 wallSize = verticalSeam
+                            ? new Vector2(wallThick * 1.15f, cellH * 0.86f)
+                            : new Vector2(cellW * 0.86f, wallThick * 1.15f);
+                        asset.breakableWalls.Add(new MazeBreakableWallDefinition(wallPos, wallSize, 0f, 4.6f));
+                        asset.bonusPins.Add(bCenter);
+                    }
+                }
+            }
+
+            // 16. Optional One-Way Set-Square Valve aligned cleanly along BFS parent->child direction toward goal
+            if (cfg.includeOneWayGate && parents.TryGetValue(goalCell, out Vector2Int gParent) && parents.TryGetValue(gParent, out Vector2Int gGrandParent))
+            {
+                Vector2 dir = (CellCenter(gParent, cols, rows, traySize) - CellCenter(gGrandParent, cols, rows, traySize));
+                if (dir.sqrMagnitude > 0.01f)
+                {
+                    float angDeg = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+                    Vector2 mid = (CellCenter(gGrandParent, cols, rows, traySize) + CellCenter(gParent, cols, rows, traySize)) * 0.5f;
+                    float span = Mathf.Min(cellW, cellH) * 0.72f;
+                    asset.oneWayGates.Add(new MazeOneWayGateDefinition(mid, new Vector2(span * 0.65f, span * 0.82f), angDeg));
+                }
+            }
+
+            // 17. Optional Rotating Protractor Bridge in a spacious junction
+            if (cfg.includeRotatingBridge)
+            {
+                foreach (var kv in distMap)
+                {
+                    if (reservedCells.Contains(kv.Key) || kv.Value < 3) continue;
+                    if (CountOpenNeighbors(kv.Key, cols, rows, vWalls, hWalls) >= 3)
+                    {
+                        reservedCells.Add(kv.Key);
+                        asset.rotatingBridges.Add(new MazeRotatingBridgeDefinition(
+                            CellCenter(kv.Key, cols, rows, traySize),
+                            new Vector2(Mathf.Min(cellW, cellH) * 1.12f, wallThick * 1.15f),
+                            90f,
+                            2.5f,
+                            0f));
+                        break;
+                    }
+                }
+            }
+
+            // 18. Optional Rubber-Band Slingshot across an open junction cell
+            if (cfg.includeSlingshot)
+            {
+                foreach (var kv in distMap)
+                {
+                    if (reservedCells.Contains(kv.Key) || kv.Value < 2) continue;
+                    Vector2 c = CellCenter(kv.Key, cols, rows, traySize);
+                    float half = Mathf.Min(cellW, cellH) * 0.36f;
+                    reservedCells.Add(kv.Key);
+                    asset.slingshots.Add(new MazeSlingshotDefinition(c + new Vector2(-half, 0f), c + new Vector2(half, 0f), 11.2f));
                     break;
                 }
             }

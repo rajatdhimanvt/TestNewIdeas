@@ -57,6 +57,17 @@ namespace GeometryBoxMaze
         [SerializeField] private Button adShieldBtn;
         [SerializeField] private Button adCoinsBtn;
 
+        [SerializeField] private GameObject shopModalRoot;
+        [SerializeField] private Transform shopCard;
+        [SerializeField] private Button shopCloseBtn;
+        [SerializeField] private TMP_Text shopCoinsText;
+        [SerializeField] private TMP_Text shopStatusText;
+        private readonly Button[] skinButtons = new Button[6];
+        private readonly TMP_Text[] skinButtonLabels = new TMP_Text[6];
+        private readonly Button[] themeButtons = new Button[4];
+        private readonly TMP_Text[] themeButtonLabels = new TMP_Text[4];
+        private Action<string> onToastMessage;
+
         private bool isSpinning;
         private Action onStateChanged;
 
@@ -72,6 +83,8 @@ namespace GeometryBoxMaze
             if (oldSpin != null) DestroyImmediate(oldSpin.gameObject);
             Transform oldShield = canvasRoot.Find("ShieldModalOverlay");
             if (oldShield != null) DestroyImmediate(oldShield.gameObject);
+            Transform oldShop = canvasRoot.Find("CosmeticsShopOverlay");
+            if (oldShop != null) DestroyImmediate(oldShop.gameObject);
 
             Sprite wheel = spinWheelSprite != null ? spinWheelSprite : GeometryMazeRuntimeSprites.GetSpinWheelSprite();
             Sprite pointer = pointerSprite != null ? pointerSprite : GeometryMazeRuntimeSprites.GetWheelPointerSprite();
@@ -79,6 +92,7 @@ namespace GeometryBoxMaze
 
             BuildSpinnerModal(canvasRoot, cardSprite, pill, wheel, pointer, font);
             BuildShieldModal(canvasRoot, cardSprite, pill, font);
+            BuildShopModal(canvasRoot, cardSprite, pill, font);
         }
 
         public void Initialize(
@@ -88,9 +102,11 @@ namespace GeometryBoxMaze
             Sprite spinWheelSprite,
             Sprite pointerSprite,
             TMP_FontAsset font,
-            Action stateChangedCallback)
+            Action stateChangedCallback,
+            Action<string> toastCallback = null)
         {
             onStateChanged = stateChangedCallback;
+            onToastMessage = toastCallback;
             Sprite wheel = spinWheelSprite != null ? spinWheelSprite : GeometryMazeRuntimeSprites.GetSpinWheelSprite();
             Sprite pointer = pointerSprite != null ? pointerSprite : GeometryMazeRuntimeSprites.GetWheelPointerSprite();
             Sprite pill = pillSprite != null ? pillSprite : GeometryMazeRuntimeSprites.GetPillSprite();
@@ -115,6 +131,16 @@ namespace GeometryBoxMaze
                 BuildShieldModal(canvasRoot, cardSprite, pill, font);
             }
 
+            if (shopModalRoot == null && canvasRoot != null)
+            {
+                Transform existing = canvasRoot.Find("CosmeticsShopOverlay");
+                if (existing != null) shopModalRoot = existing.gameObject;
+            }
+            if (shopModalRoot == null)
+            {
+                BuildShopModal(canvasRoot, cardSprite, pill, font);
+            }
+
             BindModalCallbacks();
         }
 
@@ -137,10 +163,20 @@ namespace GeometryBoxMaze
             GeometryMazeUIKit.PopOpenCard(shieldCard);
         }
 
+        public void OpenCosmeticsShop()
+        {
+            if (shopModalRoot == null) return;
+            RefreshShopModal();
+            shopModalRoot.SetActive(true);
+            shopModalRoot.transform.SetAsLastSibling();
+            GeometryMazeUIKit.PopOpenCard(shopCard);
+        }
+
         public void CloseAll()
         {
             if (spinnerModalRoot != null) spinnerModalRoot.SetActive(false);
             if (shieldModalRoot != null) shieldModalRoot.SetActive(false);
+            if (shopModalRoot != null) shopModalRoot.SetActive(false);
         }
 
         private void BuildSpinnerModal(Transform canvasRoot, Sprite cardSprite, Sprite pillSprite, Sprite wheelSprite, Sprite pointerSprite, TMP_FontAsset font)
@@ -213,6 +249,69 @@ namespace GeometryBoxMaze
             shieldModalRoot.SetActive(false);
         }
 
+        private void BuildShopModal(Transform canvasRoot, Sprite cardSprite, Sprite pillSprite, TMP_FontAsset font)
+        {
+            shopModalRoot = GeometryMazeUIKit.CreateFullScreenPanel(canvasRoot, "CosmeticsShopOverlay");
+            GeometryMazeUIKit.EnsureSubCanvas(shopModalRoot, needsRaycaster: true);
+            Image dim = shopModalRoot.AddComponent<Image>();
+            dim.color = new Color(0.06f, 0.09f, 0.16f, 0.65f);
+
+            GameObject card = GeometryMazeUIKit.CreateCard(shopModalRoot.transform, "ShopCard", Vector2.zero, new Vector2(920f, 1220f), cardSprite, GeometryMazeUIKit.PaperIvory, raycastTarget: true);
+            shopCard = card.transform;
+
+            GeometryMazeUIKit.CreateText(card.transform, "Title", "WORKSHOP • SKINS & BOXES", new Vector2(-42f, 540f), new Vector2(720f, 62f), 36f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Left, font);
+            shopCloseBtn = GeometryMazeUIKit.CreateButton(card.transform, "CloseBtn", "X", new Vector2(390f, 540f), new Vector2(72f, 72f), pillSprite, GeometryMazeUIKit.CoralSpin, Color.white, 32f, font, out _);
+
+            GameObject coinsPill = GeometryMazeUIKit.CreateCard(card.transform, "ShopCoinsPill", new Vector2(-210f, 466f), new Vector2(360f, 54f), pillSprite, new Color(0.86f, 0.96f, 0.89f, 1f), false);
+            shopCoinsText = GeometryMazeUIKit.CreateText(coinsPill.transform, "Txt", "COINS: 100", Vector2.zero, new Vector2(320f, 44f), 25f, new Color(0.08f, 0.34f, 0.20f, 1f), TextAlignmentOptions.Center, font);
+            shopStatusText = GeometryMazeUIKit.CreateText(card.transform, "StatusTxt", "Customize your Marble & Geometry Tray!", new Vector2(180f, 466f), new Vector2(450f, 48f), 22f, GeometryMazeUIKit.InkMuted, TextAlignmentOptions.Right, font);
+
+            GeometryMazeUIKit.CreateText(card.transform, "MarbleHeader", "MARBLE SKINS (3D ROLL SHADER & TRAIL)", new Vector2(0f, 404f), new Vector2(820f, 38f), 23f, GeometryMazeUIKit.SkyAccent, TextAlignmentOptions.Left, font);
+
+            Sprite circle = GeometryMazeRuntimeSprites.GetDottedRingSprite();
+            for (int i = 0; i < GeometryMazeCosmetics.MarbleSkins.Length && i < 6; i++)
+            {
+                var skin = GeometryMazeCosmetics.MarbleSkins[i];
+                int col = i % 2;
+                int row = i / 2;
+                float px = col == 0 ? -212f : 212f;
+                float py = 310f - row * 142f;
+
+                GameObject tile = GeometryMazeUIKit.CreateCard(card.transform, $"SkinTile_{i}", new Vector2(px, py), new Vector2(404f, 124f), pillSprite, GeometryMazeUIKit.PaperChip, false);
+                GeometryMazeUIKit.CreateImage(tile.transform, "SwatchBase", new Vector2(-148f, 0f), new Vector2(64f, 64f), null, skin.baseColor, false, false);
+                GeometryMazeUIKit.CreateImage(tile.transform, "SwatchAcc", new Vector2(-148f, 0f), new Vector2(32f, 32f), circle, skin.accentColor, true, false);
+                GeometryMazeUIKit.CreateText(tile.transform, "Name", skin.displayName, new Vector2(-8f, 26f), new Vector2(210f, 34f), 21f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Left, font);
+
+                Button btn = GeometryMazeUIKit.CreateButton(tile.transform, "ActionBtn", "EQUIP", new Vector2(72f, -24f), new Vector2(198f, 52f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 20f, font, out TMP_Text lbl);
+                skinButtons[i] = btn;
+                skinButtonLabels[i] = lbl;
+            }
+
+            GeometryMazeUIKit.CreateText(card.transform, "ThemeHeader", "GEOMETRY BOX TRAY THEMES", new Vector2(0f, -92f), new Vector2(820f, 38f), 23f, GeometryMazeUIKit.AmberSwitch, TextAlignmentOptions.Left, font);
+
+            for (int i = 0; i < GeometryMazeCosmetics.BoxThemes.Length && i < 4; i++)
+            {
+                var theme = GeometryMazeCosmetics.BoxThemes[i];
+                int col = i % 2;
+                int row = i / 2;
+                float px = col == 0 ? -212f : 212f;
+                float py = -194f - row * 148f;
+
+                GameObject tile = GeometryMazeUIKit.CreateCard(card.transform, $"ThemeTile_{i}", new Vector2(px, py), new Vector2(404f, 128f), pillSprite, GeometryMazeUIKit.PaperChip, false);
+                Color previewTray = theme.id == "classic_camlin" ? new Color(0.79f, 0.91f, 0.98f, 1f) : theme.trayTint;
+                Color previewFrame = theme.id == "classic_camlin" ? new Color(0.18f, 0.47f, 0.76f, 1f) : theme.frameTint;
+                GeometryMazeUIKit.CreateImage(tile.transform, "FrameSwatch", new Vector2(-148f, 0f), new Vector2(68f, 68f), null, previewFrame, false, false);
+                GeometryMazeUIKit.CreateImage(tile.transform, "TraySwatch", new Vector2(-148f, 0f), new Vector2(42f, 42f), null, previewTray, false, false);
+                GeometryMazeUIKit.CreateText(tile.transform, "Name", theme.displayName, new Vector2(-8f, 28f), new Vector2(210f, 36f), 20f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Left, font);
+
+                Button btn = GeometryMazeUIKit.CreateButton(tile.transform, "ActionBtn", "EQUIP", new Vector2(72f, -24f), new Vector2(198f, 52f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 20f, font, out TMP_Text lbl);
+                themeButtons[i] = btn;
+                themeButtonLabels[i] = lbl;
+            }
+
+            shopModalRoot.SetActive(false);
+        }
+
         private void BindModalCallbacks()
         {
             if (spinnerCloseBtn != null)
@@ -283,6 +382,108 @@ namespace GeometryBoxMaze
                         onStateChanged?.Invoke();
                     });
                 });
+            }
+
+            if (shopCloseBtn != null)
+            {
+                shopCloseBtn.onClick.RemoveAllListeners();
+                shopCloseBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); shopModalRoot.SetActive(false); });
+            }
+
+            for (int i = 0; i < skinButtons.Length && i < GeometryMazeCosmetics.MarbleSkins.Length; i++)
+            {
+                int idx = i;
+                if (skinButtons[idx] == null) continue;
+                skinButtons[idx].onClick.RemoveAllListeners();
+                skinButtons[idx].onClick.AddListener(() =>
+                {
+                    GeometryMazeAudio.PlayClick();
+                    if (GeometryMazeCosmetics.TryBuyOrEquipSkin(idx, out string msg))
+                    {
+                        GeometryMazeAudio.PlayGoalWin();
+                        if (shopStatusText != null) shopStatusText.text = msg;
+                        onToastMessage?.Invoke(msg);
+                    }
+                    else if (shopStatusText != null)
+                    {
+                        shopStatusText.text = msg;
+                    }
+                    RefreshShopModal();
+                    onStateChanged?.Invoke();
+                });
+            }
+
+            for (int i = 0; i < themeButtons.Length && i < GeometryMazeCosmetics.BoxThemes.Length; i++)
+            {
+                int idx = i;
+                if (themeButtons[idx] == null) continue;
+                themeButtons[idx].onClick.RemoveAllListeners();
+                themeButtons[idx].onClick.AddListener(() =>
+                {
+                    GeometryMazeAudio.PlayClick();
+                    if (GeometryMazeCosmetics.TryBuyOrEquipTheme(idx, out string msg))
+                    {
+                        GeometryMazeAudio.PlayGoalWin();
+                        if (shopStatusText != null) shopStatusText.text = msg;
+                        onToastMessage?.Invoke(msg);
+                    }
+                    else if (shopStatusText != null)
+                    {
+                        shopStatusText.text = msg;
+                    }
+                    RefreshShopModal();
+                    onStateChanged?.Invoke();
+                });
+            }
+        }
+
+        private void RefreshShopModal()
+        {
+            if (shopCoinsText != null)
+            {
+                shopCoinsText.text = $"COINS: {GeometryMazeProgress.Coins:N0}";
+            }
+
+            string equippedSkin = GeometryMazeCosmetics.EquippedSkinId;
+            for (int i = 0; i < skinButtons.Length && i < GeometryMazeCosmetics.MarbleSkins.Length; i++)
+            {
+                if (skinButtons[i] == null) continue;
+                var skin = GeometryMazeCosmetics.MarbleSkins[i];
+                bool unlocked = GeometryMazeCosmetics.IsSkinUnlocked(i);
+                bool equipped = unlocked && skin.id == equippedSkin;
+
+                Image bg = skinButtons[i].GetComponent<Image>();
+                if (bg != null)
+                {
+                    bg.color = equipped
+                        ? GeometryMazeUIKit.EmeraldPlay
+                        : (unlocked ? GeometryMazeUIKit.SkyAccent : GeometryMazeUIKit.AmberSwitch);
+                }
+                if (skinButtonLabels[i] != null)
+                {
+                    skinButtonLabels[i].text = equipped ? "EQUIPPED" : (unlocked ? "EQUIP" : $"{skin.price} COINS");
+                }
+            }
+
+            string equippedTheme = GeometryMazeCosmetics.EquippedThemeId;
+            for (int i = 0; i < themeButtons.Length && i < GeometryMazeCosmetics.BoxThemes.Length; i++)
+            {
+                if (themeButtons[i] == null) continue;
+                var theme = GeometryMazeCosmetics.BoxThemes[i];
+                bool unlocked = GeometryMazeCosmetics.IsThemeUnlocked(i);
+                bool equipped = unlocked && theme.id == equippedTheme;
+
+                Image bg = themeButtons[i].GetComponent<Image>();
+                if (bg != null)
+                {
+                    bg.color = equipped
+                        ? GeometryMazeUIKit.EmeraldPlay
+                        : (unlocked ? GeometryMazeUIKit.SkyAccent : GeometryMazeUIKit.AmberSwitch);
+                }
+                if (themeButtonLabels[i] != null)
+                {
+                    themeButtonLabels[i].text = equipped ? "EQUIPPED" : (unlocked ? "EQUIP" : $"{theme.price} COINS");
+                }
             }
         }
 

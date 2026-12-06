@@ -2,6 +2,7 @@ using System.Collections;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace GeometryBoxMaze
@@ -123,6 +124,17 @@ namespace GeometryBoxMaze
         [SerializeField] private Button goReviveAdBtn;
         [SerializeField] private TMP_Text goMenuLabel;
 
+        // Interactive Power & Control Mode UI widgets
+        private Button hudBrakeButton;
+        private Image hudBrakeBg;
+        private TMP_Text hudBrakeLabel;
+        private Button hudHopButton;
+        private Image hudHopBg;
+        private TMP_Text hudHopLabel;
+        private Button pauseTiltModeButton;
+        private TMP_Text pauseTiltModeLabel;
+        private bool hudPowerHooksWired;
+
 #if UNITY_EDITOR
         public void BuildSceneUIPreBaked(GeometryMazeLevelCatalog catalog, TMP_FontAsset sharedFont, Sprite circleSpr, GeometryMazeMapConfig mapConfig = null)
         {
@@ -209,6 +221,7 @@ namespace GeometryBoxMaze
 
             TMP_FontAsset sharedFont = hudLevelTitleText != null ? hudLevelTitleText.font : TMP_Settings.defaultFontAsset;
             Sprite circleSpr = spiritLevelBubble != null ? spiritLevelBubble.GetComponent<Image>()?.sprite : null;
+            GeometryMazeWorldPopup.SetFont(sharedFont);
 
             BuildZigzagMapAndModals(sharedFont, circleSpr);
             RestyleGameplayHud(sharedFont, circleSpr);
@@ -287,7 +300,8 @@ namespace GeometryBoxMaze
                 spinWheelSprite,
                 wheelPointerSprite,
                 sharedFont,
-                () => zigzagMapView?.RefreshStatsLabels());
+                () => zigzagMapView?.RefreshStatsLabels(),
+                ShowBannerToast);
 
             if (zigzagMapView == null)
             {
@@ -302,7 +316,10 @@ namespace GeometryBoxMaze
                 onOpenShields: () => modals?.OpenShieldShop(),
                 onOpenSettings: () => manager?.OpenSettingsFromMap(),
                 onWatchAdCoins: () => manager?.WatchAdForFreeCoins(),
-                onShowToast: ShowBannerToast);
+                onShowToast: ShowBannerToast,
+                onOpenShop: () => modals?.OpenCosmeticsShop(),
+                onStartDaily: () => manager?.StartDailyChallenge(),
+                onStartEndless: () => manager?.StartEndlessStreak(1));
         }
 
         private void BuildGlobalToastPill(TMP_FontAsset sharedFont)
@@ -435,6 +452,39 @@ namespace GeometryBoxMaze
                     }
                 }
 
+                // One-Thumb Active Powers Row cleanly floating above BottomHUDBar buttons (keeps TuneButton row intact!)
+                hudBrakeButton = botBar.Find("HudBrakeBtn")?.GetComponent<Button>();
+                if (hudBrakeButton == null)
+                {
+                    hudBrakeButton = GeometryMazeUIKit.CreateButton(botBar, "HudBrakeBtn", "HOLD BRAKE (100%)", new Vector2(-232f, 82f), new Vector2(404f, 60f), pillSprite, new Color(0.14f, 0.56f, 0.88f, 0.96f), Color.white, 21f, font, out hudBrakeLabel);
+                }
+                else
+                {
+                    SetAnchorPos(hudBrakeButton.transform, new Vector2(-232f, 82f), new Vector2(404f, 60f));
+                    hudBrakeLabel = hudBrakeButton.GetComponentInChildren<TMP_Text>(true);
+                }
+                hudBrakeBg = hudBrakeButton.GetComponent<Image>();
+
+                hudHopButton = botBar.Find("HudHopBtn")?.GetComponent<Button>();
+                if (hudHopButton == null)
+                {
+                    hudHopButton = GeometryMazeUIKit.CreateButton(botBar, "HudHopBtn", "HOP READY", new Vector2(232f, 82f), new Vector2(404f, 60f), pillSprite, new Color(0.56f, 0.34f, 0.92f, 0.96f), Color.white, 21f, font, out hudHopLabel);
+                }
+                else
+                {
+                    SetAnchorPos(hudHopButton.transform, new Vector2(232f, 82f), new Vector2(404f, 60f));
+                    hudHopLabel = hudHopButton.GetComponentInChildren<TMP_Text>(true);
+                }
+                hudHopBg = hudHopButton.GetComponent<Image>();
+
+                if (!hudPowerHooksWired)
+                {
+                    hudPowerHooksWired = true;
+                    WireBrakeHoldTrigger(hudBrakeButton);
+                    hudHopButton.onClick.RemoveAllListeners();
+                    hudHopButton.onClick.AddListener(() => manager?.TriggerHop());
+                }
+
                 if (hudControlsHintText != null)
                 {
                     hudControlsHintText.color = new Color(1f, 0.98f, 0.92f, 0.85f);
@@ -475,12 +525,15 @@ namespace GeometryBoxMaze
                 Transform win = pausePanel.transform.Find("PauseWindow");
                 if (win != null)
                 {
+                    RectTransform pwRt = win.GetComponent<RectTransform>();
+                    pwRt.sizeDelta = new Vector2(840f, 1180f);
                     Image bg = win.GetComponent<Image>();
                     if (bg != null) bg.color = GeometryMazeUIKit.PaperIvory;
 
                     Transform titleTf = win.Find("Title");
                     if (titleTf != null)
                     {
+                        SetAnchorPos(titleTf, new Vector2(0f, 478f));
                         pauseTitleText = titleTf.GetComponent<TMP_Text>();
                         if (pauseTitleText != null) pauseTitleText.color = GeometryMazeUIKit.InkDark;
                     }
@@ -488,13 +541,39 @@ namespace GeometryBoxMaze
                     Transform sensBox = win.Find("PauseSensitivityRow");
                     if (sensBox != null)
                     {
+                        SetAnchorPos(sensBox, new Vector2(0f, 344f));
                         Image sBg = sensBox.GetComponent<Image>();
                         if (sBg != null) sBg.color = GeometryMazeUIKit.PaperChip;
                     }
 
-                    if (pauseResumeButton != null) pauseResumeLabel = pauseResumeButton.GetComponentInChildren<TMP_Text>(true);
+                    pauseTiltModeButton = win.Find("TiltModeBtn")?.GetComponent<Button>();
+                    if (pauseTiltModeButton == null)
+                    {
+                        pauseTiltModeButton = GeometryMazeUIKit.CreateButton(win, "TiltModeBtn", "CONTROL: GYRO 3D ROTATE", new Vector2(0f, 224f), new Vector2(680f, 72f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 22f, font, out pauseTiltModeLabel);
+                    }
+                    else
+                    {
+                        pauseTiltModeLabel = pauseTiltModeButton.GetComponentInChildren<TMP_Text>(true);
+                    }
+                    pauseTiltModeButton.onClick.RemoveAllListeners();
+                    pauseTiltModeButton.onClick.AddListener(() =>
+                    {
+                        manager?.CycleTiltControlMode();
+                        SyncTiltModeLabel();
+                    });
+
+                    if (pauseMuteButton != null) SetAnchorPos(pauseMuteButton.transform, new Vector2(-175f, 126f), new Vector2(320f, 78f));
+                    if (pauseCalibrateButton != null) SetAnchorPos(pauseCalibrateButton.transform, new Vector2(175f, 126f), new Vector2(320f, 78f));
+                    if (pauseResumeButton != null)
+                    {
+                        SetAnchorPos(pauseResumeButton.transform, new Vector2(0f, 18f), new Vector2(490f, 88f));
+                        pauseResumeLabel = pauseResumeButton.GetComponentInChildren<TMP_Text>(true);
+                    }
+                    if (pauseRestartButton != null) SetAnchorPos(pauseRestartButton.transform, new Vector2(0f, -88f), new Vector2(490f, 84f));
+                    if (pauseSwitchGameButton != null) SetAnchorPos(pauseSwitchGameButton.transform, new Vector2(0f, -194f), new Vector2(490f, 82f));
                     if (pauseHomeButton != null)
                     {
+                        SetAnchorPos(pauseHomeButton.transform, new Vector2(0f, -300f), new Vector2(490f, 86f));
                         pauseHomeLabel = pauseHomeButton.GetComponentInChildren<TMP_Text>(true);
                         if (pauseHomeLabel != null) pauseHomeLabel.text = "LEVELS MAP";
                     }
@@ -677,6 +756,7 @@ namespace GeometryBoxMaze
             {
                 ConfigurePauseOrSettingsCard();
                 SyncSensitivityWidgets();
+                SyncTiltModeLabel();
                 UpdateMuteLabel();
             }
             else if (state == GeometryMazeManager.GameState.LevelComplete && levelCompletePanel != null)
@@ -792,17 +872,90 @@ namespace GeometryBoxMaze
             UpdateControlsHint();
         }
 
-        public void ShowLevelComplete(GeometryMazeLevelData level, float timeTaken, int stars, int pinsCollected, int totalPins, int coinsEarned, bool hasNextLevel)
+        public void UpdatePowerGauges(GeometryMazeBallController ball)
+        {
+            if (ball == null) return;
+
+            if (hudBrakeLabel != null && hudBrakeBg != null)
+            {
+                float energy = ball.BrakeEnergy01;
+                int pct = Mathf.RoundToInt(energy * 100f);
+                hudBrakeLabel.text = ball.IsBrakeActive ? $"BRAKING {pct}%" : $"HOLD BRAKE ({pct}%)";
+                hudBrakeBg.color = ball.IsBrakeActive
+                    ? new Color(0.18f, 0.88f, 1f, 1f)
+                    : (energy > 0.15f ? new Color(0.14f, 0.56f, 0.88f, 0.96f) : new Color(0.38f, 0.42f, 0.52f, 0.85f));
+            }
+
+            if (hudHopLabel != null && hudHopBg != null)
+            {
+                float ready = ball.HopReady01;
+                bool isReady = ready >= 0.99f && !ball.IsHopping;
+                hudHopLabel.text = ball.IsHopping ? "AIRBORNE!" : (isReady ? "HOP READY" : $"HOP {Mathf.RoundToInt(ready * 100f)}%");
+                hudHopBg.color = isReady
+                    ? new Color(0.56f, 0.34f, 0.92f, 0.96f)
+                    : new Color(0.36f, 0.32f, 0.48f, 0.85f);
+            }
+        }
+
+        private void WireBrakeHoldTrigger(Button btn)
+        {
+            if (btn == null) return;
+            EventTrigger trig = btn.GetComponent<EventTrigger>() ?? btn.gameObject.AddComponent<EventTrigger>();
+            trig.triggers.Clear();
+
+            var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            down.callback.AddListener(_ => manager?.SetBrakeHeld(true));
+            trig.triggers.Add(down);
+
+            var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+            up.callback.AddListener(_ => manager?.SetBrakeHeld(false));
+            trig.triggers.Add(up);
+
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => manager?.SetBrakeHeld(false));
+            trig.triggers.Add(exit);
+        }
+
+        private void SyncTiltModeLabel()
+        {
+            if (pauseTiltModeLabel != null)
+            {
+                pauseTiltModeLabel.text = $"CONTROL: {GeometryMazeCosmetics.GetTiltModeLabel(GeometryMazeCosmetics.TiltMode)}  (TAP)";
+            }
+        }
+
+        public void ShowLevelComplete(
+            GeometryMazeLevelData level,
+            float timeTaken,
+            int stars,
+            int pinsCollected,
+            int totalPins,
+            int coinsEarned,
+            bool hasNextLevel,
+            bool isCleanRun = false,
+            GeometryMazeManager.PlayMode playMode = GeometryMazeManager.PlayMode.Campaign)
         {
             if (winTitleText != null && level != null)
             {
-                winTitleText.text = hasNextLevel ? $"LEVEL {level.levelNumber} CLEARED!" : "ALL TRAYS MASTERED!";
+                if (playMode == GeometryMazeManager.PlayMode.DailyChallenge)
+                {
+                    winTitleText.text = "DAILY MAZE COMPLETE!";
+                }
+                else if (playMode == GeometryMazeManager.PlayMode.EndlessStreak)
+                {
+                    winTitleText.text = $"{level.levelName} CLEARED!";
+                }
+                else
+                {
+                    winTitleText.text = hasNextLevel ? $"LEVEL {level.levelNumber} CLEARED!" : "ALL TRAYS MASTERED!";
+                }
             }
             if (winTimeText != null)
             {
+                string cleanTag = isCleanRun ? "  •  CLEAN RUN!" : string.Empty;
                 winTimeText.text = totalPins > 0
-                    ? $"TIME: {timeTaken:0.0}s  •  PINS: {pinsCollected}/{totalPins}  •  {stars}/3 STARS"
-                    : $"TIME: {timeTaken:0.0}s  •  {stars} / 3 STARS";
+                    ? $"TIME: {timeTaken:0.0}s  •  PINS: {pinsCollected}/{totalPins}  •  {stars}/3 STARS{cleanTag}"
+                    : $"TIME: {timeTaken:0.0}s  •  {stars} / 3 STARS{cleanTag}";
             }
             if (winCoinsBadgeText != null)
             {
@@ -816,7 +969,10 @@ namespace GeometryBoxMaze
             if (winNextButton != null)
             {
                 TMP_Text nextLbl = winNextButton.GetComponentInChildren<TMP_Text>(true);
-                if (nextLbl != null) nextLbl.text = "NEXT LEVEL";
+                if (nextLbl != null)
+                {
+                    nextLbl.text = playMode == GeometryMazeManager.PlayMode.EndlessStreak ? "NEXT STREAK" : "NEXT LEVEL";
+                }
                 winNextButton.gameObject.SetActive(hasNextLevel);
             }
 
@@ -902,8 +1058,8 @@ namespace GeometryBoxMaze
             if (usingSensor == lastHudSensorHint) return;
             lastHudSensorHint = usingSensor;
             hudControlsHintText.text = usingSensor == 1
-                ? "TILT PHONE FROM CENTER  •  RE-CENTER RESETS  •  DRAG WORKS"
-                : "DRAG OR WASD / ARROWS TO TILT  •  R = RETRY";
+                ? "TILT / ROTATE PHONE  •  HOLD BRAKE OR TAP HOP  •  DRAG WORKS"
+                : "DRAG / WASD TO TILT  •  SPACE = BRAKE  •  SHIFT = HOP";
         }
 
         private static void SetAnchorPos(Transform tf, Vector2 pos, Vector2? size = null)

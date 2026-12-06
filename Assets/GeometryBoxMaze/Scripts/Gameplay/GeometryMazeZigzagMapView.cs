@@ -94,6 +94,12 @@ namespace GeometryBoxMaze
         [SerializeField] private Button rulerShieldBtn;
         [SerializeField] private NodeVisual activeHeroNode;
 
+        [SerializeField] private Button featureDailyBtn;
+        [SerializeField] private Button featureEndlessBtn;
+        [SerializeField] private Button featureShopBtn;
+        [SerializeField] private TMP_Text featureDailyLabel;
+        [SerializeField] private TMP_Text featureEndlessLabel;
+
         [SerializeField] private Sprite cachedCircleSoft;
         [SerializeField] private Sprite cachedCard9Slice;
         [SerializeField] private Sprite cachedPill9Slice;
@@ -118,6 +124,9 @@ namespace GeometryBoxMaze
         private Action onOpenShieldsCb;
         private Action onOpenSettingsCb;
         private Action onWatchAdCoinsCb;
+        private Action onOpenShopCb;
+        private Action onStartDailyCb;
+        private Action onStartEndlessCb;
 
         private int selectedLevelIndex;
         private int lastUnlockedCount = 1;
@@ -251,7 +260,10 @@ namespace GeometryBoxMaze
             Action onOpenShields,
             Action onOpenSettings,
             Action onWatchAdCoins,
-            Action<string> onShowToast)
+            Action<string> onShowToast,
+            Action onOpenShop = null,
+            Action onStartDaily = null,
+            Action onStartEndless = null)
         {
             manager = mgr;
             sprites = EnsureSpriteFallbacks(bundle);
@@ -262,6 +274,9 @@ namespace GeometryBoxMaze
             onOpenShieldsCb = onOpenShields;
             onOpenSettingsCb = onOpenSettings;
             onWatchAdCoinsCb = onWatchAdCoins;
+            onOpenShopCb = onOpenShop;
+            onStartDailyCb = onStartDaily;
+            onStartEndlessCb = onStartEndless;
 
             if (runtimeInitialized) return;
             runtimeInitialized = true;
@@ -275,6 +290,11 @@ namespace GeometryBoxMaze
             if (panelRoot == null)
             {
                 BuildMapHierarchy(canvasRoot);
+            }
+            else
+            {
+                Transform nb = panelRoot.transform.Find("NotebookSheet");
+                if (nb != null) EnsureModeFeatureBar(nb);
             }
 
             BindRuntimeCallbacks();
@@ -357,6 +377,19 @@ namespace GeometryBoxMaze
             {
                 lastFreeSpinState = freeState;
                 spinFreeBadge.SetActive(freeState == 1);
+            }
+
+            if (featureDailyLabel != null)
+            {
+                bool dailyDone = GeometryMazeProgress.IsDailyCompletedToday();
+                int dStreak = GeometryMazeProgress.DailyStreak;
+                featureDailyLabel.text = dailyDone
+                    ? $"DAILY DONE ({dStreak}d)"
+                    : "DAILY MAZE • +150";
+            }
+            if (featureEndlessLabel != null)
+            {
+                featureEndlessLabel.text = $"ENDLESS • BEST {GeometryMazeProgress.BestEndlessStreak}";
             }
         }
 
@@ -459,7 +492,56 @@ namespace GeometryBoxMaze
 
             BuildScrollArea(notebookObj.transform);
             BuildTopHeader(notebookObj.transform);
+            EnsureModeFeatureBar(notebookObj.transform);
             BuildBottomRulerDock(notebookObj.transform);
+        }
+
+        private void EnsureModeFeatureBar(Transform notebookParent)
+        {
+            if (notebookParent == null) return;
+            Transform existingBar = notebookParent.Find("ModeFeatureBar");
+            if (existingBar != null)
+            {
+                featureDailyBtn = existingBar.Find("DailyBtn")?.GetComponent<Button>();
+                featureEndlessBtn = existingBar.Find("EndlessBtn")?.GetComponent<Button>();
+                featureShopBtn = existingBar.Find("ShopBtn")?.GetComponent<Button>();
+                featureDailyLabel = featureDailyBtn != null ? featureDailyBtn.GetComponentInChildren<TMP_Text>(true) : null;
+                featureEndlessLabel = featureEndlessBtn != null ? featureEndlessBtn.GetComponentInChildren<TMP_Text>(true) : null;
+            }
+            else
+            {
+                GameObject bar = GeometryMazeUIKit.CreateCard(notebookParent, "ModeFeatureBar", Vector2.zero, Vector2.zero, null, new Color(0.965f, 0.945f, 0.895f, 0.96f), raycastTarget: true);
+                GeometryMazeUIKit.EnsureSubCanvas(bar, needsRaycaster: true);
+                RectTransform rt = bar.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0f, 1f);
+                rt.anchorMax = new Vector2(1f, 1f);
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.anchoredPosition = new Vector2(0f, -114f);
+                rt.sizeDelta = new Vector2(0f, 84f);
+
+                Image div = GeometryMazeUIKit.CreateImage(bar.transform, "FeatureDivider", Vector2.zero, Vector2.zero, null, new Color(0.14f, 0.22f, 0.36f, 0.14f), false, raycastTarget: false);
+                div.rectTransform.anchorMin = new Vector2(0f, 0f);
+                div.rectTransform.anchorMax = new Vector2(1f, 0f);
+                div.rectTransform.pivot = new Vector2(0.5f, 0f);
+                div.rectTransform.anchoredPosition = Vector2.zero;
+                div.rectTransform.sizeDelta = new Vector2(0f, 3f);
+
+                Sprite pill = sprites.pill9Slice != null ? sprites.pill9Slice : cachedPill9Slice;
+                TMP_FontAsset fnt = font != null ? font : cachedFont;
+
+                featureDailyBtn = GeometryMazeUIKit.CreateButton(bar.transform, "DailyBtn", "DAILY MAZE • +150", new Vector2(-334f, 0f), new Vector2(296f, 60f), pill, GeometryMazeUIKit.EmeraldPlay, Color.white, 20f, fnt, out featureDailyLabel);
+                featureEndlessBtn = GeometryMazeUIKit.CreateButton(bar.transform, "EndlessBtn", "ENDLESS • BEST 0", new Vector2(0f, 0f), new Vector2(296f, 60f), pill, GeometryMazeUIKit.SkyAccent, Color.white, 20f, fnt, out featureEndlessLabel);
+                featureShopBtn = GeometryMazeUIKit.CreateButton(bar.transform, "ShopBtn", "SKINS & BOXES", new Vector2(334f, 0f), new Vector2(296f, 60f), pill, GeometryMazeUIKit.AmberSwitch, Color.white, 20f, fnt, out _);
+            }
+
+            if (scrollViewportRt == null)
+            {
+                scrollViewportRt = notebookParent.Find("ZigzagViewport") as RectTransform;
+            }
+            if (scrollViewportRt != null)
+            {
+                scrollViewportRt.offsetMax = new Vector2(0f, -198f);
+            }
         }
 
         private void BuildGraphPaperBackground(Transform parent)
@@ -564,7 +646,7 @@ namespace GeometryBoxMaze
             vpRt.anchorMin = Vector2.zero;
             vpRt.anchorMax = Vector2.one;
             vpRt.offsetMin = new Vector2(0f, 152f);
-            vpRt.offsetMax = new Vector2(0f, -114f);
+            vpRt.offsetMax = new Vector2(0f, -198f);
             scrollViewportRt = vpRt;
 
             GeometryMazeUIKit.EnsureSubCanvas(viewport, needsRaycaster: true);
@@ -1078,6 +1160,21 @@ namespace GeometryBoxMaze
             {
                 rulerShieldBtn.onClick.RemoveAllListeners();
                 rulerShieldBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); onOpenShieldsCb?.Invoke(); });
+            }
+            if (featureDailyBtn != null)
+            {
+                featureDailyBtn.onClick.RemoveAllListeners();
+                featureDailyBtn.onClick.AddListener(() => { onStartDailyCb?.Invoke(); });
+            }
+            if (featureEndlessBtn != null)
+            {
+                featureEndlessBtn.onClick.RemoveAllListeners();
+                featureEndlessBtn.onClick.AddListener(() => { onStartEndlessCb?.Invoke(); });
+            }
+            if (featureShopBtn != null)
+            {
+                featureShopBtn.onClick.RemoveAllListeners();
+                featureShopBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); onOpenShopCb?.Invoke(); });
             }
 
             for (int i = 0; i < gifts.Count; i++)

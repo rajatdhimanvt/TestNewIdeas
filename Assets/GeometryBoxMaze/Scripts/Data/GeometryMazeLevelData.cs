@@ -169,6 +169,89 @@ namespace GeometryBoxMaze
         }
     }
 
+    [Serializable]
+    public struct MazePortalPairDefinition
+    {
+        public Vector2 positionA;
+        public Vector2 positionB;
+        public float radius;
+        public Color portalColor;
+
+        public MazePortalPairDefinition(Vector2 a, Vector2 b, float radius = 0.34f, Color? tint = null)
+        {
+            this.positionA = a;
+            this.positionB = b;
+            this.radius = radius;
+            this.portalColor = tint ?? new Color(0.24f, 0.86f, 1f, 1f);
+        }
+    }
+
+    [Serializable]
+    public struct MazeBreakableWallDefinition
+    {
+        public Vector2 position;
+        public Vector2 size;
+        public float rotationDeg;
+        public float breakSpeed;
+
+        public MazeBreakableWallDefinition(Vector2 position, Vector2 size, float rotationDeg = 0f, float breakSpeed = 5.2f)
+        {
+            this.position = position;
+            this.size = size;
+            this.rotationDeg = rotationDeg;
+            this.breakSpeed = breakSpeed;
+        }
+    }
+
+    [Serializable]
+    public struct MazeRotatingBridgeDefinition
+    {
+        public Vector2 pivotPosition;
+        public Vector2 armSize;
+        public float stepAngleDeg;
+        public float intervalSec;
+        public float baseRotationDeg;
+
+        public MazeRotatingBridgeDefinition(Vector2 pivot, Vector2 size, float stepAngle = 90f, float interval = 2.4f, float baseRot = 0f)
+        {
+            this.pivotPosition = pivot;
+            this.armSize = size;
+            this.stepAngleDeg = stepAngle;
+            this.intervalSec = interval;
+            this.baseRotationDeg = baseRot;
+        }
+    }
+
+    [Serializable]
+    public struct MazeOneWayGateDefinition
+    {
+        public Vector2 position;
+        public Vector2 size;
+        public float rotationDeg;
+
+        public MazeOneWayGateDefinition(Vector2 position, Vector2 size, float rotationDeg = 0f)
+        {
+            this.position = position;
+            this.size = size;
+            this.rotationDeg = rotationDeg;
+        }
+    }
+
+    [Serializable]
+    public struct MazeSlingshotDefinition
+    {
+        public Vector2 anchorA;
+        public Vector2 anchorB;
+        public float launchForce;
+
+        public MazeSlingshotDefinition(Vector2 a, Vector2 b, float launchForce = 11.5f)
+        {
+            this.anchorA = a;
+            this.anchorB = b;
+            this.launchForce = launchForce;
+        }
+    }
+
     /// <summary>
     /// Data-driven definition for a single Geometry Box Tilt Maze level.
     /// Stores board dimensions, nostalgic plastic tray colors, walls, pit holes,
@@ -215,5 +298,10 @@ namespace GeometryBoxMaze
         public List<MazeMagnetDefinition> magnets = new List<MazeMagnetDefinition>();
         public List<MazePendulumDefinition> pendulums = new List<MazePendulumDefinition>();
         public List<MazeSurfaceZoneDefinition> surfaceZones = new List<MazeSurfaceZoneDefinition>();
+        public List<MazePortalPairDefinition> portalPairs = new List<MazePortalPairDefinition>();
+        public List<MazeBreakableWallDefinition> breakableWalls = new List<MazeBreakableWallDefinition>();
+        public List<MazeRotatingBridgeDefinition> rotatingBridges = new List<MazeRotatingBridgeDefinition>();
+        public List<MazeOneWayGateDefinition> oneWayGates = new List<MazeOneWayGateDefinition>();
+        public List<MazeSlingshotDefinition> slingshots = new List<MazeSlingshotDefinition>();
     }
 }

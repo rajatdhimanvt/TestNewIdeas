@@ -27,6 +27,8 @@ public class Ball : MonoBehaviour
     private float portalCooldownUntil = -10f;
 
     // Softbody / bone-rigged slime support
+    [Header("Softbody Physics")]
+    [SerializeField, Range(0f, 1f)] private float springDampingRatio = 0.8f;
     private bool isSoftBodyRig = false;
     private float baseVisualRadius = 0.5f;
     private Rigidbody2D[] allRigidbodies;
@@ -284,6 +286,7 @@ public class Ball : MonoBehaviour
                 {
                     sj.frequency = baseSpringFrequencies[i] * freqMultiplier;
                 }
+                sj.dampingRatio = springDampingRatio;
             }
         }
 

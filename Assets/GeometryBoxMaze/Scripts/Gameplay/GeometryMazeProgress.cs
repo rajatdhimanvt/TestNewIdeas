@@ -17,6 +17,11 @@ namespace GeometryBoxMaze
         private const string PREF_SHIELDS = "GeometryMaze_Shields";
         private const string PREF_LAST_SPIN_DATE = "GeometryMaze_LastFreeSpinDate";
         private const string PREF_GIFT_PREFIX = "GeometryMaze_MilestoneGift_";
+        private const string PREF_DAILY_DONE_DATE = "GeometryMaze_DailyDoneDate";
+        private const string PREF_DAILY_BEST_SEC = "GeometryMaze_DailyBestSec_";
+        private const string PREF_DAILY_STREAK = "GeometryMaze_DailyStreak";
+        private const string PREF_ENDLESS_BEST = "GeometryMaze_BestEndlessStreak";
+        private const string PREF_CLEAN_CROWN_PREFIX = "GeometryMaze_CleanCrown_L";
 
         public static event Action OnProgressChanged;
 
@@ -172,6 +177,86 @@ namespace GeometryBoxMaze
             PlayerPrefs.Save();
             OnProgressChanged?.Invoke();
             return earned;
+        }
+
+        public static string TodayUtcKey => DateTime.UtcNow.ToString("yyyyMMdd");
+
+        public static int GetDailySeed()
+        {
+            if (int.TryParse(TodayUtcKey, out int parsed)) return parsed;
+            return DateTime.UtcNow.Year * 10000 + DateTime.UtcNow.Month * 100 + DateTime.UtcNow.Day;
+        }
+
+        public static bool IsDailyCompletedToday()
+        {
+            return PlayerPrefs.GetString(PREF_DAILY_DONE_DATE, string.Empty) == TodayUtcKey;
+        }
+
+        public static int DailyStreak => Mathf.Max(0, PlayerPrefs.GetInt(PREF_DAILY_STREAK, 0));
+
+        public static float GetTodayDailyBestTime()
+        {
+            return PlayerPrefs.GetFloat(PREF_DAILY_BEST_SEC + TodayUtcKey, 0f);
+        }
+
+        public static int CompleteDailyChallenge(float timeTaken)
+        {
+            string today = TodayUtcKey;
+            string prevDay = PlayerPrefs.GetString(PREF_DAILY_DONE_DATE, string.Empty);
+            string yesterday = DateTime.UtcNow.AddDays(-1).ToString("yyyyMMdd");
+
+            bool firstToday = prevDay != today;
+            if (firstToday)
+            {
+                int streak = prevDay == yesterday ? (DailyStreak + 1) : 1;
+                PlayerPrefs.SetInt(PREF_DAILY_STREAK, streak);
+                PlayerPrefs.SetString(PREF_DAILY_DONE_DATE, today);
+            }
+
+            float prevBest = GetTodayDailyBestTime();
+            if (prevBest <= 0.01f || timeTaken < prevBest)
+            {
+                PlayerPrefs.SetFloat(PREF_DAILY_BEST_SEC + today, timeTaken);
+            }
+
+            int reward = firstToday ? 150 : 30;
+            AddCoins(reward);
+            PlayerPrefs.Save();
+            OnProgressChanged?.Invoke();
+            return reward;
+        }
+
+        public static int BestEndlessStreak => Mathf.Max(0, PlayerPrefs.GetInt(PREF_ENDLESS_BEST, 0));
+
+        public static void RecordEndlessStreak(int streak)
+        {
+            if (streak > BestEndlessStreak)
+            {
+                PlayerPrefs.SetInt(PREF_ENDLESS_BEST, streak);
+                PlayerPrefs.Save();
+                OnProgressChanged?.Invoke();
+            }
+        }
+
+        public static bool HasCleanRunCrown(int levelNumber)
+        {
+            return levelNumber > 0 && PlayerPrefs.GetInt(PREF_CLEAN_CROWN_PREFIX + levelNumber, 0) == 1;
+        }
+
+        public static bool TryAwardCleanRunCrown(int levelNumber, out int bonusCoins)
+        {
+            bonusCoins = 0;
+            if (levelNumber <= 0) return false;
+            bool firstTime = !HasCleanRunCrown(levelNumber);
+            if (firstTime)
+            {
+                PlayerPrefs.SetInt(PREF_CLEAN_CROWN_PREFIX + levelNumber, 1);
+                bonusCoins = 25;
+                AddCoins(bonusCoins);
+                PlayerPrefs.Save();
+                OnProgressChanged?.Invoke();
+            }
+            return firstTime;
         }
     }
 }
