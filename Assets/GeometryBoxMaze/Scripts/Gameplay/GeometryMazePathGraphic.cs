@@ -40,6 +40,32 @@ namespace GeometryBoxMaze
             SetVerticesDirty();
         }
 
+        public void SetThemeColors(bool isCyber, GeometryMazeMapConfig cfg = null)
+        {
+            if (isCyber)
+            {
+                unlockedRibbonColor = new Color(0.22f, 0.74f, 1.0f, 0.24f);
+                lockedRibbonColor = new Color(0.32f, 0.44f, 0.62f, 0.14f);
+                unlockedDashColor = new Color(0.34f, 0.88f, 1.0f, 1.0f);
+                lockedDashColor = new Color(0.42f, 0.54f, 0.72f, 0.56f);
+                SetVerticesDirty();
+                return;
+            }
+
+            if (cfg != null)
+            {
+                ApplyStyleFromConfig(cfg);
+            }
+            else
+            {
+                unlockedRibbonColor = new Color(0.14f, 0.54f, 0.88f, 0.14f);
+                lockedRibbonColor = new Color(0.55f, 0.60f, 0.68f, 0.12f);
+                unlockedDashColor = new Color(0.14f, 0.54f, 0.88f, 1f);
+                lockedDashColor = new Color(0.62f, 0.67f, 0.74f, 0.85f);
+                SetVerticesDirty();
+            }
+        }
+
         public void SetPathData(IReadOnlyList<Vector2> positions, int unlockedLevelCount, IReadOnlyList<float> chapterSplitYs = null, float splitHalfHeight = 32f)
         {
             nodePositions.Clear();

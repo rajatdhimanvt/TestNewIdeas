@@ -8,7 +8,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Game/Scene/GameTest.unity
     guid: efa961c74b7066e4cb51eb2c7b4a8373
-  - enabled: 1
+  - enabled: 0
     path: Assets/RaftRumble/Scene/RaftRumble.unity
     guid: 2dd0c744edbf20a47ab8e4aa389c15f7
   - enabled: 1

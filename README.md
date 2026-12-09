@@ -261,3 +261,8 @@ Yeh Suika-style 2D Physics Ball Merge game mechanics ka core architecture hai:
 - **Unity Version:** Unity 6 (`6000.0.67f1`)
 - **Compile Errors:** **0 Errors** (Clean build)
 - **External Dependencies:** Only clean standard Unity UGUI, Input System, URP 2D, and DOTween (Clean configured).
+
+---
+
+## 📐 9. Geometry Box Tilt Maze Module Documentation
+- Complete module architecture, implemented features (2.5D Physics, Desk Parallax, Goal Suction + Confetti Sparks, Level 0 & Spotlight Tutorials, Workshop Shop + Free 1-Level Ad Trials, Live Physics Tuning, Campaign/Daily/Endless Modes) aur scalability guide ke liye dekhein: [Assets/GeometryBoxMaze/README.md](Assets/GeometryBoxMaze/README.md).

@@ -15,11 +15,12 @@ MonoBehaviour:
   chapterNumber: 1
   chapterTitle: "CH. I  \u2022  CLASSROOM BASICS"
   bannerAccentColor: {r: 0.14, g: 0.54, b: 0.88, a: 1}
+  bannerScale: 1
   overrideBannerTypography: 0
-  customFontSize: 60
+  customFontSize: 20
   customTextColor: {r: 1, g: 1, b: 1, a: 1}
   customBorderColor: {r: 0.988, g: 0.974, b: 0.936, a: 0.98}
-  customBannerSize: {x: 585.6, y: 48}
+  customBannerSize: {x: 448, y: 48}
   extraGapBeforeOverride: -1
   dividerYOffsetOverride: -9999
   levels:
@@ -28,8 +29,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 73b59ff1feb537642870f74c8303a0c1, type: 2}
   - {fileID: 11400000, guid: 621e37f4420b80946a02f2e38afcb752, type: 2}
   - {fileID: 11400000, guid: 532eb614a6565e345a9e200c7cfdb028, type: 2}
-  - {fileID: 11400000, guid: fed78f7ca44142d4f9f66d2c2b2fd515, type: 2}
-  - {fileID: 11400000, guid: 0d7f446e79d01a54dad85ee7cf8f5d3d, type: 2}
   hasEndGift: 1
   endGiftOffsetFromLastNode: {x: 370.3, y: -97.5}
   giftBonusCoins: 0

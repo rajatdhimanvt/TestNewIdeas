@@ -1,0 +1,151 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9bf9b0961bbac54499c0130ee412d10, type: 3}
+  m_Name: GeometryMazeLevel_19
+  m_EditorClassIdentifier: 
+  levelNumber: 19
+  levelName: Valves & Slingshot
+  difficultyLabel: VALVE
+  modeLabel: 7x10 SLINGSHOT
+  trayInnerSize: {x: 7.6, y: 11.6}
+  trayColor: {r: 0.95, g: 0.87, b: 0.92, a: 1}
+  outerFrameColor: {r: 0.62, g: 0.18, b: 0.42, a: 1}
+  wallColor: {r: 1, g: 0.96, b: 0.98, a: 1}
+  threeStarTime: 36
+  twoStarTime: 62
+  timeTrialLimit: 0
+  startPosition: {x: -3.2571428, y: -5.2200003}
+  goalPosition: {x: -3.2571428, y: 4.0600004}
+  ballRadius: 0.21
+  hasSecondBall: 0
+  requireColorMatchedGoals: 0
+  secondStartPosition: {x: 2.4, y: -4.6}
+  secondGoalPosition: {x: -2.4, y: 4.6}
+  walls:
+  - position: {x: -2.7142859, y: -4.6400003}
+    size: {x: 0.16, y: 2.4800003}
+    rotationDeg: 0
+  - position: {x: -2.7142859, y: -0.5799998}
+    size: {x: 0.16, y: 1.32}
+    rotationDeg: 0
+  - position: {x: -2.7142859, y: 2.9000006}
+    size: {x: 0.16, y: 3.6400003}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: -2.9}
+    size: {x: 0.16, y: 3.6400003}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: 4.0600004}
+    size: {x: 0.16, y: 3.6400003}
+    rotationDeg: 0
+  - position: {x: -0.5428573, y: -2.9}
+    size: {x: 0.16, y: 1.32}
+    rotationDeg: 0
+  - position: {x: -0.5428573, y: 3.4800005}
+    size: {x: 0.16, y: 2.4800003}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: -4.06}
+    size: {x: 0.16, y: 1.32}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: -1.7399999}
+    size: {x: 0.16, y: 1.32}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: 1.7400004}
+    size: {x: 0.16, y: 1.32}
+    rotationDeg: 0
+  - position: {x: 1.6285712, y: -4.06}
+    size: {x: 0.16, y: 1.32}
+    rotationDeg: 0
+  - position: {x: 1.6285712, y: 2.9000006}
+    size: {x: 0.16, y: 1.32}
+    rotationDeg: 0
+  - position: {x: 2.7142854, y: -0.5799998}
+    size: {x: 0.16, y: 5.9600005}
+    rotationDeg: 0
+  - position: {x: 2.7142854, y: 4.0600004}
+    size: {x: 0.16, y: 1.32}
+    rotationDeg: 0
+  - position: {x: -1.0857143, y: -4.6400003}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 2.7142854, y: -4.6400003}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -2.1714287, y: -3.48}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: -3.48}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -3.2571428, y: -2.32}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 1.6285712, y: -2.32}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -2.1714287, y: -1.1599998}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: -1.1599998}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -0.00000017881393, y: 0.00000023841858}
+    size: {x: 5.588571, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -1.0857143, y: 1.1600003}
+    size: {x: 5.588571, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -0.00000017881393, y: 2.3200004}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 2.1714282, y: 2.3200004}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 1.6285712, y: 3.4800005}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: 4.6400003}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  holes:
+  - position: {x: -3.2571428, y: 1.5662861}
+    radius: 0.23885712
+  - position: {x: -2.1714287, y: -3.8862858}
+    radius: 0.23885712
+  - position: {x: -2.3451428, y: -0.5799998}
+    radius: 0.23885712
+  obstacles: []
+  bonusPins:
+  - {x: 3.2571425, y: -5.2200003}
+  - {x: 1.0857141, y: -1.7399999}
+  - {x: 1.0857141, y: -4.06}
+  - {x: -0.00000017881393, y: 1.7400004}
+  eraserBumpers: []
+  switchGates: []
+  magnets: []
+  pendulums: []
+  surfaceZones:
+  - zoneType: 0
+    position: {x: -3.2571428, y: -3.48}
+    size: {x: 1.3340001, y: 0.5645714}
+    rotationDeg: 90
+    strength: 32
+  portalPairs: []
+  breakableWalls: []
+  rotatingBridges: []
+  oneWayGates:
+  - position: {x: -2.7142859, y: 5.2200007}
+    size: {x: 0.5081143, y: 0.6410057}
+    rotationDeg: 180
+  slingshots:
+  - anchorA: {x: -2.562286, y: -2.9}
+    anchorB: {x: -1.7805716, y: -2.9}
+    launchForce: 11.2

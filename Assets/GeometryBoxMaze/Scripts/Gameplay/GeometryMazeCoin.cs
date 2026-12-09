@@ -59,9 +59,9 @@ namespace GeometryBoxMaze
             GeometryMazeHaptics.TriggerLightImpact();
             GeometryMazeWorldPopup.Show(
                 transform.position + Vector3.up * 0.25f,
-                myStep > 0 ? $"+PIN x{myStep + 1}!" : "+PIN!",
+                myStep > 0 ? $"+PIN x{myStep + 1}  +{GeometryMazeProgress.COINS_PER_PIN}" : $"+PIN +{GeometryMazeProgress.COINS_PER_PIN}",
                 new Color(1f, 0.90f, 0.28f, 1f),
-                0.70f,
+                0.75f,
                 0.95f);
             onCollected?.Invoke();
             StartCoroutine(CollectRoutine());

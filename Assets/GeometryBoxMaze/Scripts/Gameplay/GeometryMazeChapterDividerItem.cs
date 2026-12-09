@@ -107,10 +107,13 @@ namespace GeometryBoxMaze
             if (labelText != null)
             {
                 labelText.text = title;
-                labelText.fontSize = Mathf.Max(8f, fontSize);
+                labelText.fontSize = Mathf.Max(12f, fontSize);
+                labelText.enableAutoSizing = true;
+                labelText.fontSizeMin = 15f;
+                labelText.fontSizeMax = Mathf.Max(15f, fontSize);
                 labelText.color = textColor;
                 labelText.textWrappingMode = TextWrappingModes.NoWrap;
-                labelText.overflowMode = TextOverflowModes.Overflow;
+                labelText.overflowMode = TextOverflowModes.Ellipsis;
             }
             if (labelRect != null && labelRect.anchorMin == new Vector2(0.5f, 0.5f) && labelRect.anchorMax == new Vector2(0.5f, 0.5f))
             {
@@ -129,30 +132,30 @@ namespace GeometryBoxMaze
             rootRt.anchorMin = new Vector2(0.5f, 1f);
             rootRt.anchorMax = new Vector2(0.5f, 1f);
             rootRt.pivot = new Vector2(0.5f, 0.5f);
-            rootRt.sizeDelta = new Vector2(448f, 48f);
+            rootRt.sizeDelta = new Vector2(510f, 58f);
 
-            GameObject shadow = GeometryMazeUIKit.CreateCard(root.transform, "Shadow", new Vector2(0f, -4f), new Vector2(448f, 48f), pillSprite, new Color(0f, 0f, 0f, 0.16f), raycastTarget: false);
+            GameObject shadow = GeometryMazeUIKit.CreateCard(root.transform, "Shadow", new Vector2(0f, -4f), new Vector2(510f, 58f), pillSprite, new Color(0f, 0f, 0f, 0.16f), raycastTarget: false);
             RectTransform sRt = shadow.GetComponent<RectTransform>();
             sRt.anchorMin = Vector2.zero;
             sRt.anchorMax = Vector2.one;
             sRt.offsetMin = new Vector2(0f, -4f);
             sRt.offsetMax = new Vector2(0f, -4f);
 
-            GameObject card = GeometryMazeUIKit.CreateCard(root.transform, "BannerCard", Vector2.zero, new Vector2(448f, 48f), pillSprite, GeometryMazeUIKit.PaperIvory, raycastTarget: false);
+            GameObject card = GeometryMazeUIKit.CreateCard(root.transform, "BannerCard", Vector2.zero, new Vector2(510f, 58f), pillSprite, GeometryMazeUIKit.PaperIvory, raycastTarget: false);
             RectTransform cRt = card.GetComponent<RectTransform>();
             cRt.anchorMin = Vector2.zero;
             cRt.anchorMax = Vector2.one;
             cRt.offsetMin = Vector2.zero;
             cRt.offsetMax = Vector2.zero;
 
-            GameObject fill = GeometryMazeUIKit.CreateCard(card.transform, "Fill", Vector2.zero, new Vector2(440f, 40f), pillSprite, GeometryMazeUIKit.SkyAccent, raycastTarget: false);
+            GameObject fill = GeometryMazeUIKit.CreateCard(card.transform, "Fill", Vector2.zero, new Vector2(502f, 50f), pillSprite, GeometryMazeUIKit.SkyAccent, raycastTarget: false);
             RectTransform fRt = fill.GetComponent<RectTransform>();
             fRt.anchorMin = Vector2.zero;
             fRt.anchorMax = Vector2.one;
             fRt.offsetMin = new Vector2(4f, 4f);
             fRt.offsetMax = new Vector2(-4f, -4f);
 
-            TMP_Text lbl = GeometryMazeUIKit.CreateText(fill.transform, "Lbl", "CH. I  •  CHAPTER", Vector2.zero, Vector2.zero, 20f, Color.white, TextAlignmentOptions.Center, font);
+            TMP_Text lbl = GeometryMazeUIKit.CreateText(fill.transform, "Lbl", "CH. I  •  CHAPTER", Vector2.zero, Vector2.zero, 25f, Color.white, TextAlignmentOptions.Center, font);
             RectTransform lRt = lbl.rectTransform;
             lRt.anchorMin = new Vector2(0.03f, 0.08f);
             lRt.anchorMax = new Vector2(0.97f, 0.92f);

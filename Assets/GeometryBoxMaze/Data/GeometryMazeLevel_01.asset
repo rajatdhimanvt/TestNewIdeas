@@ -27,6 +27,7 @@ MonoBehaviour:
   goalPosition: {x: -1.52, y: 3.3142858}
   ballRadius: 0.25
   hasSecondBall: 0
+  requireColorMatchedGoals: 0
   secondStartPosition: {x: 2.4, y: -4.6}
   secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
@@ -91,3 +92,8 @@ MonoBehaviour:
   magnets: []
   pendulums: []
   surfaceZones: []
+  portalPairs: []
+  breakableWalls: []
+  rotatingBridges: []
+  oneWayGates: []
+  slingshots: []

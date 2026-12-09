@@ -86,9 +86,11 @@ public class UIManager : Singleton<UIManager>
             Button btn = buttons[i];
             btn.onClick.AddListener(() =>
             {
-                if (btn != null)
+                if (btn != null && btn.gameObject.activeInHierarchy && btn.interactable)
                 {
-                    btn.transform.DOPunchScale(Vector3.one * -0.08f, 0.12f, 8, 1).SetUpdate(true);
+                    btn.transform.DOPunchScale(Vector3.one * -0.08f, 0.12f, 8, 1)
+                        .SetUpdate(true)
+                        .SetLink(btn.gameObject);
                 }
 
                 if (playSoundOnAllButtons)

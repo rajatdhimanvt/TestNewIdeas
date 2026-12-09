@@ -1,0 +1,20 @@
+{
+  "name": "AdMobRuntimeBridge",
+  "rootNamespace": "GameAdsBridge",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.google.ads.mobile",
+      "expression": "8.0.0",
+      "define": "HAS_GOOGLE_MOBILE_ADS"
+    }
+  ],
+  "noEngineReferences": false
+}

@@ -15,6 +15,7 @@ namespace GeometryBoxMaze
         private const string PREF_BESTTIME_PREFIX = "GeometryMaze_BestTime_L";
         private const string PREF_COINS = "GeometryMaze_Coins";
         private const string PREF_SHIELDS = "GeometryMaze_Shields";
+        private const string PREF_PATH_GUIDES = "GeometryMaze_PathGuides";
         private const string PREF_LAST_SPIN_DATE = "GeometryMaze_LastFreeSpinDate";
         private const string PREF_GIFT_PREFIX = "GeometryMaze_MilestoneGift_";
         private const string PREF_DAILY_DONE_DATE = "GeometryMaze_DailyDoneDate";
@@ -22,6 +23,11 @@ namespace GeometryBoxMaze
         private const string PREF_DAILY_STREAK = "GeometryMaze_DailyStreak";
         private const string PREF_ENDLESS_BEST = "GeometryMaze_BestEndlessStreak";
         private const string PREF_CLEAN_CROWN_PREFIX = "GeometryMaze_CleanCrown_L";
+        private const string PREF_ALL_PINS_PREFIX = "GeometryMaze_AllPinsBadge_L";
+        private const string PREF_PRACTICE_DONE = "GeometryMaze_PracticeLevel0Done_v1";
+        private const string PREF_TEST_COINS_GRANTED = "GeometryMaze_TestCoinsGrant_5000_v1";
+        public const int COINS_PER_PIN = 10;
+        public const int ALL_PINS_BONUS_COINS = 25;
 
         public static event Action OnProgressChanged;
 
@@ -33,11 +39,24 @@ namespace GeometryBoxMaze
                 {
                     return PlayerDataManager.Instance.Coins;
                 }
-                return Mathf.Max(0, PlayerPrefs.GetInt(PREF_COINS, 100));
+                return Mathf.Max(0, PlayerPrefs.GetInt(PREF_COINS, 5000));
             }
         }
 
+        public static void EnsureStarterCoinsGranted()
+        {
+            if (PlayerPrefs.GetInt(PREF_TEST_COINS_GRANTED, 0) == 1) return;
+            PlayerPrefs.SetInt(PREF_TEST_COINS_GRANTED, 1);
+            int cur = Coins;
+            if (cur < 5000)
+            {
+                AddCoins(5000 - cur);
+            }
+            PlayerPrefs.Save();
+        }
+
         public static int Shields => Mathf.Max(0, PlayerPrefs.GetInt(PREF_SHIELDS, 1));
+        public static int PathGuides => Mathf.Max(0, PlayerPrefs.GetInt(PREF_PATH_GUIDES, 2));
 
         public static void AddCoins(int amount)
         {
@@ -90,6 +109,24 @@ namespace GeometryBoxMaze
             return true;
         }
 
+        public static void AddPathGuides(int amount)
+        {
+            if (amount <= 0) return;
+            PlayerPrefs.SetInt(PREF_PATH_GUIDES, PathGuides + amount);
+            PlayerPrefs.Save();
+            OnProgressChanged?.Invoke();
+        }
+
+        public static bool TryConsumePathGuide()
+        {
+            int cur = PathGuides;
+            if (cur <= 0) return false;
+            PlayerPrefs.SetInt(PREF_PATH_GUIDES, cur - 1);
+            PlayerPrefs.Save();
+            OnProgressChanged?.Invoke();
+            return true;
+        }
+
         public static bool CanFreeSpin()
         {
             string last = PlayerPrefs.GetString(PREF_LAST_SPIN_DATE, string.Empty);
@@ -110,9 +147,11 @@ namespace GeometryBoxMaze
             return PlayerPrefs.GetInt($"{PREF_GIFT_PREFIX}{afterLevelNumber}", 0) == 1;
         }
 
-        public static bool CanClaimMilestoneGift(int afterLevelNumber, int unlockedCount)
+        public static bool CanClaimMilestoneGift(int afterLevelNumber, int unlockedCount, int requiredClearedCount = -1)
         {
-            return !IsMilestoneGiftClaimed(afterLevelNumber) && unlockedCount > afterLevelNumber;
+            if (IsMilestoneGiftClaimed(afterLevelNumber)) return false;
+            int threshold = requiredClearedCount > 0 ? requiredClearedCount : afterLevelNumber;
+            return unlockedCount > threshold || (afterLevelNumber > 0 && GetSavedStars(afterLevelNumber) > 0);
         }
 
         public static void ClaimMilestoneGift(int afterLevelNumber, out int bonusCoins, out int bonusShields, int customCoins = 0, int customShields = 1)
@@ -257,6 +296,53 @@ namespace GeometryBoxMaze
                 OnProgressChanged?.Invoke();
             }
             return firstTime;
+        }
+
+        public static bool HasAllPinsBadge(int levelNumber)
+        {
+            return levelNumber > 0 && PlayerPrefs.GetInt(PREF_ALL_PINS_PREFIX + levelNumber, 0) == 1;
+        }
+
+        public static bool TryAwardAllPinsBadge(int levelNumber, out int bonusCoins)
+        {
+            bonusCoins = ALL_PINS_BONUS_COINS;
+            if (levelNumber <= 0)
+            {
+                AddCoins(bonusCoins);
+                return true;
+            }
+            bool firstTime = !HasAllPinsBadge(levelNumber);
+            if (firstTime)
+            {
+                PlayerPrefs.SetInt(PREF_ALL_PINS_PREFIX + levelNumber, 1);
+            }
+            else
+            {
+                bonusCoins = 15;
+            }
+            AddCoins(bonusCoins);
+            PlayerPrefs.Save();
+            OnProgressChanged?.Invoke();
+            return firstTime;
+        }
+
+        public static bool HasCompletedPracticeLevel0()
+        {
+            return PlayerPrefs.GetInt(PREF_PRACTICE_DONE, 0) == 1;
+        }
+
+        public static int CompletePracticeLevel0()
+        {
+            bool first = !HasCompletedPracticeLevel0();
+            if (first)
+            {
+                PlayerPrefs.SetInt(PREF_PRACTICE_DONE, 1);
+            }
+            int reward = first ? 50 : 15;
+            AddCoins(reward);
+            PlayerPrefs.Save();
+            OnProgressChanged?.Invoke();
+            return reward;
         }
     }
 }

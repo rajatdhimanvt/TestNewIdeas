@@ -39,6 +39,8 @@ namespace GeometryBoxMaze
         [SerializeField] private Sprite pendulumSprite;
         [SerializeField] private Sprite speedStripSprite;
         [SerializeField] private Sprite stickyStripSprite;
+        [SerializeField] private Sprite breakableChalkSprite;
+        [SerializeField] private Sprite oneWayGateSprite;
 
         [Header("Prefabs & Tilt Source")]
         [SerializeField] private GeometryMazeBallController ballPrefab;
@@ -46,6 +48,12 @@ namespace GeometryBoxMaze
 
         private GameObject deskBackdropObj;
         private SpriteRenderer deskBackdropRenderer;
+        private Vector3 deskBackdropBasePos = new Vector3(0f, 0.25f, 1.05f);
+        private Transform boxDeskShadowTf;
+        private Transform boxDeskSoftShadowTf;
+        private Vector3 boxDeskShadowBasePos;
+        private Vector3 boxDeskSoftShadowBasePos;
+        private Vector2 smoothedParallaxTilt;
         private GameObject spawnedBoardRoot;
         private SpriteRenderer acrylicLidRenderer;
         private Material acrylicMaterial;
@@ -57,16 +65,48 @@ namespace GeometryBoxMaze
 
         private readonly List<GeometryMazeBallController> activeBalls = new List<GeometryMazeBallController>();
         private readonly List<GeometryMazeHole> activeHoles = new List<GeometryMazeHole>();
+        private readonly List<GeometryMazeGoal> activeGoals = new List<GeometryMazeGoal>();
+        private readonly List<GeometryMazeSwitchGate> activeSwitches = new List<GeometryMazeSwitchGate>();
         private readonly List<TiltShadowEntry> tiltReactiveShadows = new List<TiltShadowEntry>();
         private readonly List<SpriteRenderer> mazeWallTopRenderers = new List<SpriteRenderer>();
         private readonly List<SpriteRenderer> mazeWallExtrudeRenderers = new List<SpriteRenderer>();
+        private readonly List<LineRenderer> pathGuideLines = new List<LineRenderer>();
+        private readonly List<List<Vector2>> solvedSegmentsScratch = new List<List<Vector2>>();
+        private readonly Material[] pathGuideMaterials = new Material[2];
+        private GameObject pathGuideRoot;
+        private Transform pathSwitchBeacon;
+        private bool pathGuideActive;
+        private float pathGuideRefreshTimer;
+        private float pathGuideScrollPhase;
         private GeometryMazeLevelData currentLevel;
 
         private static readonly int PropTiltXY = Shader.PropertyToID("_TiltXY");
 
         public GeometryMazeBallController ActiveBall => activeBalls.Count > 0 ? activeBalls[0] : null;
         public IReadOnlyList<GeometryMazeBallController> ActiveBalls => activeBalls;
+        public IReadOnlyList<GeometryMazeGoal> ActiveGoals => activeGoals;
         public Transform BoardRoot => spawnedBoardRoot != null ? spawnedBoardRoot.transform : null;
+        public bool IsPathGuideActive => pathGuideActive;
+
+        public GeometryMazeShopPreviewSprites GetShopPreviewSprites()
+        {
+            return new GeometryMazeShopPreviewSprites
+            {
+                deskWood = deskWoodSprite,
+                trayBase = trayBaseSprite,
+                wall = wallSprite,
+                hinge = hingeSprite,
+                clasp = claspSprite,
+                protractor = protractorSprite,
+                ruler = rulerSprite,
+                hole = holeSprite,
+                goal = goalSprite,
+                goldPin = goldPinSprite,
+                eraser = eraserSprite,
+                acrylicLid = acrylicLidSprite,
+                circle = circleSprite
+            };
+        }
 
         private void OnEnable()
         {
@@ -81,6 +121,14 @@ namespace GeometryBoxMaze
         private void OnDestroy()
         {
             if (acrylicMaterial != null) Destroy(acrylicMaterial);
+            for (int i = 0; i < pathGuideMaterials.Length; i++)
+            {
+                if (pathGuideMaterials[i] != null)
+                {
+                    Destroy(pathGuideMaterials[i]);
+                    pathGuideMaterials[i] = null;
+                }
+            }
         }
 
         public void SetSprites(
@@ -103,7 +151,9 @@ namespace GeometryBoxMaze
             Sprite magnet = null,
             Sprite pendulum = null,
             Sprite speedStrip = null,
-            Sprite stickyStrip = null)
+            Sprite stickyStrip = null,
+            Sprite breakableChalk = null,
+            Sprite oneWayGate = null)
         {
             deskWoodSprite = deskWood;
             trayBaseSprite = tray;
@@ -125,6 +175,8 @@ namespace GeometryBoxMaze
             pendulumSprite = pendulum;
             speedStripSprite = speedStrip;
             stickyStripSprite = stickyStrip;
+            breakableChalkSprite = breakableChalk;
+            oneWayGateSprite = oneWayGate;
         }
 
         public void SetBallPrefab(GeometryMazeBallController prefab)
@@ -174,6 +226,7 @@ namespace GeometryBoxMaze
 
         public void ClearCurrentBoard()
         {
+            ClearPathGuide();
             if (spawnedBoardRoot != null)
             {
                 Destroy(spawnedBoardRoot);
@@ -185,6 +238,8 @@ namespace GeometryBoxMaze
             }
             activeBalls.Clear();
             activeHoles.Clear();
+            activeGoals.Clear();
+            activeSwitches.Clear();
             tiltReactiveShadows.Clear();
             mazeWallTopRenderers.Clear();
             mazeWallExtrudeRenderers.Clear();
@@ -193,6 +248,9 @@ namespace GeometryBoxMaze
             tiltCompassDotSr = null;
             innerTrayFloorSr = null;
             outerPlasticFrameSr = null;
+            boxDeskShadowTf = null;
+            boxDeskSoftShadowTf = null;
+            smoothedParallaxTilt = Vector2.zero;
         }
 
         public void ReviveBallsFromFail()
@@ -204,7 +262,10 @@ namespace GeometryBoxMaze
 
             for (int i = 0; i < activeBalls.Count; i++)
             {
-                if (activeBalls[i] != null) activeBalls[i].ReviveAtSafeSpot();
+                if (activeBalls[i] != null && !activeBalls[i].IsCapturedInGoal)
+                {
+                    activeBalls[i].ReviveAtSafeSpot();
+                }
             }
         }
 
@@ -234,10 +295,12 @@ namespace GeometryBoxMaze
         {
             if (spawnedBoardRoot == null) return;
 
+            float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
             Vector2 tilt = tiltInput != null ? Vector2.ClampMagnitude(tiltInput.CurrentTilt, 1.35f) : Vector2.zero;
+            smoothedParallaxTilt = Vector2.Lerp(smoothedParallaxTilt, tilt, 1f - Mathf.Exp(-12f * dt));
 
             // 1. Dynamic tilt-driven drop shadows on tray walls
-            Vector3 shadowShift = new Vector3(-tilt.x * 0.055f, -tilt.y * 0.055f, 0f);
+            Vector3 shadowShift = new Vector3(-smoothedParallaxTilt.x * 0.058f, -smoothedParallaxTilt.y * 0.058f, 0f);
             for (int i = 0; i < tiltReactiveShadows.Count; i++)
             {
                 if (tiltReactiveShadows[i].tf != null)
@@ -246,7 +309,27 @@ namespace GeometryBoxMaze
                 }
             }
 
-            // 2. Live board-center gravity indicator dot
+            // 2. Real physical handheld box depth: desk wood backdrop & box drop shadows shift with tilt
+            if (deskBackdropObj != null)
+            {
+                Vector3 deskOffset = new Vector3(smoothedParallaxTilt.x * 0.46f, smoothedParallaxTilt.y * 0.46f, 0f);
+                deskBackdropObj.transform.localPosition = deskBackdropBasePos + deskOffset;
+                deskBackdropObj.transform.localRotation = Quaternion.Euler(0f, 0f, -smoothedParallaxTilt.x * 0.35f);
+            }
+            if (boxDeskShadowTf != null)
+            {
+                boxDeskShadowTf.localPosition = boxDeskShadowBasePos + new Vector3(-smoothedParallaxTilt.x * 0.28f, -smoothedParallaxTilt.y * 0.28f, 0f);
+                float tiltScale = 1f + Mathf.Clamp01(smoothedParallaxTilt.magnitude) * 0.022f;
+                boxDeskShadowTf.localScale = new Vector3(tiltScale, tiltScale, 1f);
+            }
+            if (boxDeskSoftShadowTf != null)
+            {
+                boxDeskSoftShadowTf.localPosition = boxDeskSoftShadowBasePos + new Vector3(-smoothedParallaxTilt.x * 0.40f, -smoothedParallaxTilt.y * 0.40f, 0f);
+                float softScale = 1f + Mathf.Clamp01(smoothedParallaxTilt.magnitude) * 0.036f;
+                boxDeskSoftShadowTf.localScale = new Vector3(softScale, softScale, 1f);
+            }
+
+            // 3. Live board-center gravity indicator dot
             if (tiltCompassDot != null)
             {
                 tiltCompassDot.localPosition = new Vector3(tilt.x * 0.34f, tilt.y * 0.34f, 0f);
@@ -257,13 +340,50 @@ namespace GeometryBoxMaze
                 }
             }
 
-            // 3. Acrylic glass glare shader sweep
+            // 4. Acrylic glass glare shader sweep
             if (acrylicLidRenderer != null && acrylicMaterial != null)
             {
                 if (acrylicPropBlock == null) acrylicPropBlock = new MaterialPropertyBlock();
                 acrylicLidRenderer.GetPropertyBlock(acrylicPropBlock);
-                acrylicPropBlock.SetVector(PropTiltXY, new Vector4(tilt.x, tilt.y, 0f, 0f));
+                acrylicPropBlock.SetVector(PropTiltXY, new Vector4(smoothedParallaxTilt.x, smoothedParallaxTilt.y, 0f, 0f));
                 acrylicLidRenderer.SetPropertyBlock(acrylicPropBlock);
+            }
+
+            // 5. Flowing animated imaginary line for active Path Guide Booster
+            if (pathGuideActive)
+            {
+                pathGuideScrollPhase = Mathf.Repeat(pathGuideScrollPhase + dt * 1.45f, 100f);
+                float pulseAlpha = 0.78f + 0.20f * Mathf.Sin(Time.unscaledTime * 5.2f);
+                for (int i = 0; i < pathGuideMaterials.Length; i++)
+                {
+                    if (pathGuideMaterials[i] != null)
+                    {
+                        pathGuideMaterials[i].mainTextureOffset = new Vector2(-pathGuideScrollPhase, 0f);
+                    }
+                }
+                for (int i = 0; i < pathGuideLines.Count; i++)
+                {
+                    LineRenderer lr = pathGuideLines[i];
+                    if (lr != null && lr.gameObject.activeSelf)
+                    {
+                        Color sc = lr.startColor;
+                        sc.a = pulseAlpha;
+                        lr.startColor = sc;
+                    }
+                }
+                if (pathSwitchBeacon != null && pathSwitchBeacon.gameObject.activeSelf)
+                {
+                    pathSwitchBeacon.Rotate(0f, 0f, -52f * dt);
+                    float s = 0.92f + 0.14f * Mathf.Sin(Time.unscaledTime * 6.0f);
+                    pathSwitchBeacon.localScale = new Vector3(s, s, 1f);
+                }
+
+                pathGuideRefreshTimer -= dt;
+                if (pathGuideRefreshTimer <= 0f)
+                {
+                    pathGuideRefreshTimer = 0.24f;
+                    RefreshPathGuideVisuals();
+                }
             }
         }
 
@@ -272,14 +392,17 @@ namespace GeometryBoxMaze
             if (deskBackdropObj != null)
             {
                 deskBackdropObj.SetActive(true);
+                deskBackdropObj.transform.localPosition = deskBackdropBasePos;
+                deskBackdropObj.transform.localRotation = Quaternion.identity;
                 return;
             }
             if (deskWoodSprite == null) return;
 
+            deskBackdropBasePos = new Vector3(0f, 0.25f, 1.05f);
             deskBackdropObj = new GameObject("ClassroomDeskBackdrop");
             deskBackdropObj.transform.SetParent(transform, false);
-            deskBackdropObj.transform.localPosition = new Vector3(0f, 0.25f, 0.95f);
-            float scale = 25.5f / Mathf.Max(1f, deskWoodSprite.bounds.size.y);
+            deskBackdropObj.transform.localPosition = deskBackdropBasePos;
+            float scale = 29.0f / Mathf.Max(1f, deskWoodSprite.bounds.size.y);
             deskBackdropObj.transform.localScale = new Vector3(scale, scale, 1f);
 
             deskBackdropRenderer = deskBackdropObj.AddComponent<SpriteRenderer>();
@@ -294,7 +417,10 @@ namespace GeometryBoxMaze
 
             Vector2 inner = levelData.trayInnerSize;
 
-            CreateSlicedSprite("BoxDeskShadow", visualHolder.transform, new Vector3(0.26f, -0.30f, 0.22f), inner + new Vector2(1.24f, 1.24f), trayBaseSprite, new Color(0.02f, 0.01f, 0.01f, 0.65f), -4);
+            boxDeskSoftShadowBasePos = new Vector3(0.32f, -0.36f, 0.42f);
+            boxDeskShadowBasePos = new Vector3(0.24f, -0.28f, 0.30f);
+            boxDeskSoftShadowTf = CreateSlicedSprite("BoxDeskSoftShadow", visualHolder.transform, boxDeskSoftShadowBasePos, inner + new Vector2(1.70f, 1.70f), trayBaseSprite, new Color(0.02f, 0.01f, 0.01f, 0.26f), -5).transform;
+            boxDeskShadowTf = CreateSlicedSprite("BoxDeskShadow", visualHolder.transform, boxDeskShadowBasePos, inner + new Vector2(1.24f, 1.24f), trayBaseSprite, new Color(0.02f, 0.01f, 0.01f, 0.58f), -4).transform;
             CreateSlicedSprite("ChromeBoxRim", visualHolder.transform, new Vector3(0f, 0f, -0.02f), inner + new Vector2(1.06f, 1.06f), trayBaseSprite, new Color(0.76f, 0.81f, 0.87f, 1f), -1);
             outerPlasticFrameSr = CreateSlicedSprite("OuterPlasticFrame", visualHolder.transform, new Vector3(0f, 0f, -0.05f), inner + new Vector2(0.84f, 0.84f), trayBaseSprite, levelData.outerFrameColor, 0).GetComponent<SpriteRenderer>();
             innerTrayFloorSr = CreateSlicedSprite("InnerTrayFloor", visualHolder.transform, new Vector3(0f, 0f, 0.03f), inner + new Vector2(0.08f, 0.08f), trayBaseSprite, levelData.trayColor, 1).GetComponent<SpriteRenderer>();
@@ -530,6 +656,7 @@ namespace GeometryBoxMaze
                 swObj.AddComponent<CircleCollider2D>();
                 GeometryMazeSwitchGate sw = swObj.AddComponent<GeometryMazeSwitchGate>();
                 sw.Initialize(gateObj, switchSprite != null ? switchSprite : circleSprite);
+                activeSwitches.Add(sw);
             }
         }
 
@@ -549,12 +676,13 @@ namespace GeometryBoxMaze
         private void BuildBreakableWalls(GeometryMazeLevelData levelData)
         {
             if (levelData.breakableWalls == null) return;
+            Sprite chalkSpr = breakableChalkSprite != null ? breakableChalkSprite : GeometryMazeRuntimeSprites.GetBreakableChalkSprite();
             for (int i = 0; i < levelData.breakableWalls.Count; i++)
             {
                 GameObject bObj = new GameObject($"ChalkWall_{i + 1}");
                 bObj.transform.SetParent(spawnedBoardRoot.transform, false);
                 GeometryMazeBreakableWall bw = bObj.AddComponent<GeometryMazeBreakableWall>();
-                bw.Initialize(levelData.breakableWalls[i], wallSprite);
+                bw.Initialize(levelData.breakableWalls[i], chalkSpr);
             }
         }
 
@@ -573,12 +701,13 @@ namespace GeometryBoxMaze
         private void BuildOneWayGates(GeometryMazeLevelData levelData)
         {
             if (levelData.oneWayGates == null) return;
+            Sprite gateSpr = oneWayGateSprite != null ? oneWayGateSprite : GeometryMazeRuntimeSprites.GetOneWayGateSprite();
             for (int i = 0; i < levelData.oneWayGates.Count; i++)
             {
                 GameObject oObj = new GameObject($"OneWayValve_{i + 1}");
                 oObj.transform.SetParent(spawnedBoardRoot.transform, false);
                 GeometryMazeOneWayGate gate = oObj.AddComponent<GeometryMazeOneWayGate>();
-                gate.Initialize(levelData.oneWayGates[i], speedStripSprite != null ? speedStripSprite : wallSprite);
+                gate.Initialize(levelData.oneWayGates[i], gateSpr);
             }
         }
 
@@ -616,14 +745,21 @@ namespace GeometryBoxMaze
         private void BuildStartAndGoal(GeometryMazeLevelData levelData, Action<GeometryMazeBallController, Vector3> onGoalReached)
         {
             float pocketRadius = Mathf.Clamp(levelData.ballRadius * 1.48f, 0.34f, 0.48f);
+            bool colorMatched = levelData.hasSecondBall && levelData.requireColorMatchedGoals;
 
-            SpawnStartPad("StartPad_1", levelData.startPosition, pocketRadius, new Color(0.18f, 0.52f, 0.92f, 0.34f));
-            SpawnGoalCup("GoalPocket_1", levelData.goalPosition, pocketRadius, Color.white, onGoalReached);
+            SpawnStartPad("StartPad_1", levelData.startPosition, pocketRadius,
+                colorMatched ? new Color(0.18f, 0.62f, 1f, 0.46f) : new Color(0.18f, 0.52f, 0.92f, 0.34f));
+            SpawnGoalCup("GoalPocket_1", levelData.goalPosition, pocketRadius,
+                colorMatched ? new Color(0.66f, 0.90f, 1f, 1f) : Color.white, onGoalReached,
+                colorMatched ? 0 : -1);
 
             if (levelData.hasSecondBall)
             {
-                SpawnStartPad("StartPad_2", levelData.secondStartPosition, pocketRadius, new Color(0.95f, 0.68f, 0.16f, 0.36f));
-                SpawnGoalCup("GoalPocket_2", levelData.secondGoalPosition, pocketRadius, new Color(1f, 0.92f, 0.72f, 1f), onGoalReached);
+                SpawnStartPad("StartPad_2", levelData.secondStartPosition, pocketRadius,
+                    colorMatched ? new Color(1f, 0.70f, 0.14f, 0.48f) : new Color(0.95f, 0.68f, 0.16f, 0.36f));
+                SpawnGoalCup("GoalPocket_2", levelData.secondGoalPosition, pocketRadius,
+                    new Color(1f, 0.88f, 0.56f, 1f), onGoalReached,
+                    colorMatched ? 1 : -1);
             }
         }
 
@@ -641,7 +777,7 @@ namespace GeometryBoxMaze
             sr.sortingOrder = 2;
         }
 
-        private void SpawnGoalCup(string goalName, Vector2 pos, float pocketRadius, Color tint, Action<GeometryMazeBallController, Vector3> onGoalReached)
+        private void SpawnGoalCup(string goalName, Vector2 pos, float pocketRadius, Color tint, Action<GeometryMazeBallController, Vector3> onGoalReached, int requiredBallIndex = -1)
         {
             GameObject goalObj = new GameObject(goalName);
             goalObj.transform.SetParent(spawnedBoardRoot.transform, false);
@@ -652,7 +788,8 @@ namespace GeometryBoxMaze
             goalSr.sortingOrder = 4;
 
             GeometryMazeGoal goalComp = goalObj.AddComponent<GeometryMazeGoal>();
-            goalComp.Initialize(pocketRadius, circleSprite, onGoalReached);
+            goalComp.Initialize(pocketRadius, circleSprite, onGoalReached, requiredBallIndex);
+            activeGoals.Add(goalComp);
         }
 
         private void BuildObstacles(GeometryMazeLevelData levelData)
@@ -698,9 +835,10 @@ namespace GeometryBoxMaze
                 return;
             }
 
+            bool colorMatch = levelData.hasSecondBall && levelData.requireColorMatchedGoals;
             GeometryMazeBallController ball1 = Instantiate(ballPrefab, spawnedBoardRoot.transform);
             ball1.name = "SteelBall_1";
-            ball1.SetBallIdentity(0, Color.white);
+            ball1.SetBallIdentity(0, Color.white, colorMatch);
             ball1.SetActiveHoles(activeHoles);
             ball1.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.startPosition.x, levelData.startPosition.y, 0f));
             if (onWallHit != null) ball1.OnWallHit += onWallHit;
@@ -711,7 +849,7 @@ namespace GeometryBoxMaze
             {
                 GeometryMazeBallController ball2 = Instantiate(ballPrefab, spawnedBoardRoot.transform);
                 ball2.name = "SteelBall_2";
-                ball2.SetBallIdentity(1, new Color(1.0f, 0.84f, 0.48f, 1f));
+                ball2.SetBallIdentity(1, new Color(1.0f, 0.84f, 0.48f, 1f), colorMatch);
                 ball2.SetActiveHoles(activeHoles);
                 ball2.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.secondStartPosition.x, levelData.secondStartPosition.y, 0f));
                 if (onWallHit != null) ball2.OnWallHit += onWallHit;
@@ -808,6 +946,198 @@ namespace GeometryBoxMaze
             sr.sprite = sprite;
             sr.color = color;
             sr.sortingOrder = order;
+        }
+
+        public bool ActivatePathGuide()
+        {
+            if (spawnedBoardRoot == null || currentLevel == null) return false;
+            if (pathGuideActive) return false;
+
+            pathGuideActive = true;
+            pathGuideRefreshTimer = 0f;
+            RefreshPathGuideVisuals();
+            return true;
+        }
+
+        public void ClearPathGuide()
+        {
+            pathGuideActive = false;
+            pathGuideRefreshTimer = 0f;
+            pathGuideLines.Clear();
+            pathSwitchBeacon = null;
+            if (pathGuideRoot != null)
+            {
+                Destroy(pathGuideRoot);
+                pathGuideRoot = null;
+            }
+        }
+
+        private void RefreshPathGuideVisuals()
+        {
+            if (!pathGuideActive || spawnedBoardRoot == null || currentLevel == null) return;
+
+            if (pathGuideRoot == null)
+            {
+                pathGuideRoot = new GameObject("PathGuideBoosterRoot");
+                pathGuideRoot.transform.SetParent(spawnedBoardRoot.transform, false);
+            }
+
+            int usedLines = 0;
+            bool showSwitchBeacon = false;
+            Vector2 switchBeaconPos = Vector2.zero;
+            HashSet<GeometryMazeGoal> assignedGoals = new HashSet<GeometryMazeGoal>();
+
+            for (int i = 0; i < activeBalls.Count; i++)
+            {
+                GeometryMazeBallController ball = activeBalls[i];
+                if (ball == null || ball.IsCapturedInGoal) continue;
+
+                GeometryMazeGoal targetGoal = FindTargetGoalForBall(ball, assignedGoals);
+                if (targetGoal == null) continue;
+                assignedGoals.Add(targetGoal);
+
+                Vector2 ballPos = ball.transform.localPosition;
+                Vector2 goalPos = targetGoal.transform.localPosition;
+
+                bool solved = GeometryMazePathSolver.TryComputeGuideSegments(
+                    currentLevel,
+                    ballPos,
+                    goalPos,
+                    activeSwitches,
+                    solvedSegmentsScratch,
+                    out Vector2 swPos,
+                    out bool hasSw);
+
+                if (!solved || solvedSegmentsScratch.Count == 0)
+                {
+                    solvedSegmentsScratch.Clear();
+                    solvedSegmentsScratch.Add(new List<Vector2> { ballPos, goalPos });
+                }
+                else if (hasSw && !showSwitchBeacon)
+                {
+                    showSwitchBeacon = true;
+                    switchBeaconPos = swPos;
+                }
+
+                Material mat = EnsureGuideMaterial(ball.BallIndex == 1 ? 1 : 0);
+                Color pathCol = ball.BallIndex == 1
+                    ? new Color(1.0f, 0.84f, 0.24f, 0.92f)
+                    : new Color(0.18f, 0.92f, 1.0f, 0.92f);
+
+                for (int s = 0; s < solvedSegmentsScratch.Count; s++)
+                {
+                    List<Vector2> pts = solvedSegmentsScratch[s];
+                    if (pts == null || pts.Count < 2) continue;
+
+                    LineRenderer lr = GetOrCreateGuideLine(usedLines++);
+                    lr.gameObject.SetActive(true);
+                    lr.sharedMaterial = mat;
+                    lr.startColor = pathCol;
+                    lr.endColor = new Color(pathCol.r, pathCol.g, pathCol.b, 1f);
+                    lr.positionCount = pts.Count;
+                    for (int p = 0; p < pts.Count; p++)
+                    {
+                        lr.SetPosition(p, new Vector3(pts[p].x, pts[p].y, -0.02f));
+                    }
+                }
+            }
+
+            for (int k = usedLines; k < pathGuideLines.Count; k++)
+            {
+                if (pathGuideLines[k] != null) pathGuideLines[k].gameObject.SetActive(false);
+            }
+
+            UpdateSwitchBeacon(showSwitchBeacon, switchBeaconPos);
+        }
+
+        private GeometryMazeGoal FindTargetGoalForBall(GeometryMazeBallController ball, HashSet<GeometryMazeGoal> assignedGoals)
+        {
+            GeometryMazeGoal bestFallback = null;
+            float bestDistSq = float.MaxValue;
+            Vector2 bPos = ball.transform.localPosition;
+
+            for (int i = 0; i < activeGoals.Count; i++)
+            {
+                GeometryMazeGoal g = activeGoals[i];
+                if (g == null || g.IsCompleted) continue;
+
+                if (g.ExpectedBallIndex >= 0 && g.ExpectedBallIndex == ball.BallIndex)
+                {
+                    return g;
+                }
+                if (g.ExpectedBallIndex >= 0 && g.ExpectedBallIndex != ball.BallIndex)
+                {
+                    continue;
+                }
+
+                if (assignedGoals.Contains(g)) continue;
+                float dSq = ((Vector2)g.transform.localPosition - bPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    bestFallback = g;
+                }
+            }
+            return bestFallback;
+        }
+
+        private LineRenderer GetOrCreateGuideLine(int index)
+        {
+            while (pathGuideLines.Count <= index)
+            {
+                GameObject go = new GameObject($"GuidePathLine_{pathGuideLines.Count + 1}");
+                go.transform.SetParent(pathGuideRoot.transform, false);
+                LineRenderer lr = go.AddComponent<LineRenderer>();
+                lr.useWorldSpace = false;
+                lr.textureMode = LineTextureMode.Tile;
+                lr.alignment = LineAlignment.TransformZ;
+                lr.sortingOrder = 5;
+                lr.startWidth = 0.145f;
+                lr.endWidth = 0.145f;
+                lr.numCornerVertices = 4;
+                lr.numCapVertices = 4;
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                lr.receiveShadows = false;
+                pathGuideLines.Add(lr);
+            }
+            return pathGuideLines[index];
+        }
+
+        private Material EnsureGuideMaterial(int slot)
+        {
+            int idx = Mathf.Clamp(slot, 0, pathGuideMaterials.Length - 1);
+            if (pathGuideMaterials[idx] == null)
+            {
+                Shader sh = Shader.Find("Sprites/Default");
+                Material m = new Material(sh);
+                m.mainTexture = GeometryMazeRuntimeSprites.GetDashedGuideTexture();
+                m.mainTextureScale = new Vector2(1.55f, 1f);
+                pathGuideMaterials[idx] = m;
+            }
+            return pathGuideMaterials[idx];
+        }
+
+        private void UpdateSwitchBeacon(bool visible, Vector2 worldPos)
+        {
+            if (!visible)
+            {
+                if (pathSwitchBeacon != null) pathSwitchBeacon.gameObject.SetActive(false);
+                return;
+            }
+
+            if (pathSwitchBeacon == null)
+            {
+                GameObject ringGo = new GameObject("GuideSwitchBeacon");
+                ringGo.transform.SetParent(pathGuideRoot.transform, false);
+                SpriteRenderer sr = ringGo.AddComponent<SpriteRenderer>();
+                sr.sprite = GeometryMazeRuntimeSprites.GetDottedRingSprite();
+                sr.color = new Color(0.24f, 0.96f, 1f, 0.92f);
+                sr.sortingOrder = 5;
+                pathSwitchBeacon = ringGo.transform;
+            }
+
+            pathSwitchBeacon.gameObject.SetActive(true);
+            pathSwitchBeacon.localPosition = new Vector3(worldPos.x, worldPos.y, -0.025f);
         }
     }
 }

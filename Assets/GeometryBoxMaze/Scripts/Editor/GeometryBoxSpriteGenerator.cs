@@ -18,41 +18,50 @@ namespace GeometryBoxMaze.Editor
         {
             Directory.CreateDirectory(SPRITES_FOLDER);
 
-            WriteAndConfigure("Chrome_Steel_Ball.png", CreateChromeBallTexture(128), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Chrome_Steel_Ball.png", CreateChromeBallTexture(128), Vector4.zero, FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Chrome_Ball_Glint.png", CreateBallGlintTexture(96), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Ball_Shadow.png", CreateShadowTexture(96), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Desk_Wood_Bg.png", CreateWoodDeskTexture(512), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("Tray_Plastic_Base.png", CreateTrayTexture(256), new Vector4(28, 28, 28, 28), FilterMode.Bilinear);
-            WriteAndConfigure("Maze_Wall_Segment.png", CreateWallTexture(128), new Vector4(22, 22, 22, 22), FilterMode.Bilinear);
+            WriteAndConfigure("Tray_Plastic_Base.png", CreateTrayTexture(256), new Vector4(28, 28, 28, 28), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
+            WriteAndConfigure("Maze_Wall_Segment.png", CreateWallTexture(128), new Vector4(22, 22, 22, 22), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Hole_Pit.png", CreateHoleTexture(128), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Goal_Pocket.png", CreateGoalTexture(128), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("Obstacle_Bar.png", CreateObstacleTexture(128), new Vector4(20, 20, 20, 20), FilterMode.Bilinear);
-            WriteAndConfigure("Eraser_Bumper.png", CreateEraserTexture(128, 64), new Vector4(16, 16, 16, 16), FilterMode.Bilinear);
+            WriteAndConfigure("Obstacle_Bar.png", CreateObstacleTexture(128), new Vector4(20, 20, 20, 20), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
+            WriteAndConfigure("Eraser_Bumper.png", CreateEraserTexture(128, 64), new Vector4(16, 16, 16, 16), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Gold_Pin.png", CreateGoldPinTexture(96), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Switch_Plate.png", CreateSwitchTexture(96), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("Locked_Gate.png", CreateLockedGateTexture(128), new Vector4(20, 20, 20, 20), FilterMode.Bilinear);
+            WriteAndConfigure("Locked_Gate.png", CreateLockedGateTexture(128), new Vector4(20, 20, 20, 20), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Box_Hinge.png", CreateHingeTexture(96, 64), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Box_Clasp.png", CreateClaspTexture(64, 112), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Protractor_Watermark.png", CreateProtractorTexture(256), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Ruler_Edge.png", CreateRulerTexture(512, 64), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Star_Icon.png", CreateStarTexture(64), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Circle_Soft.png", CreateCircleTexture(96), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("UI_Card_9Slice.png", CreateUICardTexture(128, 26f, false), new Vector4(28, 28, 28, 28), FilterMode.Bilinear);
-            WriteAndConfigure("UI_Button_9Slice.png", CreateUICardTexture(128, 26f, true), new Vector4(26, 26, 26, 26), FilterMode.Bilinear);
-            WriteAndConfigure("Acrylic_Lid_Glare.png", CreateAcrylicLidTexture(512), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("UI_Card_9Slice.png", CreateUICardTexture(128, 26f, false), new Vector4(28, 28, 28, 28), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
+            WriteAndConfigure("UI_Button_9Slice.png", CreateUICardTexture(128, 26f, true), new Vector4(26, 26, 26, 26), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
+            WriteAndConfigure("Acrylic_Lid_Glare.png", CreateAcrylicLidTexture(512), Vector4.zero, FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Magnet_Tile.png", CreateMagnetTexture(128), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Compass_Pendulum.png", CreateCompassPendulumTexture(96, 256), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("Speed_Strip.png", CreateSpeedStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear);
-            WriteAndConfigure("Sticky_Strip.png", CreateStickyStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear);
+            WriteAndConfigure("Speed_Strip.png", CreateSpeedStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
+            WriteAndConfigure("Sticky_Strip.png", CreateStickyStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
 
             // Spiral-Notebook Zigzag Map & Protractor Spinner UI Sprites
-            WriteAndConfigure("UI_GraphPaper_Bg.png", GeometryMazeRuntimeSprites.CreateGraphPaperTexture(512), Vector4.zero, FilterMode.Bilinear, TextureWrapMode.Repeat);
+            WriteAndConfigure("UI_GraphPaper_Bg.png", GeometryMazeRuntimeSprites.CreateGraphPaperTexture(512), Vector4.zero, FilterMode.Bilinear, TextureWrapMode.Repeat, SpriteMeshType.FullRect);
+            WriteAndConfigure("UI_CyberGraphPaper_Bg.png", GeometryMazeRuntimeSprites.CreateCyberGraphPaperTexture(512), Vector4.zero, FilterMode.Bilinear, TextureWrapMode.Repeat, SpriteMeshType.FullRect);
             WriteAndConfigure("Geometry_SpinWheel.png", GeometryMazeRuntimeSprites.CreateSpinWheelTexture(512), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Geometry_WheelPointer.png", GeometryMazeRuntimeSprites.CreateWheelPointerTexture(96, 112), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("UI_Pill_9Slice.png", GeometryMazeRuntimeSprites.CreatePillTexture(128), new Vector4(48, 48, 48, 48), FilterMode.Bilinear);
+            WriteAndConfigure("UI_Pill_9Slice.png", GeometryMazeRuntimeSprites.CreatePillTexture(128), new Vector4(63, 63, 63, 63), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("UI_DottedRing.png", GeometryMazeRuntimeSprites.CreateDottedRingTexture(256), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("UI_RulerDock.png", GeometryMazeRuntimeSprites.CreateRulerDockTexture(512, 128), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("UI_SetSquare.png", GeometryMazeRuntimeSprites.CreateSetSquareTexture(128), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Breakable_Chalk_Wall.png", GeometryMazeRuntimeSprites.CreateBreakableChalkTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
+            WriteAndConfigure("OneWay_Valve_Gate.png", GeometryMazeRuntimeSprites.CreateOneWayGateTexture(128), new Vector4(16, 16, 16, 16), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
+            WriteAndConfigure("Phone_Tilt_Icon.png", GeometryMazeRuntimeSprites.CreatePhoneTiltTexture(128, 192), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Hand_Pointer_Icon.png", GeometryMazeRuntimeSprites.CreateHandPointerTexture(128), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("UI_DashedGuide_Tile.png", GeometryMazeRuntimeSprites.CreateDashedGuideTexture(64, 32), Vector4.zero, FilterMode.Bilinear, TextureWrapMode.Repeat, SpriteMeshType.FullRect);
+            WriteAndConfigure("UI_PitShield_Icon.png", GeometryMazeRuntimeSprites.CreatePitShieldIconTexture(128), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("School_Pencil.png", GeometryMazeRuntimeSprites.CreateSchoolPencilTexture(256, 48), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("School_Sharpener.png", GeometryMazeRuntimeSprites.CreateSchoolSharpenerTexture(96, 64), Vector4.zero, FilterMode.Bilinear);
 
             AssetDatabase.Refresh();
         }
@@ -63,7 +72,13 @@ namespace GeometryBoxMaze.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        private static void WriteAndConfigure(string fileName, Texture2D tex, Vector4 border, FilterMode filter, TextureWrapMode wrapMode = TextureWrapMode.Clamp)
+        private static void WriteAndConfigure(
+            string fileName,
+            Texture2D tex,
+            Vector4 border,
+            FilterMode filter,
+            TextureWrapMode wrapMode = TextureWrapMode.Clamp,
+            SpriteMeshType spriteMeshType = SpriteMeshType.Tight)
         {
             string assetPath = $"{SPRITES_FOLDER}/{fileName}";
             byte[] png = tex.EncodeToPNG();
@@ -82,6 +97,10 @@ namespace GeometryBoxMaze.Editor
                 ti.wrapMode = wrapMode;
                 ti.alphaIsTransparency = true;
                 ti.mipmapEnabled = false;
+                TextureImporterSettings tis = new TextureImporterSettings();
+                ti.ReadTextureSettings(tis);
+                tis.spriteMeshType = spriteMeshType;
+                ti.SetTextureSettings(tis);
                 ti.SaveAndReimport();
             }
         }

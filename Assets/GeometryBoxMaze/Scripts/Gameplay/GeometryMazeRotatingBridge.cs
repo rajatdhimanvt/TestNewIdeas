@@ -47,6 +47,18 @@ namespace GeometryBoxMaze
             BoxCollider2D col = GetComponent<BoxCollider2D>();
             col.size = def.armSize;
             col.isTrigger = false;
+
+            if (transform.Find("PivotPin") == null)
+            {
+                GameObject pin = new GameObject("PivotPin");
+                pin.transform.SetParent(transform, false);
+                pin.transform.localPosition = new Vector3(0f, 0f, -0.02f);
+                pin.transform.localScale = new Vector3(0.26f, 0.26f, 1f);
+                SpriteRenderer pSr = pin.AddComponent<SpriteRenderer>();
+                pSr.sprite = GeometryMazeRuntimeSprites.GetDottedRingSprite();
+                pSr.color = new Color(1f, 0.88f, 0.30f, 0.95f);
+                pSr.sortingOrder = 7;
+            }
         }
 
         private void FixedUpdate()

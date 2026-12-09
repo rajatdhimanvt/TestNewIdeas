@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73d9eccb628ad454f8b2cc52a797ce22, type: 3}
+  m_Name: GeometryMazeChapter_04
+  m_EditorClassIdentifier: 
+  chapterNumber: 4
+  chapterTitle: "CH. IV  \u2022  PORTALS & CHALK LAB"
+  bannerAccentColor: {r: 0.12, g: 0.76, b: 0.44, a: 1}
+  bannerScale: 1
+  overrideBannerTypography: 0
+  customFontSize: 20
+  customTextColor: {r: 1, g: 1, b: 1, a: 1}
+  customBorderColor: {r: 0.988, g: 0.974, b: 0.936, a: 0.98}
+  customBannerSize: {x: 448, y: 48}
+  extraGapBeforeOverride: -1
+  dividerYOffsetOverride: -9999
+  levels:
+  - {fileID: 11400000, guid: fed78f7ca44142d4f9f66d2c2b2fd515, type: 2}
+  - {fileID: 11400000, guid: 0d7f446e79d01a54dad85ee7cf8f5d3d, type: 2}
+  - {fileID: 11400000, guid: dec6ac381723de54fae89d78cafa25cb, type: 2}
+  - {fileID: 11400000, guid: 0dabdef9e6b4c4f47832f39f6d28fddc, type: 2}
+  - {fileID: 11400000, guid: afc83dec80a9f3b43b2e0b0482430a20, type: 2}
+  hasEndGift: 1
+  endGiftOffsetFromLastNode: {x: -265, y: -45}
+  giftBonusCoins: 0
+  giftBonusShields: 1
+  stickers:
+  - stickerName: SetSquare
+    kind: 2
+    customSprite: {fileID: 0}
+    chapterLocalLevelIndex: 1
+    offsetFromNode: {x: 308, y: -10}
+    size: {x: 118, y: 118}
+    rotationDeg: -18
+    tint: {r: 1, g: 1, b: 1, a: 0.74}
+  - stickerName: Protractor
+    kind: 4
+    customSprite: {fileID: 0}
+    chapterLocalLevelIndex: 4
+    offsetFromNode: {x: -260, y: -20}
+    size: {x: 170, y: 170}
+    rotationDeg: 14
+    tint: {r: 0.14, g: 0.58, b: 0.4, a: 0.24}

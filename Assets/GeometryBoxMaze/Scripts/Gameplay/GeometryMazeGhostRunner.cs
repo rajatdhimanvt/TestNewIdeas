@@ -11,6 +11,7 @@ namespace GeometryBoxMaze
     public class GeometryMazeGhostRunner : MonoBehaviour
     {
         private const string PREF_GHOST_PREFIX = "GeometryMaze_GhostPath_L";
+        private const string PREF_DAILY_GHOST_PREFIX = "GeometryMaze_GhostDaily_";
         private const float SAMPLE_INTERVAL = 0.10f;
         private const int MAX_SAMPLES = 650;
 
@@ -22,6 +23,7 @@ namespace GeometryBoxMaze
         private SpriteRenderer ghostSr;
 
         private int activeLevelNumber;
+        private string activeDailyKey;
         private bool isRecording;
         private float sampleTimer;
         private Transform trackedBall;
@@ -30,19 +32,32 @@ namespace GeometryBoxMaze
 
         public void BeginRun(int levelNumber, Transform ballTransform, Transform boardParent, Sprite ballSprite, float ballRadius)
         {
+            activeDailyKey = string.Empty;
+            BeginRunInternal(levelNumber, string.Empty, ballTransform, boardParent, ballSprite, ballRadius);
+        }
+
+        public void BeginDailyRun(string dailyUtcKey, Transform ballTransform, Transform boardParent, Sprite ballSprite, float ballRadius)
+        {
+            BeginRunInternal(0, dailyUtcKey ?? string.Empty, ballTransform, boardParent, ballSprite, ballRadius);
+        }
+
+        private void BeginRunInternal(int levelNumber, string dailyKey, Transform ballTransform, Transform boardParent, Sprite ballSprite, float ballRadius)
+        {
             ClearGhostVisual();
             recordSamples.Clear();
             activeLevelNumber = levelNumber;
+            activeDailyKey = dailyKey;
             trackedBall = ballTransform;
             sampleTimer = 0f;
-            isRecording = levelNumber > 0 && ballTransform != null;
+            isRecording = (levelNumber > 0 || !string.IsNullOrEmpty(dailyKey)) && ballTransform != null;
 
             if (isRecording)
             {
                 recordSamples.Add(new Vector2(ballTransform.localPosition.x, ballTransform.localPosition.y));
             }
 
-            playbackSamples = LoadPath(levelNumber);
+            string storageKey = GetStorageKey(levelNumber, dailyKey);
+            playbackSamples = !string.IsNullOrEmpty(storageKey) ? LoadPathByKey(storageKey) : null;
             if (HasPlayback && boardParent != null && ballSprite != null)
             {
                 ghostObj = new GameObject("BestTimeGhostMarble");
@@ -92,22 +107,29 @@ namespace GeometryBoxMaze
         public void CompleteRunAndSaveIfBest(float finalTime)
         {
             isRecording = false;
-            if (activeLevelNumber <= 0 || recordSamples.Count < 2) return;
+            if (recordSamples.Count < 2) return;
 
-            float prevBest = GeometryMazeProgress.GetBestTime(activeLevelNumber);
+            string storageKey = GetStorageKey(activeLevelNumber, activeDailyKey);
+            if (string.IsNullOrEmpty(storageKey)) return;
+
+            float prevBest = !string.IsNullOrEmpty(activeDailyKey)
+                ? GeometryMazeProgress.GetTodayDailyBestTime()
+                : GeometryMazeProgress.GetBestTime(activeLevelNumber);
+
             if (prevBest <= 0.01f || finalTime <= prevBest + 0.02f)
             {
                 if (trackedBall != null)
                 {
                     recordSamples.Add(new Vector2(trackedBall.localPosition.x, trackedBall.localPosition.y));
                 }
-                SavePath(activeLevelNumber, recordSamples);
+                SavePathByKey(storageKey, recordSamples);
             }
         }
 
         public void StopAndClear()
         {
             isRecording = false;
+            activeDailyKey = string.Empty;
             trackedBall = null;
             playbackSamples = null;
             ClearGhostVisual();
@@ -124,7 +146,14 @@ namespace GeometryBoxMaze
             ghostSr = null;
         }
 
-        private static void SavePath(int levelNumber, List<Vector2> samples)
+        private static string GetStorageKey(int levelNumber, string dailyKey)
+        {
+            if (!string.IsNullOrEmpty(dailyKey)) return PREF_DAILY_GHOST_PREFIX + dailyKey;
+            if (levelNumber > 0) return PREF_GHOST_PREFIX + levelNumber;
+            return string.Empty;
+        }
+
+        private static void SavePathByKey(string key, List<Vector2> samples)
         {
             int count = samples.Count;
             byte[] bytes = new byte[count * 8];
@@ -133,14 +162,14 @@ namespace GeometryBoxMaze
                 Buffer.BlockCopy(BitConverter.GetBytes(samples[i].x), 0, bytes, i * 8, 4);
                 Buffer.BlockCopy(BitConverter.GetBytes(samples[i].y), 0, bytes, i * 8 + 4, 4);
             }
-            PlayerPrefs.SetString(PREF_GHOST_PREFIX + levelNumber, Convert.ToBase64String(bytes));
+            PlayerPrefs.SetString(key, Convert.ToBase64String(bytes));
             PlayerPrefs.Save();
         }
 
-        private static Vector2[] LoadPath(int levelNumber)
+        private static Vector2[] LoadPathByKey(string key)
         {
-            if (levelNumber <= 0) return null;
-            string raw = PlayerPrefs.GetString(PREF_GHOST_PREFIX + levelNumber, string.Empty);
+            if (string.IsNullOrEmpty(key)) return null;
+            string raw = PlayerPrefs.GetString(key, string.Empty);
             if (string.IsNullOrEmpty(raw)) return null;
 
             try

@@ -35,7 +35,12 @@ namespace GeometryBoxMaze.Editor
             PlaceMagnet,
             PlacePendulum,
             PlaceSpeedStrip,
-            PlaceStickyStrip
+            PlaceStickyStrip,
+            PlacePortalPair,
+            PlaceBreakableWall,
+            PlaceRotatingBridge,
+            PlaceOneWayGate,
+            PlaceSlingshot
         }
 
         private enum TrayThemePreset
@@ -74,7 +79,12 @@ namespace GeometryBoxMaze.Editor
             "Horseshoe Magnet",
             "Compass Pendulum",
             "Speed Strip",
-            "Sticky Glue"
+            "Sticky Glue",
+            "Ink Portal (2-Step)",
+            "Chalk Break Wall",
+            "Rotating Bridge",
+            "One-Way Valve",
+            "Slingshot (2-Step)"
         };
 
         // Catalog & Working State
@@ -98,6 +108,14 @@ namespace GeometryBoxMaze.Editor
         private float placePendulumSwing = 46f;
         private float placeStripLength = 1.35f;
         private float placeStripAngle = 0f;
+        private float placeBreakableLength = 1.25f;
+        private float placeBreakableAngle = 0f;
+        private float placeBreakableSpeed = 4.6f;
+        private float placeBridgeLength = 2.0f;
+        private float placeBridgeStepAngle = 90f;
+        private float placeOneWayLength = 1.2f;
+        private float placeOneWayAngle = 0f;
+        private float placeSlingshotForce = 11.5f;
 
         // Auto-Generator Base Settings
         private int genCols = 6;
@@ -113,6 +131,11 @@ namespace GeometryBoxMaze.Editor
         private bool genPendulum = false;
         private bool genSpeedStrip = false;
         private bool genStickyStrip = false;
+        private bool genPortal = false;
+        private bool genBreakable = false;
+        private bool genRotatingBridge = false;
+        private bool genOneWayGate = false;
+        private bool genSlingshot = false;
         private bool genSecondBall = false;
 
         // Interactive Mouse State
@@ -203,6 +226,7 @@ namespace GeometryBoxMaze.Editor
             workingCopy.goalPosition = src.goalPosition;
             workingCopy.ballRadius = src.ballRadius;
             workingCopy.hasSecondBall = src.hasSecondBall;
+            workingCopy.requireColorMatchedGoals = src.requireColorMatchedGoals;
             workingCopy.secondStartPosition = src.secondStartPosition;
             workingCopy.secondGoalPosition = src.secondGoalPosition;
             workingCopy.walls = new List<MazeWallDefinition>(src.walls ?? new List<MazeWallDefinition>());
@@ -214,6 +238,11 @@ namespace GeometryBoxMaze.Editor
             workingCopy.magnets = new List<MazeMagnetDefinition>(src.magnets ?? new List<MazeMagnetDefinition>());
             workingCopy.pendulums = new List<MazePendulumDefinition>(src.pendulums ?? new List<MazePendulumDefinition>());
             workingCopy.surfaceZones = new List<MazeSurfaceZoneDefinition>(src.surfaceZones ?? new List<MazeSurfaceZoneDefinition>());
+            workingCopy.portalPairs = new List<MazePortalPairDefinition>(src.portalPairs ?? new List<MazePortalPairDefinition>());
+            workingCopy.breakableWalls = new List<MazeBreakableWallDefinition>(src.breakableWalls ?? new List<MazeBreakableWallDefinition>());
+            workingCopy.rotatingBridges = new List<MazeRotatingBridgeDefinition>(src.rotatingBridges ?? new List<MazeRotatingBridgeDefinition>());
+            workingCopy.oneWayGates = new List<MazeOneWayGateDefinition>(src.oneWayGates ?? new List<MazeOneWayGateDefinition>());
+            workingCopy.slingshots = new List<MazeSlingshotDefinition>(src.slingshots ?? new List<MazeSlingshotDefinition>());
 
             themePreset = TrayThemePreset.CustomColors;
             if (src.ballRadius <= 0.235f) { genCols = 7; genRows = 11; }
@@ -241,6 +270,7 @@ namespace GeometryBoxMaze.Editor
             workingCopy.goalPosition = new Vector2(2.6f, 4.6f);
             workingCopy.ballRadius = 0.25f;
             workingCopy.hasSecondBall = false;
+            workingCopy.requireColorMatchedGoals = false;
             workingCopy.secondStartPosition = new Vector2(2.6f, -4.6f);
             workingCopy.secondGoalPosition = new Vector2(-2.6f, 4.6f);
             workingCopy.walls = new List<MazeWallDefinition>();
@@ -252,6 +282,11 @@ namespace GeometryBoxMaze.Editor
             workingCopy.magnets = new List<MazeMagnetDefinition>();
             workingCopy.pendulums = new List<MazePendulumDefinition>();
             workingCopy.surfaceZones = new List<MazeSurfaceZoneDefinition>();
+            workingCopy.portalPairs = new List<MazePortalPairDefinition>();
+            workingCopy.breakableWalls = new List<MazeBreakableWallDefinition>();
+            workingCopy.rotatingBridges = new List<MazeRotatingBridgeDefinition>();
+            workingCopy.oneWayGates = new List<MazeOneWayGateDefinition>();
+            workingCopy.slingshots = new List<MazeSlingshotDefinition>();
             hasPendingSecondPoint = false;
             isDraggingWall = false;
             RevalidatePuzzlePath();
@@ -332,7 +367,7 @@ namespace GeometryBoxMaze.Editor
 
             // 2. INTERACTIVE PAINT TOOLS PALETTE
             EditorGUILayout.LabelField("Paint & Draw Tools", EditorStyles.boldLabel);
-            int pickedTool = GUILayout.SelectionGrid((int)activeTool, TOOL_LABELS, 2, GUILayout.Height(225f));
+            int pickedTool = GUILayout.SelectionGrid((int)activeTool, TOOL_LABELS, 2, GUILayout.Height(286f));
             if (pickedTool != (int)activeTool)
             {
                 activeTool = (PaintTool)pickedTool;
@@ -375,6 +410,26 @@ namespace GeometryBoxMaze.Editor
                 placeStripLength = EditorGUILayout.Slider("Strip Length", placeStripLength, 0.7f, 2.8f);
                 placeStripAngle = EditorGUILayout.Slider("Direction / Angle", placeStripAngle, -180f, 180f);
             }
+            else if (activeTool == PaintTool.PlaceBreakableWall)
+            {
+                placeBreakableLength = EditorGUILayout.Slider("Chalk Wall Length", placeBreakableLength, 0.6f, 2.6f);
+                placeBreakableAngle = EditorGUILayout.Slider("Chalk Wall Angle", placeBreakableAngle, -90f, 90f);
+                placeBreakableSpeed = EditorGUILayout.Slider("Smash Speed", placeBreakableSpeed, 2.8f, 7.5f);
+            }
+            else if (activeTool == PaintTool.PlaceRotatingBridge)
+            {
+                placeBridgeLength = EditorGUILayout.Slider("Bridge Arm Length", placeBridgeLength, 1.1f, 3.0f);
+                placeBridgeStepAngle = EditorGUILayout.Slider("Step Angle (Deg)", placeBridgeStepAngle, 45f, 180f);
+            }
+            else if (activeTool == PaintTool.PlaceOneWayGate)
+            {
+                placeOneWayLength = EditorGUILayout.Slider("Valve Width", placeOneWayLength, 0.7f, 2.4f);
+                placeOneWayAngle = EditorGUILayout.Slider("Pass Angle (Deg)", placeOneWayAngle, -180f, 180f);
+            }
+            else if (activeTool == PaintTool.PlaceSlingshot)
+            {
+                placeSlingshotForce = EditorGUILayout.Slider("Launch Impulse", placeSlingshotForce, 7f, 18f);
+            }
             EditorGUILayout.EndVertical();
 
             GUILayout.Space(8f);
@@ -402,6 +457,11 @@ namespace GeometryBoxMaze.Editor
             genPendulum = EditorGUILayout.Toggle("Compass Pendulum", genPendulum);
             genSpeedStrip = EditorGUILayout.Toggle("Speed Ruler Strip", genSpeedStrip);
             genStickyStrip = EditorGUILayout.Toggle("Sticky Glue Patch", genStickyStrip);
+            genPortal = EditorGUILayout.Toggle("Ink Portal Pair", genPortal);
+            genBreakable = EditorGUILayout.Toggle("Chalk Break Walls", genBreakable);
+            genRotatingBridge = EditorGUILayout.Toggle("Rotating Divider Bridge", genRotatingBridge);
+            genOneWayGate = EditorGUILayout.Toggle("One-Way Valve Gate", genOneWayGate);
+            genSlingshot = EditorGUILayout.Toggle("Elastic Slingshot", genSlingshot);
             genSecondBall = EditorGUILayout.Toggle("2-Ball Twin Mode", genSecondBall);
 
             EditorGUILayout.BeginHorizontal();
@@ -422,6 +482,11 @@ namespace GeometryBoxMaze.Editor
                 workingCopy.magnets.Clear();
                 workingCopy.pendulums.Clear();
                 workingCopy.surfaceZones.Clear();
+                workingCopy.portalPairs.Clear();
+                workingCopy.breakableWalls.Clear();
+                workingCopy.rotatingBridges.Clear();
+                workingCopy.oneWayGates.Clear();
+                workingCopy.slingshots.Clear();
                 hasPendingSecondPoint = false;
                 RevalidatePuzzlePath();
                 statusToast = "Cleared all walls and obstacles.";
@@ -445,6 +510,10 @@ namespace GeometryBoxMaze.Editor
             {
                 workingCopy.hasSecondBall = nextSecondBall;
                 RevalidatePuzzlePath();
+            }
+            if (workingCopy.hasSecondBall)
+            {
+                workingCopy.requireColorMatchedGoals = EditorGUILayout.Toggle("Color-Matched Pockets", workingCopy.requireColorMatchedGoals);
             }
 
             TrayThemePreset newTheme = (TrayThemePreset)EditorGUILayout.EnumPopup("Box Color Theme", themePreset);
@@ -741,6 +810,77 @@ namespace GeometryBoxMaze.Editor
                 }
             }
 
+            // 10. Ink Portal Pairs
+            if (workingCopy.portalPairs != null)
+            {
+                foreach (MazePortalPairDefinition pt in workingCopy.portalPairs)
+                {
+                    Vector2 a = WorldToGui(pt.positionA, innerRect);
+                    Vector2 b = WorldToGui(pt.positionB, innerRect);
+                    float rPx = WorldSizeToPixels(Mathf.Max(0.28f, pt.radius), innerRect);
+                    Color pc = pt.portalColor.a > 0.05f ? pt.portalColor : new Color(0.56f, 0.30f, 0.94f, 1f);
+                    Handles.color = new Color(pc.r, pc.g, pc.b, 0.65f);
+                    Handles.DrawDottedLine(a, b, 5f);
+                    Handles.color = pc;
+                    Handles.DrawWireDisc(a, Vector3.forward, rPx);
+                    Handles.DrawWireDisc(b, Vector3.forward, rPx);
+                    Handles.DrawSolidDisc(a, Vector3.forward, rPx * 0.45f);
+                    Handles.DrawSolidDisc(b, Vector3.forward, rPx * 0.45f);
+                }
+            }
+
+            // 11. Chalk Breakable Walls
+            if (workingCopy.breakableWalls != null)
+            {
+                foreach (MazeBreakableWallDefinition bw in workingCopy.breakableWalls)
+                {
+                    DrawOrientedBox(bw.position, bw.size, bw.rotationDeg, innerRect, new Color(0.95f, 0.91f, 0.78f, 0.95f));
+                }
+            }
+
+            // 12. Rotating Dividers / Bridges
+            if (workingCopy.rotatingBridges != null)
+            {
+                foreach (MazeRotatingBridgeDefinition rb in workingCopy.rotatingBridges)
+                {
+                    DrawOrientedBox(rb.pivotPosition, rb.armSize, rb.baseRotationDeg, innerRect, new Color(0.24f, 0.52f, 0.88f, 0.9f));
+                    Vector2 p = WorldToGui(rb.pivotPosition, innerRect);
+                    Handles.color = new Color(0.96f, 0.78f, 0.22f, 1f);
+                    Handles.DrawSolidDisc(p, Vector3.forward, ballPx * 0.65f);
+                }
+            }
+
+            // 13. One-Way Valve Gates
+            if (workingCopy.oneWayGates != null)
+            {
+                foreach (MazeOneWayGateDefinition og in workingCopy.oneWayGates)
+                {
+                    DrawOrientedBox(og.position, og.size, og.rotationDeg, innerRect, new Color(0.18f, 0.80f, 0.48f, 0.88f));
+                    float rad = og.rotationDeg * Mathf.Deg2Rad;
+                    Vector2 passDir = new Vector2(-Mathf.Sin(rad), Mathf.Cos(rad));
+                    Vector2 c = WorldToGui(og.position, innerRect);
+                    Vector2 tip = WorldToGui(og.position + passDir * 0.55f, innerRect);
+                    Handles.color = new Color(0.84f, 1f, 0.88f, 1f);
+                    Handles.DrawAAPolyLine(4f, c, tip);
+                    Handles.DrawSolidDisc(tip, Vector3.forward, 4f);
+                }
+            }
+
+            // 14. Elastic Slingshots
+            if (workingCopy.slingshots != null)
+            {
+                foreach (MazeSlingshotDefinition sl in workingCopy.slingshots)
+                {
+                    Vector2 a = WorldToGui(sl.anchorA, innerRect);
+                    Vector2 b = WorldToGui(sl.anchorB, innerRect);
+                    Handles.color = new Color(0.96f, 0.34f, 0.36f, 0.95f);
+                    Handles.DrawAAPolyLine(5f, a, b);
+                    Handles.color = new Color(0.96f, 0.78f, 0.22f, 1f);
+                    Handles.DrawSolidDisc(a, Vector3.forward, 6f);
+                    Handles.DrawSolidDisc(b, Vector3.forward, 6f);
+                }
+            }
+
             Handles.EndGUI();
 
             // Clean readable miniature labels
@@ -807,7 +947,11 @@ namespace GeometryBoxMaze.Editor
                     DrawOrientedBox(pos, size, 0f, innerRect, new Color(1f, 0.90f, 0.25f, 0.65f));
                 }
             }
-            else if (hasPendingSecondPoint && (activeTool == PaintTool.PlaceSwitchAndGate || activeTool == PaintTool.PlaceMovingSlider))
+            else if (hasPendingSecondPoint &&
+                     (activeTool == PaintTool.PlaceSwitchAndGate ||
+                      activeTool == PaintTool.PlaceMovingSlider ||
+                      activeTool == PaintTool.PlacePortalPair ||
+                      activeTool == PaintTool.PlaceSlingshot))
             {
                 Vector2 p1 = WorldToGui(pendingFirstPointWorld, innerRect);
                 Vector2 snapped = snapToGrid ? SnapToCellCenter(currentMouseWorld) : currentMouseWorld;
@@ -998,6 +1142,56 @@ namespace GeometryBoxMaze.Editor
                     workingCopy.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.StickyGlue, snappedCell, new Vector2(placeStripLength, 0.72f), placeStripAngle, 4.8f));
                     statusToast = "Added Sticky Glue Patch.";
                     break;
+
+                case PaintTool.PlacePortalPair:
+                    if (!hasPendingSecondPoint)
+                    {
+                        pendingFirstPointWorld = snappedCell;
+                        hasPendingSecondPoint = true;
+                        statusToast = "Portal A placed! Click Portal B destination.";
+                    }
+                    else
+                    {
+                        Color ptCol = (workingCopy.portalPairs.Count % 2 == 0)
+                            ? new Color(0.24f, 0.86f, 1f, 1f)
+                            : new Color(0.74f, 0.36f, 0.98f, 1f);
+                        workingCopy.portalPairs.Add(new MazePortalPairDefinition(pendingFirstPointWorld, snappedCell, 0.36f, ptCol));
+                        hasPendingSecondPoint = false;
+                        RevalidatePuzzlePath();
+                        statusToast = "Linked Ink Portal Pair added!";
+                    }
+                    break;
+
+                case PaintTool.PlaceBreakableWall:
+                    workingCopy.breakableWalls.Add(new MazeBreakableWallDefinition(snappedCell, new Vector2(placeBreakableLength, 0.24f), placeBreakableAngle, placeBreakableSpeed));
+                    RevalidatePuzzlePath();
+                    statusToast = "Added Chalk Breakable Wall.";
+                    break;
+
+                case PaintTool.PlaceRotatingBridge:
+                    workingCopy.rotatingBridges.Add(new MazeRotatingBridgeDefinition(snappedCell, new Vector2(placeBridgeLength, 0.24f), placeBridgeStepAngle, 2.3f, 0f));
+                    statusToast = "Added Rotating Bridge.";
+                    break;
+
+                case PaintTool.PlaceOneWayGate:
+                    workingCopy.oneWayGates.Add(new MazeOneWayGateDefinition(snappedCell, new Vector2(placeOneWayLength, 0.32f), placeOneWayAngle));
+                    statusToast = "Added One-Way Valve Gate.";
+                    break;
+
+                case PaintTool.PlaceSlingshot:
+                    if (!hasPendingSecondPoint)
+                    {
+                        pendingFirstPointWorld = snappedCell;
+                        hasPendingSecondPoint = true;
+                        statusToast = "Slingshot Anchor A set! Click Anchor B.";
+                    }
+                    else
+                    {
+                        workingCopy.slingshots.Add(new MazeSlingshotDefinition(pendingFirstPointWorld, snappedCell, placeSlingshotForce));
+                        hasPendingSecondPoint = false;
+                        statusToast = "Elastic Slingshot added!";
+                    }
+                    break;
             }
 
             e.Use();
@@ -1126,6 +1320,57 @@ namespace GeometryBoxMaze.Editor
                     return true;
                 }
             }
+            for (int i = workingCopy.portalPairs.Count - 1; i >= 0; i--)
+            {
+                MazePortalPairDefinition pt = workingCopy.portalPairs[i];
+                if (Vector2.Distance(pt.positionA, worldPos) <= thresh * 1.2f || Vector2.Distance(pt.positionB, worldPos) <= thresh * 1.2f)
+                {
+                    workingCopy.portalPairs.RemoveAt(i);
+                    statusToast = "Erased Ink Portal Pair.";
+                    return true;
+                }
+            }
+            for (int i = workingCopy.breakableWalls.Count - 1; i >= 0; i--)
+            {
+                MazeBreakableWallDefinition bw = workingCopy.breakableWalls[i];
+                if (PointToObbDistance(worldPos, bw.position, bw.size, bw.rotationDeg) <= thresh * 0.7f)
+                {
+                    workingCopy.breakableWalls.RemoveAt(i);
+                    statusToast = "Erased Chalk Breakable Wall.";
+                    return true;
+                }
+            }
+            for (int i = workingCopy.rotatingBridges.Count - 1; i >= 0; i--)
+            {
+                MazeRotatingBridgeDefinition rb = workingCopy.rotatingBridges[i];
+                if (Vector2.Distance(rb.pivotPosition, worldPos) <= thresh * 1.4f)
+                {
+                    workingCopy.rotatingBridges.RemoveAt(i);
+                    statusToast = "Erased Rotating Bridge.";
+                    return true;
+                }
+            }
+            for (int i = workingCopy.oneWayGates.Count - 1; i >= 0; i--)
+            {
+                MazeOneWayGateDefinition og = workingCopy.oneWayGates[i];
+                if (PointToObbDistance(worldPos, og.position, og.size, og.rotationDeg) <= thresh * 0.7f)
+                {
+                    workingCopy.oneWayGates.RemoveAt(i);
+                    statusToast = "Erased One-Way Valve Gate.";
+                    return true;
+                }
+            }
+            for (int i = workingCopy.slingshots.Count - 1; i >= 0; i--)
+            {
+                MazeSlingshotDefinition sl = workingCopy.slingshots[i];
+                Vector2 mid = (sl.anchorA + sl.anchorB) * 0.5f;
+                if (Vector2.Distance(sl.anchorA, worldPos) <= thresh || Vector2.Distance(sl.anchorB, worldPos) <= thresh || Vector2.Distance(mid, worldPos) <= thresh)
+                {
+                    workingCopy.slingshots.RemoveAt(i);
+                    statusToast = "Erased Elastic Slingshot.";
+                    return true;
+                }
+            }
             for (int i = workingCopy.walls.Count - 1; i >= 0; i--)
             {
                 MazeWallDefinition w = workingCopy.walls[i];
@@ -1160,7 +1405,13 @@ namespace GeometryBoxMaze.Editor
                 includePendulum = genPendulum,
                 includeSpeedStrip = genSpeedStrip,
                 includeStickyStrip = genStickyStrip,
+                includePortalPair = genPortal,
+                includeBreakableWall = genBreakable,
+                includeRotatingBridge = genRotatingBridge,
+                includeOneWayGate = genOneWayGate,
+                includeSlingshot = genSlingshot,
                 includeSecondBall = genSecondBall,
+                requireColorMatchedGoals = genSecondBall && workingCopy.requireColorMatchedGoals,
                 threeStarTime = workingCopy.threeStarTime,
                 twoStarTime = workingCopy.twoStarTime,
                 timeTrialLimit = workingCopy.timeTrialLimit,
@@ -1196,7 +1447,7 @@ namespace GeometryBoxMaze.Editor
                 blocked[startCell.x, startCell.y] = false;
                 blocked[goalCell.x, goalCell.y] = false;
 
-                if (TryRunSolverBfs(startCell, goalCell, gCols, gRows, blocked, size, cellW, cellH, verifiedPhase2Path))
+                if (TryRunSolverBfs(startCell, goalCell, gCols, gRows, blocked, size, cellW, cellH, verifiedPhase2Path, workingCopy.portalPairs))
                 {
                     if (workingCopy.hasSecondBall)
                     {
@@ -1204,7 +1455,7 @@ namespace GeometryBoxMaze.Editor
                         Vector2Int g2 = WorldToSolverCell(workingCopy.secondGoalPosition, size, gCols, gRows);
                         blocked[s2.x, s2.y] = false;
                         blocked[g2.x, g2.y] = false;
-                        if (!TryRunSolverBfs(s2, g2, gCols, gRows, blocked, size, cellW, cellH, verifiedPhase1Path))
+                        if (!TryRunSolverBfs(s2, g2, gCols, gRows, blocked, size, cellW, cellH, verifiedPhase1Path, workingCopy.portalPairs))
                         {
                             puzzleStatus = PuzzleCheckStatus.PathBlocked;
                             puzzleMessage = "BALL 2 PATH BLOCKED! Open a corridor >= 2x ball radius from Start 2 to Goal 2.";
@@ -1233,7 +1484,7 @@ namespace GeometryBoxMaze.Editor
             lockedBlocked[goalCell.x, goalCell.y] = false;
 
             // Check 1: Can ball reach Goal BEFORE pressing switches? (If yes -> Shortcut bypass warning!)
-            if (TryRunSolverBfs(startCell, goalCell, gCols, gRows, lockedBlocked, size, cellW, cellH, bypassPath))
+            if (TryRunSolverBfs(startCell, goalCell, gCols, gRows, lockedBlocked, size, cellW, cellH, bypassPath, workingCopy.portalPairs))
             {
                 puzzleStatus = PuzzleCheckStatus.SwitchBypassable;
                 puzzleMessage = "BYPASS DETECTED! Ball can reach Goal without touching the Switch! Seal the shortcut with a wall or Locked Gate.";
@@ -1245,7 +1496,7 @@ namespace GeometryBoxMaze.Editor
             Vector2Int swCell = WorldToSolverCell(swWorld, size, gCols, gRows);
             lockedBlocked[swCell.x, swCell.y] = false;
 
-            if (!TryRunSolverBfs(startCell, swCell, gCols, gRows, lockedBlocked, size, cellW, cellH, verifiedPhase1Path))
+            if (!TryRunSolverBfs(startCell, swCell, gCols, gRows, lockedBlocked, size, cellW, cellH, verifiedPhase1Path, workingCopy.portalPairs))
             {
                 puzzleStatus = PuzzleCheckStatus.SwitchUnreachable;
                 puzzleMessage = "SWITCH BLOCKED! Ball cannot reach the Cyan Switch Plate from Start.";
@@ -1257,7 +1508,7 @@ namespace GeometryBoxMaze.Editor
             openBlocked[swCell.x, swCell.y] = false;
             openBlocked[goalCell.x, goalCell.y] = false;
 
-            if (TryRunSolverBfs(swCell, goalCell, gCols, gRows, openBlocked, size, cellW, cellH, verifiedPhase2Path))
+            if (TryRunSolverBfs(swCell, goalCell, gCols, gRows, openBlocked, size, cellW, cellH, verifiedPhase2Path, workingCopy.portalPairs))
             {
                 puzzleStatus = PuzzleCheckStatus.VerifiedSolvable;
                 puzzleMessage = "PUZZLE VERIFIED! Ball MUST reach Switch first, unlock Gate, then reach Goal!";
@@ -1344,7 +1595,8 @@ namespace GeometryBoxMaze.Editor
             Vector2 traySize,
             float cellW,
             float cellH,
-            List<Vector2> outWorldPath)
+            List<Vector2> outWorldPath,
+            List<MazePortalPairDefinition> portals = null)
         {
             outWorldPath.Clear();
             bool[,] visited = new bool[gCols, gRows];
@@ -1378,6 +1630,27 @@ namespace GeometryBoxMaze.Editor
                     visited[nx, ny] = true;
                     parent[nx, ny] = cur;
                     q.Enqueue(new Vector2Int(nx, ny));
+                }
+
+                if (portals != null && portals.Count > 0)
+                {
+                    for (int p = 0; p < portals.Count; p++)
+                    {
+                        Vector2Int cA = WorldToSolverCell(portals[p].positionA, traySize, gCols, gRows);
+                        Vector2Int cB = WorldToSolverCell(portals[p].positionB, traySize, gCols, gRows);
+                        if (Mathf.Abs(cur.x - cA.x) <= 1 && Mathf.Abs(cur.y - cA.y) <= 1 && !visited[cB.x, cB.y] && !blocked[cB.x, cB.y])
+                        {
+                            visited[cB.x, cB.y] = true;
+                            parent[cB.x, cB.y] = cur;
+                            q.Enqueue(cB);
+                        }
+                        if (Mathf.Abs(cur.x - cB.x) <= 1 && Mathf.Abs(cur.y - cB.y) <= 1 && !visited[cA.x, cA.y] && !blocked[cA.x, cA.y])
+                        {
+                            visited[cA.x, cA.y] = true;
+                            parent[cA.x, cA.y] = cur;
+                            q.Enqueue(cA);
+                        }
+                    }
                 }
             }
 
@@ -1430,6 +1703,7 @@ namespace GeometryBoxMaze.Editor
             asset.goalPosition = workingCopy.goalPosition;
             asset.ballRadius = workingCopy.ballRadius;
             asset.hasSecondBall = workingCopy.hasSecondBall;
+            asset.requireColorMatchedGoals = workingCopy.requireColorMatchedGoals;
             asset.secondStartPosition = workingCopy.secondStartPosition;
             asset.secondGoalPosition = workingCopy.secondGoalPosition;
             asset.walls = new List<MazeWallDefinition>(workingCopy.walls);
@@ -1441,6 +1715,11 @@ namespace GeometryBoxMaze.Editor
             asset.magnets = new List<MazeMagnetDefinition>(workingCopy.magnets);
             asset.pendulums = new List<MazePendulumDefinition>(workingCopy.pendulums);
             asset.surfaceZones = new List<MazeSurfaceZoneDefinition>(workingCopy.surfaceZones);
+            asset.portalPairs = new List<MazePortalPairDefinition>(workingCopy.portalPairs);
+            asset.breakableWalls = new List<MazeBreakableWallDefinition>(workingCopy.breakableWalls);
+            asset.rotatingBridges = new List<MazeRotatingBridgeDefinition>(workingCopy.rotatingBridges);
+            asset.oneWayGates = new List<MazeOneWayGateDefinition>(workingCopy.oneWayGates);
+            asset.slingshots = new List<MazeSlingshotDefinition>(workingCopy.slingshots);
             EditorUtility.SetDirty(asset);
 
             catalog = AssetDatabase.LoadAssetAtPath<GeometryMazeLevelCatalog>(GeometryBoxMazeSetup.CATALOG_PATH);

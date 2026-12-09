@@ -34,9 +34,23 @@ namespace GeometryBoxMaze
         private Vector3 goalZoomTarget;
         private float goalZoomBlend;
 
-        private float CurrentHalfHeight => cam != null
-            ? Mathf.Max(baseOrthoHalfHeight, baseTrayHalfWidth / Mathf.Max(0.35f, cam.aspect))
-            : baseOrthoHalfHeight;
+        private float CurrentHalfHeight
+        {
+            get
+            {
+                if (cam == null) return baseOrthoHalfHeight;
+                float aspect = Mathf.Max(0.32f, cam.aspect);
+                float safeFrac = 0f;
+                if (Screen.height > 0)
+                {
+                    Rect safe = Screen.safeArea;
+                    float hiddenY = Mathf.Max(0f, Screen.height - safe.height);
+                    safeFrac = Mathf.Clamp01(hiddenY / Screen.height);
+                }
+                float minHeightForHud = baseOrthoHalfHeight * (1f + safeFrac * 0.85f);
+                return Mathf.Max(minHeightForHud, baseTrayHalfWidth / aspect);
+            }
+        }
 
         public static GeometryMazeCameraRig EnsureOnMainCamera()
         {

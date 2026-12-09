@@ -41,6 +41,7 @@ namespace GeometryBoxMaze
         private bool isTransitioning;
         private bool isCapturedInGoal;
         private int ballIndex;
+        private bool isColorMatchMode;
         private Color ballTint = Color.white;
         private float lastTapSoundTime;
         private float trailSpawnTimer;
@@ -73,7 +74,7 @@ namespace GeometryBoxMaze
         private const float BRAKE_REGEN_RATE = 0.34f;
         private const float HOP_DURATION = 0.42f;
         private const float HOP_COOLDOWN = 2.4f;
-        private const int FX_POOL_SIZE = 28;
+        private const int FX_POOL_SIZE = 72;
 
         private static readonly int PropBaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int PropAccentColor = Shader.PropertyToID("_AccentColor");
@@ -98,6 +99,11 @@ namespace GeometryBoxMaze
             public float startAlpha;
             public Vector2 velocity;
             public Color baseColor;
+            public float angularVelDeg;
+            public float gravityY;
+            public float drag;
+            public float aspectY;
+            public bool isConfetti;
         }
 
         public struct ColliderBallCache
@@ -144,6 +150,7 @@ namespace GeometryBoxMaze
 
         public int BallIndex => ballIndex;
         public Rigidbody2D AttachedRigidbody => rb;
+        public bool IsCapturedInGoal => isCapturedInGoal;
         public bool IsFrozenOrTransitioning => !isControlledActive || isTransitioning || isCapturedInGoal;
         public bool IsHopping => hopTimer > 0f;
         public bool HasHoleImmunity => holeImmunityTimer > 0f || hopTimer > 0f;
@@ -260,8 +267,12 @@ namespace GeometryBoxMaze
         public void ApplyEquippedCosmetics()
         {
             MarbleSkinDefinition skin = GeometryMazeCosmetics.GetEquippedSkin();
-            Color baseCol = ballIndex > 0 ? Color.Lerp(skin.baseColor, new Color(1f, 0.85f, 0.45f, 1f), 0.42f) : skin.baseColor;
-            Color accCol = ballIndex > 0 ? new Color(1f, 0.72f, 0.22f, 1f) : skin.accentColor;
+            Color baseCol = ballIndex > 0
+                ? Color.Lerp(skin.baseColor, new Color(1f, 0.86f, 0.42f, 1f), isColorMatchMode ? 0.65f : 0.42f)
+                : (isColorMatchMode ? Color.Lerp(skin.baseColor, new Color(0.68f, 0.90f, 1f, 1f), 0.50f) : skin.baseColor);
+            Color accCol = ballIndex > 0
+                ? new Color(1f, 0.72f, 0.14f, 1f)
+                : (isColorMatchMode ? new Color(0.14f, 0.68f, 1f, 1f) : skin.accentColor);
 
             if (ballRenderer != null && rollMaterial != null)
             {
@@ -356,9 +367,10 @@ namespace GeometryBoxMaze
             }
         }
 
-        public void SetBallIdentity(int index, Color? tintOverride = null)
+        public void SetBallIdentity(int index, Color? tintOverride = null, bool colorMatchMode = false)
         {
             ballIndex = index;
+            isColorMatchMode = colorMatchMode;
             ballTint = tintOverride ?? Color.white;
             if (ballRenderer != null)
             {
@@ -591,7 +603,14 @@ namespace GeometryBoxMaze
             if (shadowTransform != null)
             {
                 shadowTransform.localPosition = baseShadowOffset;
+                shadowTransform.localScale = new Vector3(1.12f, 1.12f, 1f);
                 shadowTransform.gameObject.SetActive(true);
+            }
+            if (shadowRenderer != null)
+            {
+                Color sc = shadowRenderer.color;
+                sc.a = 1f;
+                shadowRenderer.color = sc;
             }
             if (speedTrail != null)
             {
@@ -887,8 +906,17 @@ namespace GeometryBoxMaze
         {
             if (isTransitioning || !isControlledActive) return;
 
-            wallHitCount++;
-            OnWallHit?.Invoke(this);
+            Collider2D otherCol = collision.collider;
+            bool countsAsWallHit = otherCol != null
+                && otherCol.GetComponent<GeometryMazeBumper>() == null
+                && otherCol.GetComponent<GeometryMazeBreakableWall>() == null
+                && otherCol.GetComponent<GeometryMazeBallController>() == null;
+
+            if (countsAsWallHit)
+            {
+                wallHitCount++;
+                OnWallHit?.Invoke(this);
+            }
 
             float impact = collision.relativeVelocity.magnitude;
             if (collision.contactCount > 0)
@@ -957,6 +985,15 @@ namespace GeometryBoxMaze
                 tint: skin.accentColor);
         }
 
+        private static readonly Color[] VictoryConfettiPalette =
+        {
+            new Color(1.00f, 0.84f, 0.26f, 1f), // Compass Gold
+            new Color(0.22f, 0.72f, 1.00f, 1f), // Blueprint Sky
+            new Color(0.18f, 0.90f, 0.62f, 1f), // Protractor Mint
+            new Color(1.00f, 0.40f, 0.48f, 1f), // Pink Eraser Coral
+            new Color(1.00f, 0.96f, 0.86f, 1f), // Notebook Chalk Ivory
+        };
+
         public void SpawnSparksBurst(Vector2 worldPoint, Color sparkColor, int count = 5)
         {
             for (int i = 0; i < count; i++)
@@ -973,6 +1010,67 @@ namespace GeometryBoxMaze
                     startAlpha: 0.92f,
                     velocity: v,
                     tint: sparkColor);
+            }
+        }
+
+        public void SpawnGoalVictoryFx(Vector2 goalCenter, Color pocketAccent, bool isFinalVictory)
+        {
+            SpawnImpactRipple(goalCenter, isFinalVictory ? 1.45f : 1.05f);
+
+            Sprite sparkSprite = GeometryMazeRuntimeSprites.GetSparkStarSprite();
+            int sparkCount = isFinalVictory ? 14 : 9;
+            for (int i = 0; i < sparkCount; i++)
+            {
+                float angle = (i / (float)sparkCount) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.28f, 0.28f);
+                float spd = UnityEngine.Random.Range(2.1f, isFinalVictory ? 5.6f : 4.3f);
+                Vector2 vel = new Vector2(Mathf.Cos(angle) * spd, Mathf.Sin(angle) * spd);
+                Color tint = (i % 3 == 0)
+                    ? pocketAccent
+                    : Color.Lerp(new Color(1f, 0.92f, 0.36f, 1f), pocketAccent, 0.35f);
+
+                SpawnPooledParticle(
+                    new Vector3(goalCenter.x, goalCenter.y, -0.19f),
+                    spriteOverride: sparkSprite,
+                    sortingOrder: 14,
+                    duration: UnityEngine.Random.Range(0.32f, 0.56f),
+                    startScale: UnityEngine.Random.Range(0.24f, 0.36f),
+                    endScale: 0.02f,
+                    startAlpha: 0.98f,
+                    velocity: vel,
+                    tint: tint,
+                    angularVelDeg: UnityEngine.Random.Range(-240f, 240f),
+                    gravityY: -1.4f,
+                    drag: 3.1f,
+                    aspectY: 1f,
+                    isConfetti: false);
+            }
+
+            Sprite confettiSprite = GeometryMazeRuntimeSprites.GetConfettiSlipSprite();
+            int confettiCount = isFinalVictory ? 24 : 12;
+            for (int i = 0; i < confettiCount; i++)
+            {
+                float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                float spd = UnityEngine.Random.Range(1.7f, isFinalVictory ? 4.8f : 3.6f);
+                Vector2 vel = new Vector2(
+                    Mathf.Cos(angle) * spd,
+                    Mathf.Sin(angle) * spd * 0.85f + UnityEngine.Random.Range(1.3f, isFinalVictory ? 3.1f : 2.2f));
+                Color c = VictoryConfettiPalette[i % VictoryConfettiPalette.Length];
+
+                SpawnPooledParticle(
+                    new Vector3(goalCenter.x, goalCenter.y, -0.20f),
+                    spriteOverride: confettiSprite,
+                    sortingOrder: 15,
+                    duration: UnityEngine.Random.Range(0.58f, isFinalVictory ? 0.96f : 0.74f),
+                    startScale: UnityEngine.Random.Range(0.24f, 0.38f),
+                    endScale: 0.14f,
+                    startAlpha: 0.95f,
+                    velocity: vel,
+                    tint: c,
+                    angularVelDeg: UnityEngine.Random.Range(-420f, 420f),
+                    gravityY: -4.4f,
+                    drag: 2.35f,
+                    aspectY: UnityEngine.Random.Range(0.65f, 1.05f),
+                    isConfetti: true);
             }
         }
 
@@ -1018,10 +1116,44 @@ namespace GeometryBoxMaze
 
         private void SpawnPooledRipple(Vector3 worldPos, int sortingOrder, float duration, float startScale, float endScale, float startAlpha, Vector2 velocity, Color tint)
         {
-            Sprite spr = rippleSprite != null ? rippleSprite : (ballRenderer != null ? ballRenderer.sprite : null);
-            if (spr == null) return;
+            SpawnPooledParticle(
+                worldPos,
+                spriteOverride: null,
+                sortingOrder: sortingOrder,
+                duration: duration,
+                startScale: startScale,
+                endScale: endScale,
+                startAlpha: startAlpha,
+                velocity: velocity,
+                tint: tint,
+                angularVelDeg: 0f,
+                gravityY: 0f,
+                drag: 0f,
+                aspectY: 1f,
+                isConfetti: false);
+        }
 
-            EnsureFxPool(spr);
+        private void SpawnPooledParticle(
+            Vector3 worldPos,
+            Sprite spriteOverride,
+            int sortingOrder,
+            float duration,
+            float startScale,
+            float endScale,
+            float startAlpha,
+            Vector2 velocity,
+            Color tint,
+            float angularVelDeg,
+            float gravityY,
+            float drag,
+            float aspectY,
+            bool isConfetti)
+        {
+            Sprite defaultSpr = rippleSprite != null ? rippleSprite : (ballRenderer != null ? ballRenderer.sprite : null);
+            Sprite chosenSpr = spriteOverride != null ? spriteOverride : defaultSpr;
+            if (chosenSpr == null) return;
+
+            EnsureFxPool(defaultSpr != null ? defaultSpr : chosenSpr);
             if (fxPool == null) return;
 
             ref PooledRippleFx slot = ref fxPool[nextFxSlot];
@@ -1036,9 +1168,16 @@ namespace GeometryBoxMaze
             slot.startAlpha = startAlpha;
             slot.velocity = velocity;
             slot.baseColor = tint;
+            slot.angularVelDeg = angularVelDeg;
+            slot.gravityY = gravityY;
+            slot.drag = drag;
+            slot.aspectY = aspectY;
+            slot.isConfetti = isConfetti;
 
+            slot.renderer.sprite = chosenSpr;
             slot.transform.position = worldPos;
-            slot.transform.localScale = new Vector3(startScale, startScale, 1f);
+            slot.transform.localRotation = isConfetti ? Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f)) : Quaternion.identity;
+            slot.transform.localScale = new Vector3(startScale, startScale * aspectY, 1f);
             slot.renderer.sortingOrder = sortingOrder;
             slot.renderer.color = new Color(tint.r, tint.g, tint.b, startAlpha);
             slot.go.SetActive(true);
@@ -1062,15 +1201,35 @@ namespace GeometryBoxMaze
                     continue;
                 }
 
+                if (slot.drag > 0.001f)
+                {
+                    slot.velocity *= Mathf.Exp(-slot.drag * dt);
+                }
+                if (Mathf.Abs(slot.gravityY) > 0.001f)
+                {
+                    slot.velocity.y += slot.gravityY * dt;
+                }
                 if (slot.velocity.sqrMagnitude > 0.0001f)
                 {
-                    slot.transform.position += (Vector3)(slot.velocity * (dt * (1f - u * 0.5f)));
+                    float speedMul = (slot.drag > 0.001f || Mathf.Abs(slot.gravityY) > 0.001f) ? 1f : (1f - u * 0.5f);
+                    slot.transform.position += (Vector3)(slot.velocity * (dt * speedMul));
+                }
+                if (Mathf.Abs(slot.angularVelDeg) > 0.01f)
+                {
+                    slot.transform.Rotate(0f, 0f, slot.angularVelDeg * dt);
                 }
 
                 float s = Mathf.Lerp(slot.startScale, slot.endScale, u);
-                slot.transform.localScale = new Vector3(s, s, 1f);
+                float yScale = slot.aspectY;
+                if (slot.isConfetti)
+                {
+                    yScale *= Mathf.Lerp(0.28f, 1.0f, Mathf.Abs(Mathf.Cos(slot.elapsed * 14f + i)));
+                }
+                slot.transform.localScale = new Vector3(s, s * yScale, 1f);
+
                 Color c = slot.baseColor;
-                c.a = Mathf.Lerp(slot.startAlpha, 0f, u);
+                float alphaCurve = slot.isConfetti ? (1f - u * u) : (1f - u);
+                c.a = slot.startAlpha * alphaCurve;
                 slot.renderer.color = c;
             }
         }
@@ -1098,8 +1257,20 @@ namespace GeometryBoxMaze
 
             GeometryMazeAudio.PlayGoalWin();
             GeometryMazeHaptics.TriggerSuccess();
-            GeometryMazeCameraRig.EnsureOnMainCamera()?.TriggerGoalZoom(goalCenter);
-            SpawnSparksBurst(goalCenter, new Color(0.28f, 1f, 0.56f, 1f), 10);
+            GeometryMazeCameraRig camRig = GeometryMazeCameraRig.EnsureOnMainCamera();
+            if (keepSeatedInPocket)
+            {
+                camRig?.ResetGoalZoom();
+            }
+            else
+            {
+                camRig?.TriggerGoalZoom(goalCenter);
+            }
+
+            Color pocketAccent = ballIndex == 0
+                ? new Color(0.28f, 1f, 0.58f, 1f)
+                : new Color(1f, 0.80f, 0.24f, 1f);
+            SpawnGoalVictoryFx(goalCenter, pocketAccent, isFinalVictory: !keepSeatedInPocket);
             activeTransition = StartCoroutine(GoalCaptureRoutine(goalCenter, keepSeatedInPocket, onCompleted));
         }
 
@@ -1153,29 +1324,70 @@ namespace GeometryBoxMaze
             if (speedTrail != null) speedTrail.emitting = false;
 
             Vector3 startPos = transform.position;
-            float settleDuration = 0.34f;
+            float settleDuration = keepSeatedInPocket ? 0.40f : 0.48f;
             float elapsed = 0f;
-            Vector3 targetScale = keepSeatedInPocket ? initialLocalScale * 0.84f : initialLocalScale;
+            float finalScaleRatio = keepSeatedInPocket ? 0.68f : 0.56f;
+            float finalDepthZ = keepSeatedInPocket ? 0.01f : 0.045f;
+            Vector3 shadowBasePos = shadowTransform != null ? shadowTransform.localPosition : baseShadowOffset;
+            bool emittedSettlePop = false;
 
             while (elapsed < settleDuration)
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / settleDuration);
-                float easeOut = 1f - Mathf.Pow(1f - t, 3f);
 
-                Vector3 pos = Vector3.Lerp(startPos, goalCenter, easeOut);
-                pos.z = -0.06f;
+                // Phase 1 (0 -> 0.30): snap swiftly over the pocket lip with a tactile rim-pop
+                float pullU = Mathf.Clamp01(t / 0.30f);
+                float pullEase = 1f - Mathf.Pow(1f - pullU, 3f);
+                Vector3 pos = Vector3.Lerp(startPos, goalCenter, pullEase);
+
+                float scaleFactor;
+                if (t < 0.30f)
+                {
+                    float rimArc = Mathf.Sin(pullU * Mathf.PI);
+                    pos.z = -0.08f - rimArc * 0.07f;
+                    scaleFactor = 1f + rimArc * 0.22f;
+                }
+                else
+                {
+                    // Phase 2 (0.30 -> 1.0): drop & shrink into the cup with a damped bottom micro-bounce
+                    float dropU = Mathf.Clamp01((t - 0.30f) / 0.70f);
+                    if (!emittedSettlePop)
+                    {
+                        emittedSettlePop = true;
+                        SpawnSparksBurst(goalCenter, new Color(1f, 0.90f, 0.34f, 1f), keepSeatedInPocket ? 6 : 10);
+                    }
+
+                    float dropEase = 1f - Mathf.Pow(1f - dropU, 2.4f);
+                    float microBounce = Mathf.Abs(Mathf.Sin(dropU * Mathf.PI * 1.45f)) * (1f - dropU) * 0.16f;
+                    scaleFactor = Mathf.Lerp(1.02f, finalScaleRatio, dropEase) + microBounce;
+                    pos.z = Mathf.Lerp(-0.08f, finalDepthZ, dropEase) - microBounce * 0.22f;
+                }
+
                 transform.position = pos;
-                float pulse = 1f + Mathf.Sin(t * Mathf.PI) * 0.24f;
-                transform.localScale = Vector3.Lerp(initialLocalScale, targetScale, easeOut) * pulse;
+                transform.localScale = initialLocalScale * scaleFactor;
+
+                if (shadowTransform != null)
+                {
+                    shadowTransform.localPosition = Vector3.Lerp(shadowBasePos, Vector3.zero, t);
+                    float shScale = Mathf.Lerp(1.12f, 0.56f, t);
+                    shadowTransform.localScale = new Vector3(shScale, shScale, 1f);
+                }
+                if (shadowRenderer != null)
+                {
+                    Color sc = shadowRenderer.color;
+                    sc.a = Mathf.Lerp(1f, 0.28f, t);
+                    shadowRenderer.color = sc;
+                }
+
                 yield return null;
             }
 
-            transform.position = new Vector3(goalCenter.x, goalCenter.y, -0.06f);
-            transform.localScale = targetScale;
+            transform.position = new Vector3(goalCenter.x, goalCenter.y, finalDepthZ);
+            transform.localScale = initialLocalScale * finalScaleRatio;
             if (!keepSeatedInPocket)
             {
-                yield return new WaitForSecondsRealtime(0.20f);
+                yield return new WaitForSecondsRealtime(0.16f);
             }
 
             isTransitioning = false;

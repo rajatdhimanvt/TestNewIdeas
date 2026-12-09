@@ -14,6 +14,13 @@ Shader "GeometryBoxMaze/BallRoll3D"
         _RollRow2 ("Roll Matrix Row 2", Vector) = (0, 0, 1, 0)
         _SpeedNorm ("Normalized Speed", Range(0.0, 1.0)) = 0.0
         _BrakeGlow ("Brake Shield Glow", Range(0.0, 1.0)) = 0.0
+
+        _StencilComp ("Stencil Comparison", Float) = 8
+        _Stencil ("Stencil ID", Float) = 0
+        _StencilOp ("Stencil Operation", Float) = 0
+        _StencilWriteMask ("Stencil Write Mask", Float) = 255
+        _StencilReadMask ("Stencil Read Mask", Float) = 255
+        _ColorMask ("Color Mask", Float) = 15
     }
 
     SubShader
@@ -27,10 +34,21 @@ Shader "GeometryBoxMaze/BallRoll3D"
             "CanUseSpriteAtlas"="True"
         }
 
+        Stencil
+        {
+            Ref [_Stencil]
+            Comp [_StencilComp]
+            Pass [_StencilOp]
+            ReadMask [_StencilReadMask]
+            WriteMask [_StencilWriteMask]
+        }
+
         Cull Off
         Lighting Off
         ZWrite Off
+        ZTest [unity_GUIZTestMode]
         Blend SrcAlpha OneMinusSrcAlpha
+        ColorMask [_ColorMask]
 
         Pass
         {
@@ -76,7 +94,7 @@ Shader "GeometryBoxMaze/BallRoll3D"
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.vertex = UnityObjectClipPos(v.vertex);
+                o.vertex = UnityObjectToClipPos(v.vertex);
                 o.texcoord = TRANSFORM_TEX(v.texcoord, _MainTex);
                 o.color = v.color * _Color;
                 return o;

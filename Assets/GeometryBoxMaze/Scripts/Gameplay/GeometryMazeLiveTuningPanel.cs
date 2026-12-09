@@ -64,15 +64,48 @@ namespace GeometryBoxMaze
 
             AttachHudTuneButton(gameplayHudPanel.transform, buttonSprite, font);
 
-            Transform existingDrawer = gameplayHudPanel.transform.Find("BallTuningDrawer");
-            if (existingDrawer != null && Application.isPlaying)
+            bool onDrawerObject = gameObject != gameplayHudPanel && gameObject.name == "BallTuningDrawer";
+            Transform existingDrawer = onDrawerObject ? transform : gameplayHudPanel.transform.Find("BallTuningDrawer");
+            Transform contentCheck = existingDrawer != null ? existingDrawer.Find("ScrollViewport/TuningRowsContent") : null;
+            bool isLargeDrawer = contentCheck != null
+                                 && contentCheck.childCount > 0
+                                 && contentCheck.GetChild(0) is RectTransform firstRowRt
+                                 && firstRowRt.sizeDelta.y >= 74f;
+            if (existingDrawer != null && isLargeDrawer && Application.isPlaying)
             {
                 BindExistingDrawerUi(existingDrawer.gameObject);
             }
             else
             {
-                if (existingDrawer != null) DestroyImmediate(existingDrawer.gameObject);
-                BuildDrawerUi(gameplayHudPanel.transform, cardSprite, buttonSprite, circleSprite, font);
+                if (onDrawerObject)
+                {
+                    for (int i = transform.childCount - 1; i >= 0; i--)
+                    {
+                        Transform child = transform.GetChild(i);
+                        if (Application.isPlaying) Destroy(child.gameObject);
+                        else DestroyImmediate(child.gameObject);
+                    }
+                    BuildDrawerUiInTarget(gameObject, cardSprite, buttonSprite, circleSprite, font);
+                }
+                else
+                {
+                    if (existingDrawer != null)
+                    {
+                        if (Application.isPlaying)
+                        {
+                            existingDrawer.gameObject.SetActive(false);
+                            existingDrawer.SetParent(null, false);
+                            Destroy(existingDrawer.gameObject);
+                        }
+                        else
+                        {
+                            DestroyImmediate(existingDrawer.gameObject);
+                        }
+                    }
+                    GameObject drawerGo = new GameObject("BallTuningDrawer", typeof(RectTransform));
+                    drawerGo.transform.SetParent(gameplayHudPanel.transform, false);
+                    BuildDrawerUiInTarget(drawerGo, cardSprite, buttonSprite, circleSprite, font);
+                }
             }
             SetOpen(false);
         }
@@ -95,8 +128,24 @@ namespace GeometryBoxMaze
             }
             if (open)
             {
+                ApplyResponsiveLayout();
                 RefreshAllRows();
             }
+        }
+
+        public void ApplyResponsiveLayout()
+        {
+            if (drawerRoot == null) return;
+            RectTransform rt = drawerRoot.GetComponent<RectTransform>();
+            if (rt == null) return;
+
+            GeometryMazeUIKit.GetSafeAreaInsets(rt, out _, out float bottomInset, out _, out _);
+            float fit = GeometryMazeUIKit.ComputeFitScale(rt, new Vector2(960f, 600f), 1f);
+            rt.localScale = Vector3.one * fit;
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, (264f + bottomInset));
         }
 
         public void ToggleOpen()
@@ -110,16 +159,29 @@ namespace GeometryBoxMaze
             Transform botBar = hudRoot.Find("BottomHUDBar");
             if (botBar == null) return;
 
-            // Reflow BottomHUDBar cleanly into 4 aligned controls with comfortable margins
-            SetRect(botBar.Find("SpiritLevelRing"), new Vector2(-396f, 12f), new Vector2(86f, 86f));
-            SetRect(botBar.Find("CalibrateButton"), new Vector2(-148f, 14f), new Vector2(325f, 84f));
-            SetRect(botBar.Find("RestartButton"), new Vector2(128f, 14f), new Vector2(175f, 84f));
+            bool applyLayout = !Application.isPlaying || botBar.Find("TuneButton") == null;
+            if (applyLayout)
+            {
+                // Reflow BottomHUDBar cleanly into 4 enlarged controls with comfortable margins
+                SetRect(botBar.Find("SpiritLevelRing"), new Vector2(-414f, 6f), new Vector2(100f, 100f));
+                SetRect(botBar.Find("CalibrateButton"), new Vector2(-168f, 6f), new Vector2(348f, 88f));
+                SetRect(botBar.Find("RestartButton"), new Vector2(124f, 6f), new Vector2(204f, 88f));
+            }
 
+            Vector2 tuneSize = new Vector2(212f, 88f);
             Transform existing = botBar.Find("TuneButton");
             if (existing != null)
             {
+                if (applyLayout) SetRect(existing, new Vector2(346f, 6f), tuneSize);
                 toggleHudButton = existing.GetComponent<Button>();
                 toggleHudButtonLabel = existing.GetComponentInChildren<TMP_Text>(true);
+                if (applyLayout && toggleHudButtonLabel != null) toggleHudButtonLabel.fontSize = 25f;
+                Image tImg = existing.GetComponent<Image>();
+                if (applyLayout && tImg != null && buttonSprite != null)
+                {
+                    tImg.sprite = buttonSprite;
+                    GeometryMazeUIKit.ConfigureSlicedImage(tImg, buttonSprite, tuneSize);
+                }
             }
             else
             {
@@ -127,13 +189,18 @@ namespace GeometryBoxMaze
                     botBar,
                     "TuneButton",
                     "TUNE BALL",
-                    new Vector2(342f, 14f),
-                    new Vector2(212f, 84f),
+                    new Vector2(346f, 6f),
+                    tuneSize,
                     buttonSprite,
                     new Color(0.14f, 0.64f, 0.86f, 1f),
-                    24f,
+                    25f,
                     font,
                     out toggleHudButtonLabel);
+                Image tImg = toggleHudButton.GetComponent<Image>();
+                if (tImg != null && buttonSprite != null)
+                {
+                    GeometryMazeUIKit.ConfigureSlicedImage(tImg, buttonSprite, tuneSize);
+                }
             }
 
             if (toggleHudButton != null)
@@ -143,54 +210,56 @@ namespace GeometryBoxMaze
             }
         }
 
-        private void BuildDrawerUi(
-            Transform hudRoot,
+        private void BuildDrawerUiInTarget(
+            GameObject targetObj,
             Sprite cardSprite,
             Sprite buttonSprite,
             Sprite circleSprite,
             TMP_FontAsset font)
         {
-            drawerRoot = new GameObject("BallTuningDrawer");
-            drawerRoot.transform.SetParent(hudRoot, false);
-            RectTransform rt = drawerRoot.AddComponent<RectTransform>();
-            rt.anchoredPosition = new Vector2(0f, -452f);
-            rt.sizeDelta = new Vector2(960f, 570f);
+            drawerRoot = targetObj;
+            RectTransform rt = GeometryMazeUIKit.GetOrAddComponent<RectTransform>(drawerRoot);
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 264f);
+            rt.sizeDelta = new Vector2(960f, 600f);
 
-            Image bg = drawerRoot.AddComponent<Image>();
+            Image bg = GeometryMazeUIKit.GetOrAddComponent<Image>(drawerRoot);
             bg.sprite = cardSprite;
             if (cardSprite != null) bg.type = Image.Type.Sliced;
             bg.color = new Color(0.08f, 0.12f, 0.20f, 0.84f);
 
             // Header bar (title + quick presets + close)
             CreateText(drawerRoot.transform, "HeaderTitle", "LIVE BALL & TILT TUNING",
-                new Vector2(-285f, 246f), new Vector2(350f, 44f), 23f, new Color(1f, 0.90f, 0.34f), TextAlignmentOptions.Left, font);
+                new Vector2(-290f, 258f), new Vector2(360f, 48f), 25f, new Color(1f, 0.90f, 0.34f), TextAlignmentOptions.Left, font);
 
             Button lightBtn = CreateButton(drawerRoot.transform, "PresetLight", "REAL",
-                new Vector2(-20f, 246f), new Vector2(106f, 46f), buttonSprite, new Color(0.20f, 0.56f, 0.88f, 1f), 18f, font, out _);
+                new Vector2(-24f, 258f), new Vector2(106f, 52f), buttonSprite, new Color(0.20f, 0.56f, 0.88f, 1f), 21f, font, out _);
             lightBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); GeometryMazeRuntimeTuning.ApplyLightSteelPreset(); });
 
             Button fastBtn = CreateButton(drawerRoot.transform, "PresetFast", "FAST",
-                new Vector2(95f, 246f), new Vector2(100f, 46f), buttonSprite, new Color(0.18f, 0.74f, 0.52f, 1f), 18f, font, out _);
+                new Vector2(90f, 258f), new Vector2(102f, 52f), buttonSprite, new Color(0.18f, 0.74f, 0.52f, 1f), 21f, font, out _);
             fastBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); GeometryMazeRuntimeTuning.ApplyFeatherFastPreset(); });
 
             Button heavyBtn = CreateButton(drawerRoot.transform, "PresetHeavy", "HEAVY",
-                new Vector2(206f, 246f), new Vector2(104f, 46f), buttonSprite, new Color(0.72f, 0.44f, 0.20f, 1f), 18f, font, out _);
+                new Vector2(202f, 258f), new Vector2(106f, 52f), buttonSprite, new Color(0.72f, 0.44f, 0.20f, 1f), 21f, font, out _);
             heavyBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); GeometryMazeRuntimeTuning.ApplyHeavyClassicPreset(); });
 
             Button resetBtn = CreateButton(drawerRoot.transform, "PresetReset", "RESET",
-                new Vector2(316f, 246f), new Vector2(100f, 46f), buttonSprite, new Color(0.50f, 0.34f, 0.78f, 1f), 18f, font, out _);
+                new Vector2(314f, 258f), new Vector2(104f, 52f), buttonSprite, new Color(0.50f, 0.34f, 0.78f, 1f), 21f, font, out _);
             resetBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); GeometryMazeRuntimeTuning.ResetToDefaults(); });
 
             Button closeBtn = CreateButton(drawerRoot.transform, "CloseDrawerBtn", "X",
-                new Vector2(422f, 246f), new Vector2(68f, 46f), buttonSprite, new Color(0.84f, 0.28f, 0.28f, 1f), 22f, font, out _);
+                new Vector2(424f, 258f), new Vector2(72f, 52f), buttonSprite, new Color(0.84f, 0.28f, 0.28f, 1f), 25f, font, out _);
             closeBtn.onClick.AddListener(() => { GeometryMazeAudio.PlayClick(); SetOpen(false); });
 
             // Scroll viewport
             GameObject viewport = new GameObject("ScrollViewport");
             viewport.transform.SetParent(drawerRoot.transform, false);
             RectTransform vpRt = viewport.AddComponent<RectTransform>();
-            vpRt.anchoredPosition = new Vector2(0f, -26f);
-            vpRt.sizeDelta = new Vector2(920f, 470f);
+            vpRt.anchoredPosition = new Vector2(0f, -30f);
+            vpRt.sizeDelta = new Vector2(924f, 496f);
             Image vpImg = viewport.AddComponent<Image>();
             vpImg.color = new Color(0.05f, 0.08f, 0.14f, 0.44f);
             viewport.AddComponent<RectMask2D>();
@@ -306,7 +375,7 @@ namespace GeometryBoxMaze
             GameObject rowObj = new GameObject($"Row_{spec.Title}");
             rowObj.transform.SetParent(parent, false);
             RectTransform rowRt = rowObj.AddComponent<RectTransform>();
-            rowRt.sizeDelta = new Vector2(876f, 68f);
+            rowRt.sizeDelta = new Vector2(888f, 76f);
 
             Image rowBg = rowObj.AddComponent<Image>();
             rowBg.sprite = cardSprite;
@@ -314,24 +383,24 @@ namespace GeometryBoxMaze
             rowBg.color = new Color(0.13f, 0.19f, 0.30f, 0.92f);
 
             CreateText(rowObj.transform, "Label", spec.Title,
-                new Vector2(-288f, 0f), new Vector2(266f, 52f), 20f, new Color(0.90f, 0.95f, 1f), TextAlignmentOptions.Left, font);
+                new Vector2(-294f, 0f), new Vector2(272f, 58f), 23f, new Color(0.90f, 0.95f, 1f), TextAlignmentOptions.Left, font);
 
             // "-" button
             Button minusBtn = CreateButton(rowObj.transform, "MinusBtn", "-",
-                new Vector2(-118f, 0f), new Vector2(48f, 48f), buttonSprite, new Color(0.24f, 0.34f, 0.52f, 1f), 26f, font, out _);
+                new Vector2(-116f, 0f), new Vector2(56f, 56f), buttonSprite, new Color(0.24f, 0.34f, 0.52f, 1f), 30f, font, out _);
 
             // Slider
             GameObject sliderObj = new GameObject("Slider");
             sliderObj.transform.SetParent(rowObj.transform, false);
             RectTransform sRt = sliderObj.AddComponent<RectTransform>();
-            sRt.anchoredPosition = new Vector2(72f, 0f);
-            sRt.sizeDelta = new Vector2(304f, 40f);
+            sRt.anchoredPosition = new Vector2(70f, 0f);
+            sRt.sizeDelta = new Vector2(292f, 44f);
 
             Slider slider = sliderObj.AddComponent<Slider>();
             slider.minValue = spec.MinVal;
             slider.maxValue = spec.MaxVal;
 
-            Image track = CreateImage(sliderObj.transform, "Track", Vector2.zero, new Vector2(304f, 18f), cardSprite, new Color(0.08f, 0.12f, 0.20f, 1f), false);
+            Image track = CreateImage(sliderObj.transform, "Track", Vector2.zero, new Vector2(292f, 20f), cardSprite, new Color(0.08f, 0.12f, 0.20f, 1f), false);
             if (cardSprite != null) track.type = Image.Type.Sliced;
 
             GameObject fillArea = new GameObject("Fill Area");
@@ -352,16 +421,16 @@ namespace GeometryBoxMaze
             haRt.anchorMax = Vector2.one;
             haRt.offsetMin = new Vector2(14f, 0f);
             haRt.offsetMax = new Vector2(-14f, 0f);
-            Image handle = CreateImage(handleArea.transform, "Handle", Vector2.zero, new Vector2(34f, 34f), circleSprite, Color.white, true);
+            Image handle = CreateImage(handleArea.transform, "Handle", Vector2.zero, new Vector2(38f, 38f), circleSprite, Color.white, true);
             slider.handleRect = handle.rectTransform;
             slider.targetGraphic = handle;
 
             // "+" button
             Button plusBtn = CreateButton(rowObj.transform, "PlusBtn", "+",
-                new Vector2(260f, 0f), new Vector2(48f, 48f), buttonSprite, new Color(0.24f, 0.34f, 0.52f, 1f), 26f, font, out _);
+                new Vector2(260f, 0f), new Vector2(56f, 56f), buttonSprite, new Color(0.24f, 0.34f, 0.52f, 1f), 30f, font, out _);
 
             TMP_Text valueTxt = CreateText(rowObj.transform, "ValueText", spec.Formatter(spec.Getter()),
-                new Vector2(362f, 0f), new Vector2(132f, 52f), 20f, new Color(0.45f, 0.96f, 0.72f), TextAlignmentOptions.Right, font);
+                new Vector2(366f, 0f), new Vector2(140f, 58f), 23f, new Color(0.45f, 0.96f, 0.72f), TextAlignmentOptions.Right, font);
 
             BindTuningRowEvents(slider, minusBtn, plusBtn, valueTxt, spec);
         }
@@ -482,7 +551,7 @@ namespace GeometryBoxMaze
 
             Image img = obj.AddComponent<Image>();
             img.sprite = btnSprite;
-            if (btnSprite != null) img.type = Image.Type.Sliced;
+            GeometryMazeUIKit.ConfigureSlicedImage(img, btnSprite, size);
             img.color = bgColor;
 
             Button btn = obj.AddComponent<Button>();

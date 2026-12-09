@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -162,46 +163,78 @@ namespace GeometryBoxMaze
             }
         }
 
+        private float nextSensorRetryTime = -10f;
+
         private void EnsureMobileSensorsEnabled(bool forceToggleGyro)
         {
-            if (SystemInfo.supportsGyroscope)
+            nextSensorRetryTime = Time.unscaledTime + 1.0f;
+
+            try
             {
-                if (forceToggleGyro)
+                if (SystemInfo.supportsGyroscope && Input.gyro != null)
                 {
-                    Input.gyro.enabled = false;
+                    if (forceToggleGyro)
+                    {
+                        Input.gyro.enabled = false;
+                    }
+                    if (!Input.gyro.enabled)
+                    {
+                        Input.gyro.enabled = true;
+                    }
+                    Input.gyro.updateInterval = 1f / 60f;
                 }
-                if (!Input.gyro.enabled)
-                {
-                    Input.gyro.enabled = true;
-                }
-                Input.gyro.updateInterval = 1f / 60f;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GeometryMazeTiltInput] Legacy gyro enable skipped: {ex.Message}");
             }
 
-            if (GravitySensor.current != null)
+            try
             {
-                if (!GravitySensor.current.enabled)
+                if (GravitySensor.current != null)
                 {
-                    InputSystem.EnableDevice(GravitySensor.current);
+                    if (!GravitySensor.current.enabled)
+                    {
+                        InputSystem.EnableDevice(GravitySensor.current);
+                    }
+                    GravitySensor.current.samplingFrequency = 60f;
                 }
-                GravitySensor.current.samplingFrequency = 60f;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GeometryMazeTiltInput] GravitySensor config skipped: {ex.Message}");
             }
 
-            if (Accelerometer.current != null)
+            try
             {
-                if (!Accelerometer.current.enabled)
+                if (Accelerometer.current != null)
                 {
-                    InputSystem.EnableDevice(Accelerometer.current);
+                    if (!Accelerometer.current.enabled)
+                    {
+                        InputSystem.EnableDevice(Accelerometer.current);
+                    }
+                    Accelerometer.current.samplingFrequency = 60f;
                 }
-                Accelerometer.current.samplingFrequency = 60f;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GeometryMazeTiltInput] Accelerometer config skipped: {ex.Message}");
             }
 
-            if (UnityEngine.InputSystem.Gyroscope.current != null)
+            try
             {
-                if (!UnityEngine.InputSystem.Gyroscope.current.enabled)
+                if (UnityEngine.InputSystem.Gyroscope.current != null)
                 {
-                    InputSystem.EnableDevice(UnityEngine.InputSystem.Gyroscope.current);
+                    if (!UnityEngine.InputSystem.Gyroscope.current.enabled)
+                    {
+                        InputSystem.EnableDevice(UnityEngine.InputSystem.Gyroscope.current);
+                    }
+                    UnityEngine.InputSystem.Gyroscope.current.samplingFrequency = 60f;
                 }
-                UnityEngine.InputSystem.Gyroscope.current.samplingFrequency = 60f;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GeometryMazeTiltInput] InputSystem Gyroscope config skipped: {ex.Message}");
             }
         }
 
@@ -219,7 +252,7 @@ namespace GeometryBoxMaze
         /// </summary>
         public void BeginAutoCenterCalibration()
         {
-            StartCalibrationWindow(tapSettleDelay: 0.08f, maxDuration: 0.40f);
+            StartCalibrationWindow(tapSettleDelay: 0.10f, maxDuration: 0.36f);
         }
 
         public void PrepareGameplayAutoCalibrationOnce()
@@ -264,9 +297,7 @@ namespace GeometryBoxMaze
 
         private void Update()
         {
-            if ((GravitySensor.current != null && !GravitySensor.current.enabled) ||
-                (Accelerometer.current != null && !Accelerometer.current.enabled) ||
-                (SystemInfo.supportsGyroscope && !Input.gyro.enabled))
+            if (Time.unscaledTime >= nextSensorRetryTime && ShouldReEnableSensors())
             {
                 EnsureMobileSensorsEnabled(forceToggleGyro: false);
             }
@@ -346,7 +377,7 @@ namespace GeometryBoxMaze
             if (calibrationState == CalibrationState.SamplingSteady)
             {
                 calibTimer += Time.unscaledDeltaTime;
-                bool waitingForGyroWarmup = SystemInfo.supportsGyroscope && Input.gyro.enabled && !isGyroFused && calibTimer < 0.18f;
+                bool waitingForGyroWarmup = SafeIsLegacyGyroEnabled() && !isGyroFused && calibTimer < 0.18f;
                 if (!waitingForGyroWarmup)
                 {
                     bool steady = IsDeviceSteadyForCalibration(gravityDir);
@@ -378,15 +409,48 @@ namespace GeometryBoxMaze
             return ComputeRelativeTilt(gravityDir);
         }
 
+        private bool SafeIsLegacyGyroEnabled()
+        {
+            try
+            {
+                return SystemInfo.supportsGyroscope && Input.gyro != null && Input.gyro.enabled;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private bool ShouldReEnableSensors()
+        {
+            try
+            {
+                return (GravitySensor.current != null && !GravitySensor.current.enabled) ||
+                       (Accelerometer.current != null && !Accelerometer.current.enabled) ||
+                       (SystemInfo.supportsGyroscope && Input.gyro != null && !Input.gyro.enabled);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private bool IsDeviceSteadyForCalibration(Vector3 gravityDir)
         {
             bool steady = true;
-            if (SystemInfo.supportsGyroscope && Input.gyro.enabled)
+            try
             {
-                if (Input.gyro.rotationRateUnbiased.sqrMagnitude > 0.16f)
+                if (SystemInfo.supportsGyroscope && Input.gyro != null && Input.gyro.enabled)
                 {
-                    steady = false;
+                    if (Input.gyro.rotationRateUnbiased.sqrMagnitude > 0.16f)
+                    {
+                        steady = false;
+                    }
                 }
+            }
+            catch
+            {
+                // Ignore transient gyro read failures on restricted devices.
             }
 
             if (hasLastCalibSample && Vector3.Angle(lastCalibSample, gravityDir) > 1.8f)
@@ -401,57 +465,78 @@ namespace GeometryBoxMaze
 
         private bool TryReadGravityDirection(out Vector3 gravityDir, out bool isGyroFused)
         {
-            if (SystemInfo.supportsGyroscope && Input.gyro.enabled)
+            try
             {
-                LastGyroRate = Input.gyro.rotationRateUnbiased;
-                Vector3 gyroGrav = Input.gyro.gravity;
-                if (gyroGrav.sqrMagnitude > 0.25f)
+                if (SystemInfo.supportsGyroscope && Input.gyro != null && Input.gyro.enabled)
                 {
-                    gravityDir = gyroGrav.normalized;
-                    isGyroFused = true;
-                    return true;
+                    LastGyroRate = Input.gyro.rotationRateUnbiased;
+                    Vector3 gyroGrav = Input.gyro.gravity;
+                    if (gyroGrav.sqrMagnitude > 0.25f)
+                    {
+                        gravityDir = gyroGrav.normalized;
+                        isGyroFused = true;
+                        return true;
+                    }
+                }
+                else if (UnityEngine.InputSystem.Gyroscope.current != null && UnityEngine.InputSystem.Gyroscope.current.enabled)
+                {
+                    LastGyroRate = UnityEngine.InputSystem.Gyroscope.current.angularVelocity.ReadValue();
+                }
+                else
+                {
+                    LastGyroRate = Vector3.zero;
                 }
             }
-            else if (UnityEngine.InputSystem.Gyroscope.current != null && UnityEngine.InputSystem.Gyroscope.current.enabled)
-            {
-                LastGyroRate = UnityEngine.InputSystem.Gyroscope.current.angularVelocity.ReadValue();
-            }
-            else
+            catch
             {
                 LastGyroRate = Vector3.zero;
             }
 
-            if (GravitySensor.current != null && GravitySensor.current.enabled)
+            try
             {
-                Vector3 g = GravitySensor.current.gravity.ReadValue();
-                if (g.sqrMagnitude > 0.25f)
+                if (GravitySensor.current != null && GravitySensor.current.enabled)
                 {
-                    gravityDir = g.normalized;
-                    isGyroFused = true;
-                    return true;
+                    Vector3 g = GravitySensor.current.gravity.ReadValue();
+                    if (g.sqrMagnitude > 0.25f)
+                    {
+                        gravityDir = g.normalized;
+                        isGyroFused = true;
+                        return true;
+                    }
                 }
             }
-
-            if (SystemInfo.supportsAccelerometer || Application.isMobilePlatform)
+            catch
             {
-                Vector3 legacy = Input.acceleration;
-                if (legacy.sqrMagnitude > 0.25f)
-                {
-                    gravityDir = SmoothRawAccelerometerFallback(legacy.normalized);
-                    isGyroFused = false;
-                    return true;
-                }
+                // Fall back to accelerometer/drag.
             }
 
-            if (Accelerometer.current != null && Accelerometer.current.enabled)
+            try
             {
-                Vector3 a = Accelerometer.current.acceleration.ReadValue();
-                if (a.sqrMagnitude > 0.25f)
+                if (SystemInfo.supportsAccelerometer || Application.isMobilePlatform)
                 {
-                    gravityDir = SmoothRawAccelerometerFallback(a.normalized);
-                    isGyroFused = false;
-                    return true;
+                    Vector3 legacy = Input.acceleration;
+                    if (legacy.sqrMagnitude > 0.25f)
+                    {
+                        gravityDir = SmoothRawAccelerometerFallback(legacy.normalized);
+                        isGyroFused = false;
+                        return true;
+                    }
                 }
+
+                if (Accelerometer.current != null && Accelerometer.current.enabled)
+                {
+                    Vector3 a = Accelerometer.current.acceleration.ReadValue();
+                    if (a.sqrMagnitude > 0.25f)
+                    {
+                        gravityDir = SmoothRawAccelerometerFallback(a.normalized);
+                        isGyroFused = false;
+                        return true;
+                    }
+                }
+            }
+            catch
+            {
+                // Fall back to drag/keyboard.
             }
 
             hasSmoothedAccelFallback = false;

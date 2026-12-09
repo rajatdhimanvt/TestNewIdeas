@@ -15,7 +15,7 @@ MonoBehaviour:
   levelNumber: 15
   levelName: Twin Master Finale
   difficultyLabel: MASTER
-  modeLabel: 7x11 FINALE
+  modeLabel: 7x11 COLOR MATCH
   trayInnerSize: {x: 7.6, y: 11.6}
   trayColor: {r: 0.98, g: 0.91, b: 0.78, a: 1}
   outerFrameColor: {r: 0.68, g: 0.36, b: 0.14, a: 1}
@@ -27,6 +27,7 @@ MonoBehaviour:
   goalPosition: {x: -2.1714287, y: 4.218182}
   ballRadius: 0.21
   hasSecondBall: 1
+  requireColorMatchedGoals: 1
   secondStartPosition: {x: 3.2571425, y: -5.2727275}
   secondGoalPosition: {x: 3.2571425, y: 4.218182}
   walls:
@@ -170,3 +171,8 @@ MonoBehaviour:
     size: {x: 0.78171426, y: 0.7592728}
     rotationDeg: 0
     strength: 4.8
+  portalPairs: []
+  breakableWalls: []
+  rotatingBridges: []
+  oneWayGates: []
+  slingshots: []

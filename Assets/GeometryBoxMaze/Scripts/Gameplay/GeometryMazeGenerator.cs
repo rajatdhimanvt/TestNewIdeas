@@ -32,6 +32,7 @@ namespace GeometryBoxMaze
             public bool includeSpeedStrip;
             public bool includeStickyStrip;
             public bool includeSecondBall;
+            public bool requireColorMatchedGoals;
             public bool includePortalPair;
             public bool includeBreakableWall;
             public bool includeRotatingBridge;
@@ -91,6 +92,7 @@ namespace GeometryBoxMaze
             asset.oneWayGates = new List<MazeOneWayGateDefinition>();
             asset.slingshots = new List<MazeSlingshotDefinition>();
             asset.hasSecondBall = cfg.includeSecondBall;
+            asset.requireColorMatchedGoals = cfg.includeSecondBall && cfg.requireColorMatchedGoals;
 
             System.Random rng = new System.Random(cfg.seed);
 
@@ -770,6 +772,494 @@ namespace GeometryBoxMaze
                     }
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Runtime BFS + Line-of-Sight path solver for the Gameplay Path Guide Booster.
+    /// Computes smooth obstacle-, wall-, hole-, and locked-gate-aware trajectory segments
+    /// from any live marble position to its remaining Goal pocket (routing via unpressed Switch Plates or Portals when needed).
+    /// </summary>
+    public static class GeometryMazePathSolver
+    {
+        public static bool TryComputeGuideSegments(
+            GeometryMazeLevelData level,
+            Vector2 fromWorld,
+            Vector2 goalWorld,
+            IReadOnlyList<GeometryMazeSwitchGate> liveSwitches,
+            List<List<Vector2>> outSegments,
+            out Vector2 activeSwitchWaypoint,
+            out bool hasSwitchWaypoint)
+        {
+            outSegments.Clear();
+            activeSwitchWaypoint = Vector2.zero;
+            hasSwitchWaypoint = false;
+
+            if (level == null) return false;
+            Vector2 size = level.trayInnerSize;
+            if (size.x <= 0.5f || size.y <= 0.5f) return false;
+
+            float step = Mathf.Clamp(level.ballRadius * 0.72f, 0.14f, 0.28f);
+            int gCols = Mathf.Clamp(Mathf.FloorToInt(size.x / step), 10, 56);
+            int gRows = Mathf.Clamp(Mathf.FloorToInt(size.y / step), 10, 72);
+            float cellW = size.x / gCols;
+            float cellH = size.y / gRows;
+
+            List<int> lockedIndices = new List<int>();
+            if (level.switchGates != null)
+            {
+                for (int i = 0; i < level.switchGates.Count; i++)
+                {
+                    bool triggered = liveSwitches != null && i < liveSwitches.Count && liveSwitches[i] != null && liveSwitches[i].IsTriggered;
+                    if (!triggered)
+                    {
+                        lockedIndices.Add(i);
+                    }
+                }
+            }
+
+            float[] scales = { 1.0f, 0.72f, 0.50f };
+            for (int s = 0; s < scales.Length; s++)
+            {
+                if (TrySolveWithScale(level, fromWorld, goalWorld, lockedIndices, size, gCols, gRows, cellW, cellH, scales[s], outSegments, ref activeSwitchWaypoint, ref hasSwitchWaypoint))
+                {
+                    return true;
+                }
+            }
+
+            return TrySolveIgnoringHoles(level, fromWorld, goalWorld, size, gCols, gRows, cellW, cellH, outSegments);
+        }
+
+        private static bool TrySolveWithScale(
+            GeometryMazeLevelData level,
+            Vector2 fromWorld,
+            Vector2 goalWorld,
+            List<int> lockedIndices,
+            Vector2 size,
+            int gCols,
+            int gRows,
+            float cellW,
+            float cellH,
+            float marginScale,
+            List<List<Vector2>> outSegments,
+            ref Vector2 activeSwitchWaypoint,
+            ref bool hasSwitchWaypoint)
+        {
+            Vector2Int startCell = WorldToCell(fromWorld, size, gCols, gRows);
+            Vector2Int goalCell = WorldToCell(goalWorld, size, gCols, gRows);
+
+            bool[,] blockedLocked = BuildBlockedGrid(level, size, gCols, gRows, cellW, cellH, lockedIndices, includeHoles: true, marginScale: marginScale);
+            blockedLocked[startCell.x, startCell.y] = false;
+            blockedLocked[goalCell.x, goalCell.y] = false;
+
+            List<List<Vector2>> rawSegs = new List<List<Vector2>>();
+
+            if (TryRunBfs(startCell, goalCell, gCols, gRows, blockedLocked, size, cellW, cellH, level.portalPairs, rawSegs))
+            {
+                FinalizeSegments(rawSegs, fromWorld, goalWorld, blockedLocked, size, cellW, cellH, outSegments);
+                return true;
+            }
+
+            if (lockedIndices != null && lockedIndices.Count > 0 && level.switchGates != null)
+            {
+                for (int i = 0; i < lockedIndices.Count; i++)
+                {
+                    int gateIdx = lockedIndices[i];
+                    Vector2 swPos = level.switchGates[gateIdx].switchPosition;
+                    Vector2Int swCell = WorldToCell(swPos, size, gCols, gRows);
+                    blockedLocked[swCell.x, swCell.y] = false;
+
+                    List<List<Vector2>> seg1 = new List<List<Vector2>>();
+                    if (!TryRunBfs(startCell, swCell, gCols, gRows, blockedLocked, size, cellW, cellH, level.portalPairs, seg1))
+                    {
+                        continue;
+                    }
+
+                    List<int> remainingLocked = new List<int>(lockedIndices);
+                    remainingLocked.Remove(gateIdx);
+                    bool[,] blockedOpen = BuildBlockedGrid(level, size, gCols, gRows, cellW, cellH, remainingLocked, includeHoles: true, marginScale: marginScale);
+                    blockedOpen[swCell.x, swCell.y] = false;
+                    blockedOpen[goalCell.x, goalCell.y] = false;
+
+                    List<List<Vector2>> seg2 = new List<List<Vector2>>();
+                    if (TryRunBfs(swCell, goalCell, gCols, gRows, blockedOpen, size, cellW, cellH, level.portalPairs, seg2))
+                    {
+                        hasSwitchWaypoint = true;
+                        activeSwitchWaypoint = swPos;
+
+                        List<List<Vector2>> outPhase1 = new List<List<Vector2>>();
+                        List<List<Vector2>> outPhase2 = new List<List<Vector2>>();
+                        FinalizeSegments(seg1, fromWorld, swPos, blockedLocked, size, cellW, cellH, outPhase1);
+                        FinalizeSegments(seg2, swPos, goalWorld, blockedOpen, size, cellW, cellH, outPhase2);
+
+                        outSegments.AddRange(outPhase1);
+                        if (outSegments.Count > 0 && outPhase2.Count > 0)
+                        {
+                            outSegments[outSegments.Count - 1].AddRange(outPhase2[0]);
+                            for (int k = 1; k < outPhase2.Count; k++) outSegments.Add(outPhase2[k]);
+                        }
+                        else
+                        {
+                            outSegments.AddRange(outPhase2);
+                        }
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TrySolveIgnoringHoles(
+            GeometryMazeLevelData level,
+            Vector2 fromWorld,
+            Vector2 goalWorld,
+            Vector2 size,
+            int gCols,
+            int gRows,
+            float cellW,
+            float cellH,
+            List<List<Vector2>> outSegments)
+        {
+            Vector2Int startCell = WorldToCell(fromWorld, size, gCols, gRows);
+            Vector2Int goalCell = WorldToCell(goalWorld, size, gCols, gRows);
+            bool[,] blocked = BuildBlockedGrid(level, size, gCols, gRows, cellW, cellH, null, includeHoles: false, marginScale: 0.65f);
+            blocked[startCell.x, startCell.y] = false;
+            blocked[goalCell.x, goalCell.y] = false;
+
+            List<List<Vector2>> rawSegs = new List<List<Vector2>>();
+            if (TryRunBfs(startCell, goalCell, gCols, gRows, blocked, size, cellW, cellH, level.portalPairs, rawSegs))
+            {
+                FinalizeSegments(rawSegs, fromWorld, goalWorld, blocked, size, cellW, cellH, outSegments);
+                return true;
+            }
+            return false;
+        }
+
+        private static bool[,] BuildBlockedGrid(
+            GeometryMazeLevelData level,
+            Vector2 traySize,
+            int gCols,
+            int gRows,
+            float cellW,
+            float cellH,
+            List<int> lockedGateIndices,
+            bool includeHoles,
+            float marginScale)
+        {
+            bool[,] blocked = new bool[gCols, gRows];
+            float wallMargin = level.ballRadius * 0.84f * marginScale;
+            float holeFactor = 0.78f * marginScale;
+
+            for (int c = 0; c < gCols; c++)
+            {
+                for (int r = 0; r < gRows; r++)
+                {
+                    Vector2 wp = CellToWorld(c, r, traySize, cellW, cellH);
+
+                    if (Mathf.Abs(wp.x) > traySize.x * 0.5f - wallMargin * 0.72f ||
+                        Mathf.Abs(wp.y) > traySize.y * 0.5f - wallMargin * 0.72f)
+                    {
+                        blocked[c, r] = true;
+                        continue;
+                    }
+
+                    bool hit = false;
+                    if (level.walls != null)
+                    {
+                        for (int i = 0; i < level.walls.Count; i++)
+                        {
+                            MazeWallDefinition w = level.walls[i];
+                            if (PointToObbDistance(wp, w.position, w.size, w.rotationDeg) < wallMargin)
+                            {
+                                hit = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!hit && lockedGateIndices != null && level.switchGates != null)
+                    {
+                        for (int i = 0; i < lockedGateIndices.Count; i++)
+                        {
+                            MazeSwitchGateDefinition sg = level.switchGates[lockedGateIndices[i]];
+                            if (PointToObbDistance(wp, sg.gatePosition, sg.gateSize, sg.gateRotationDeg) < wallMargin)
+                            {
+                                hit = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!hit && level.eraserBumpers != null)
+                    {
+                        for (int i = 0; i < level.eraserBumpers.Count; i++)
+                        {
+                            MazeBumperDefinition b = level.eraserBumpers[i];
+                            if (PointToObbDistance(wp, b.position, b.size, b.rotationDeg) < wallMargin)
+                            {
+                                hit = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!hit && includeHoles && level.holes != null)
+                    {
+                        for (int i = 0; i < level.holes.Count; i++)
+                        {
+                            if (Vector2.Distance(wp, level.holes[i].position) < level.holes[i].radius * holeFactor)
+                            {
+                                hit = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    blocked[c, r] = hit;
+                }
+            }
+
+            return blocked;
+        }
+
+        private static bool TryRunBfs(
+            Vector2Int start,
+            Vector2Int target,
+            int gCols,
+            int gRows,
+            bool[,] blocked,
+            Vector2 traySize,
+            float cellW,
+            float cellH,
+            List<MazePortalPairDefinition> portals,
+            List<List<Vector2>> outSegments)
+        {
+            outSegments.Clear();
+            bool[,] visited = new bool[gCols, gRows];
+            Vector2Int[,] parent = new Vector2Int[gCols, gRows];
+            Queue<Vector2Int> q = new Queue<Vector2Int>();
+
+            visited[start.x, start.y] = true;
+            parent[start.x, start.y] = new Vector2Int(-1, -1);
+            q.Enqueue(start);
+
+            int[] dx = { 0, 1, 0, -1 };
+            int[] dy = { 1, 0, -1, 0 };
+            bool found = false;
+
+            while (q.Count > 0)
+            {
+                Vector2Int cur = q.Dequeue();
+                if (cur == target)
+                {
+                    found = true;
+                    break;
+                }
+
+                for (int i = 0; i < 4; i++)
+                {
+                    int nx = cur.x + dx[i];
+                    int ny = cur.y + dy[i];
+                    if (nx < 0 || nx >= gCols || ny < 0 || ny >= gRows) continue;
+                    if (visited[nx, ny] || blocked[nx, ny]) continue;
+
+                    visited[nx, ny] = true;
+                    parent[nx, ny] = cur;
+                    q.Enqueue(new Vector2Int(nx, ny));
+                }
+
+                if (portals != null && portals.Count > 0)
+                {
+                    for (int p = 0; p < portals.Count; p++)
+                    {
+                        Vector2Int cA = WorldToCell(portals[p].positionA, traySize, gCols, gRows);
+                        Vector2Int cB = WorldToCell(portals[p].positionB, traySize, gCols, gRows);
+                        if (Mathf.Abs(cur.x - cA.x) <= 1 && Mathf.Abs(cur.y - cA.y) <= 1 && !visited[cB.x, cB.y] && !blocked[cB.x, cB.y])
+                        {
+                            visited[cB.x, cB.y] = true;
+                            parent[cB.x, cB.y] = cur;
+                            q.Enqueue(cB);
+                        }
+                        if (Mathf.Abs(cur.x - cB.x) <= 1 && Mathf.Abs(cur.y - cB.y) <= 1 && !visited[cA.x, cA.y] && !blocked[cA.x, cA.y])
+                        {
+                            visited[cA.x, cA.y] = true;
+                            parent[cA.x, cA.y] = cur;
+                            q.Enqueue(cA);
+                        }
+                    }
+                }
+            }
+
+            if (!found) return false;
+
+            List<Vector2Int> tracedCells = new List<Vector2Int>();
+            Vector2Int trace = target;
+            while (trace.x >= 0)
+            {
+                tracedCells.Add(trace);
+                trace = parent[trace.x, trace.y];
+            }
+            tracedCells.Reverse();
+
+            List<Vector2> currentSeg = new List<Vector2>();
+            for (int i = 0; i < tracedCells.Count; i++)
+            {
+                Vector2Int c = tracedCells[i];
+                if (i > 0)
+                {
+                    Vector2Int prev = tracedCells[i - 1];
+                    if (Mathf.Abs(c.x - prev.x) + Mathf.Abs(c.y - prev.y) > 2)
+                    {
+                        if (currentSeg.Count > 0)
+                        {
+                            outSegments.Add(currentSeg);
+                            currentSeg = new List<Vector2>();
+                        }
+                    }
+                }
+                currentSeg.Add(CellToWorld(c.x, c.y, traySize, cellW, cellH));
+            }
+            if (currentSeg.Count > 0) outSegments.Add(currentSeg);
+            return outSegments.Count > 0;
+        }
+
+        private static void FinalizeSegments(
+            List<List<Vector2>> rawSegs,
+            Vector2 exactStartWorld,
+            Vector2 exactEndWorld,
+            bool[,] blocked,
+            Vector2 traySize,
+            float cellW,
+            float cellH,
+            List<List<Vector2>> outSegments)
+        {
+            for (int s = 0; s < rawSegs.Count; s++)
+            {
+                List<Vector2> raw = rawSegs[s];
+                if (raw == null || raw.Count == 0) continue;
+
+                if (s == 0) raw[0] = exactStartWorld;
+                if (s == rawSegs.Count - 1) raw[raw.Count - 1] = exactEndWorld;
+
+                List<Vector2> pulled = StringPull(raw, blocked, traySize, cellW, cellH);
+                List<Vector2> smoothed = BevelCorners(pulled);
+                if (smoothed.Count >= 2)
+                {
+                    outSegments.Add(smoothed);
+                }
+            }
+        }
+
+        private static List<Vector2> StringPull(List<Vector2> pts, bool[,] blocked, Vector2 traySize, float cellW, float cellH)
+        {
+            List<Vector2> result = new List<Vector2>();
+            if (pts.Count <= 2)
+            {
+                result.AddRange(pts);
+                return result;
+            }
+
+            int anchor = 0;
+            result.Add(pts[0]);
+            while (anchor < pts.Count - 1)
+            {
+                int farthest = pts.Count - 1;
+                while (farthest > anchor + 1)
+                {
+                    if (HasLineOfSight(pts[anchor], pts[farthest], blocked, traySize, cellW, cellH))
+                    {
+                        break;
+                    }
+                    farthest--;
+                }
+                result.Add(pts[farthest]);
+                anchor = farthest;
+            }
+            return result;
+        }
+
+        private static bool HasLineOfSight(Vector2 a, Vector2 b, bool[,] blocked, Vector2 traySize, float cellW, float cellH)
+        {
+            int gCols = blocked.GetLength(0);
+            int gRows = blocked.GetLength(1);
+            float dist = Vector2.Distance(a, b);
+            float step = Mathf.Min(cellW, cellH) * 0.45f;
+            int samples = Mathf.Max(2, Mathf.CeilToInt(dist / Mathf.Max(0.02f, step)));
+
+            for (int i = 1; i < samples; i++)
+            {
+                float t = i / (float)samples;
+                Vector2 p = Vector2.Lerp(a, b, t);
+                Vector2Int cell = WorldToCell(p, traySize, gCols, gRows);
+                if (blocked[cell.x, cell.y]) return false;
+            }
+            return true;
+        }
+
+        private static List<Vector2> BevelCorners(List<Vector2> pts)
+        {
+            if (pts.Count <= 2) return new List<Vector2>(pts);
+
+            List<Vector2> outPts = new List<Vector2>(pts.Count * 2);
+            outPts.Add(pts[0]);
+            for (int i = 1; i < pts.Count - 1; i++)
+            {
+                Vector2 prev = pts[i - 1];
+                Vector2 curr = pts[i];
+                Vector2 next = pts[i + 1];
+
+                Vector2 dIn = curr - prev;
+                Vector2 dOut = next - curr;
+                float lenIn = dIn.magnitude;
+                float lenOut = dOut.magnitude;
+                float bevel = Mathf.Min(0.26f, Mathf.Min(lenIn, lenOut) * 0.30f);
+
+                if (bevel > 0.04f)
+                {
+                    Vector2 p1 = curr - (dIn / lenIn) * bevel;
+                    Vector2 p2 = curr + (dOut / lenOut) * bevel;
+                    Vector2 mid = Vector2.Lerp(Vector2.Lerp(p1, curr, 0.5f), Vector2.Lerp(curr, p2, 0.5f), 0.5f);
+                    outPts.Add(p1);
+                    outPts.Add(mid);
+                    outPts.Add(p2);
+                }
+                else
+                {
+                    outPts.Add(curr);
+                }
+            }
+            outPts.Add(pts[pts.Count - 1]);
+            return outPts;
+        }
+
+        private static Vector2Int WorldToCell(Vector2 wp, Vector2 traySize, int gCols, int gRows)
+        {
+            float nx = (wp.x + traySize.x * 0.5f) / Mathf.Max(0.01f, traySize.x);
+            float ny = (wp.y + traySize.y * 0.5f) / Mathf.Max(0.01f, traySize.y);
+            int c = Mathf.Clamp(Mathf.FloorToInt(nx * gCols), 0, gCols - 1);
+            int r = Mathf.Clamp(Mathf.FloorToInt(ny * gRows), 0, gRows - 1);
+            return new Vector2Int(c, r);
+        }
+
+        private static Vector2 CellToWorld(int c, int r, Vector2 traySize, float cellW, float cellH)
+        {
+            return new Vector2(
+                -traySize.x * 0.5f + (c + 0.5f) * cellW,
+                -traySize.y * 0.5f + (r + 0.5f) * cellH);
+        }
+
+        private static float PointToObbDistance(Vector2 p, Vector2 center, Vector2 size, float rotationDeg)
+        {
+            float rad = -rotationDeg * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(rad);
+            float sin = Mathf.Sin(rad);
+            Vector2 rel = p - center;
+            Vector2 local = new Vector2(rel.x * cos - rel.y * sin, rel.x * sin + rel.y * cos);
+            Vector2 half = size * 0.5f;
+            float dx = Mathf.Max(0f, Mathf.Abs(local.x) - half.x);
+            float dy = Mathf.Max(0f, Mathf.Abs(local.y) - half.y);
+            return Mathf.Sqrt(dx * dx + dy * dy);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using GameAdsBridge;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,7 +13,8 @@ public enum AdPlacement
     HudFreeCoins = 3,
     LevelCompleteInterstitial = 4,
     ReplayInterstitial = 5,
-    MenuBanner = 6
+    MenuBanner = 6,
+    ShopCosmeticTrial = 7
 }
 
 public enum AdEnvironmentMode
@@ -112,6 +114,7 @@ public class AdsManager : Singleton<AdsManager>
     [SerializeField] private string lastLoadStatusMessage = "Not Loaded Yet";
 
     private IAdProvider externalProvider;
+    private AdMobAdProvider adMobProvider;
     private int transitionsSinceInterstitial = 0;
     private float lastInterstitialRealtime = -999f;
     private bool isShowingAd = false;
@@ -162,25 +165,83 @@ public class AdsManager : Singleton<AdsManager>
         ? (IsLiveAdsMode ? iosLiveRewardedId : iosTestRewardedId)
         : (IsLiveAdsMode ? androidLiveRewardedId : androidTestRewardedId);
 
+    private bool isHandedOffDuplicate;
+    private static bool spawningPersistentHost;
+
     public static AdsManager EnsureInstance()
     {
         if (HasInstance) return Instance;
 
         AdsManager existing = FindAnyObjectByType<AdsManager>();
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            if (existing.GetComponents<MonoBehaviour>().Length == 1 && existing.transform.parent == null)
+            {
+                return existing;
+            }
+        }
 
         GameObject go = new GameObject("AdsManager");
-        return go.AddComponent<AdsManager>();
+        DontDestroyOnLoad(go);
+        spawningPersistentHost = true;
+        AdsManager host = go.AddComponent<AdsManager>();
+        spawningPersistentHost = false;
+        if (existing != null)
+        {
+            host.CopyConfigurationFrom(existing);
+            host.ApplyPlayerPrefsAdMode();
+        }
+        return host;
     }
 
     protected override void Awake()
     {
+        if (HasInstance && Instance != this)
+        {
+            isHandedOffDuplicate = true;
+            enabled = false;
+            if (DependencyManager.HasInstance)
+            {
+                DependencyManager.Instance.Register(Instance);
+            }
+            Destroy(this);
+            return;
+        }
+
+        // Keep AdsManager alive on its own root GameObject so shared containers like [Managers]
+        // stay scene-scoped while AdMob/ads state survives scene transitions cleanly.
+        if (!spawningPersistentHost && (transform.parent != null || GetComponents<MonoBehaviour>().Length > 1))
+        {
+            GameObject persistentGo = new GameObject("AdsManager");
+            DontDestroyOnLoad(persistentGo);
+            spawningPersistentHost = true;
+            AdsManager persistent = persistentGo.AddComponent<AdsManager>();
+            spawningPersistentHost = false;
+            persistent.CopyConfigurationFrom(this);
+            persistent.ApplyPlayerPrefsAdMode();
+            if (DependencyManager.HasInstance)
+            {
+                DependencyManager.Instance.Register(persistent);
+            }
+            isHandedOffDuplicate = true;
+            enabled = false;
+            Destroy(this);
+            return;
+        }
+
         base.Awake();
+        DontDestroyOnLoad(gameObject);
+
         if (DependencyManager.HasInstance)
         {
             DependencyManager.Instance.Register(this);
         }
 
+        ApplyPlayerPrefsAdMode();
+    }
+
+    private void ApplyPlayerPrefsAdMode()
+    {
         if (syncModeWithPlayerPrefs && PlayerPrefs.HasKey(PREF_ADS_LIVE_MODE))
         {
             adMode = PlayerPrefs.GetInt(PREF_ADS_LIVE_MODE, 0) == 1
@@ -189,11 +250,68 @@ public class AdsManager : Singleton<AdsManager>
         }
     }
 
+    private void CopyConfigurationFrom(AdsManager source)
+    {
+        if (source == null || source == this) return;
+        adMode = source.adMode;
+        syncModeWithPlayerPrefs = source.syncModeWithPlayerPrefs;
+        adsEnabled = source.adsEnabled;
+        autoPreloadOnStart = source.autoPreloadOnStart;
+        useSimulatedOverlayWhenNoSdk = source.useSimulatedOverlayWhenNoSdk;
+        simulatedLoadDelay = source.simulatedLoadDelay;
+        simulatedRewardedDuration = source.simulatedRewardedDuration;
+        simulatedInterstitialDuration = source.simulatedInterstitialDuration;
+        androidLiveAppId = source.androidLiveAppId;
+        androidLiveBannerId = source.androidLiveBannerId;
+        androidLiveInterstitialId = source.androidLiveInterstitialId;
+        androidLiveRewardedId = source.androidLiveRewardedId;
+        iosLiveAppId = source.iosLiveAppId;
+        iosLiveBannerId = source.iosLiveBannerId;
+        iosLiveInterstitialId = source.iosLiveInterstitialId;
+        iosLiveRewardedId = source.iosLiveRewardedId;
+        androidTestAppId = source.androidTestAppId;
+        androidTestBannerId = source.androidTestBannerId;
+        androidTestInterstitialId = source.androidTestInterstitialId;
+        androidTestRewardedId = source.androidTestRewardedId;
+        iosTestAppId = source.iosTestAppId;
+        iosTestBannerId = source.iosTestBannerId;
+        iosTestInterstitialId = source.iosTestInterstitialId;
+        iosTestRewardedId = source.iosTestRewardedId;
+        interstitialEveryNTransitions = source.interstitialEveryNTransitions;
+        interstitialCooldownSeconds = source.interstitialCooldownSeconds;
+        minLevelForInterstitial = source.minLevelForInterstitial;
+        enableBannerOnMenus = source.enableBannerOnMenus;
+    }
+
     private void Start()
     {
+        if (isHandedOffDuplicate) return;
+
+        if (externalProvider == null && AdMobSdkBridge.IsSdkInstalled)
+        {
+            adMobProvider = new AdMobAdProvider();
+            RegisterProvider(adMobProvider);
+            return;
+        }
+
         if (autoPreloadOnStart && adsEnabled)
         {
             PreloadAllAds();
+        }
+    }
+
+    protected override void OnDestroy()
+    {
+        if (isHandedOffDuplicate) return;
+
+        base.OnDestroy();
+        try
+        {
+            adMobProvider?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[AdsManager] AdProvider dispose skipped: {ex.Message}");
         }
     }
 
@@ -494,10 +612,10 @@ public class AdsManager : Singleton<AdsManager>
             return;
         }
 
-        int currentLvl = 1;
+        int currentLvl = PlayerPrefs.GetInt("GeometryMaze_UnlockedCount", 1);
         if (GameplayController.HasInstance && GameplayController.Instance.ActiveLevelData != null)
         {
-            currentLvl = GameplayController.Instance.ActiveLevelData.levelNumber;
+            currentLvl = Mathf.Max(currentLvl, GameplayController.Instance.ActiveLevelData.levelNumber);
         }
         if (currentLvl < minLevelForInterstitial)
         {
@@ -726,7 +844,7 @@ public class AdsManager : Singleton<AdsManager>
         CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1080f, 1920f);
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         scaler.matchWidthOrHeight = 0.5f;
 
         canvasObj.AddComponent<GraphicRaycaster>();
@@ -819,6 +937,7 @@ public class AdsManager : Singleton<AdsManager>
             case AdPlacement.LevelWinDoubleCoins: return "Level Win 2x Coins Bonus";
             case AdPlacement.DailyExtraSpin: return "Lucky Wheel Free Extra Spin";
             case AdPlacement.HudFreeCoins: return "Gameplay Free +150 Coins";
+            case AdPlacement.ShopCosmeticTrial: return "Workshop Free 1-Level Trial";
             case AdPlacement.LevelCompleteInterstitial: return "Post-Level Transition";
             case AdPlacement.ReplayInterstitial: return "Replay Transition";
             default: return p.ToString();
@@ -859,5 +978,42 @@ public class AdsManager : Singleton<AdsManager>
         btn.targetGraphic = img;
         labelTxt = CreateSimText(go.transform, "Label", label, Mathf.Clamp(size.y * 0.34f, 20f, 32f), Color.white, Vector2.zero, size - new Vector2(18f, 8f));
         return btn;
+    }
+
+    private sealed class AdMobAdProvider : IAdProvider
+    {
+        private readonly AdMobSdkBridge bridge = new AdMobSdkBridge();
+
+        public bool IsInitialized => bridge.IsInitialized;
+
+        public void Initialize(string appId, bool isLiveMode, Action<bool> onInitialized)
+            => bridge.Initialize(appId, isLiveMode, onInitialized);
+
+        public void LoadRewarded(string unitId, Action<bool> onLoaded)
+            => bridge.LoadRewarded(unitId, onLoaded);
+
+        public void LoadInterstitial(string unitId, Action<bool> onLoaded)
+            => bridge.LoadInterstitial(unitId, onLoaded);
+
+        public void LoadBanner(string unitId, Action<bool> onLoaded)
+            => bridge.LoadBanner(unitId, onLoaded);
+
+        public bool IsRewardedReady(AdPlacement placement)
+            => bridge.IsRewardedReady();
+
+        public bool IsInterstitialReady(AdPlacement placement)
+            => bridge.IsInterstitialReady();
+
+        public void ShowRewarded(AdPlacement placement, Action onRewarded, Action onClosedOrFailed)
+            => bridge.ShowRewarded(onRewarded, onClosedOrFailed);
+
+        public void ShowInterstitial(AdPlacement placement, Action onClosed)
+            => bridge.ShowInterstitial(onClosed);
+
+        public void SetBannerVisible(bool visible)
+            => bridge.SetBannerVisible(visible);
+
+        public void Dispose()
+            => bridge.Dispose();
     }
 }

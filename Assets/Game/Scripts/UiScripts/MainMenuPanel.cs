@@ -750,8 +750,20 @@ public class MainMenuPanel : UIBasePanel
         }
     }
 
+    private bool isSwitchingScene;
+
     private void OnSwitchGameClicked()
     {
+        if (isSwitchingScene) return;
+        isSwitchingScene = true;
+        if (switchGameButton != null) switchGameButton.interactable = false;
+
+        if (AdsManager.HasInstance)
+        {
+            AdsManager.Instance.SetBannerVisible(false);
+        }
+
+        StopAllCoroutines();
         StopIdleAnimations();
         DOTween.KillAll();
         Time.timeScale = 1f;
@@ -772,6 +784,8 @@ public class MainMenuPanel : UIBasePanel
             return;
         }
 #endif
+        isSwitchingScene = false;
+        if (switchGameButton != null) switchGameButton.interactable = true;
         Debug.LogWarning($"[MainMenuPanel] Scene '{targetScene}' not found in Build Settings.");
     }
 

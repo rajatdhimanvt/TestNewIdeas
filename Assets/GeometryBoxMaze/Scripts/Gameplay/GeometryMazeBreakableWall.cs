@@ -27,13 +27,14 @@ namespace GeometryBoxMaze
             restPos = transform.localPosition;
 
             sr = GetComponent<SpriteRenderer>();
-            if (wallSprite != null)
+            Sprite chalkSpr = wallSprite != null ? wallSprite : GeometryMazeRuntimeSprites.GetBreakableChalkSprite();
+            if (chalkSpr != null)
             {
-                sr.sprite = wallSprite;
+                sr.sprite = chalkSpr;
                 sr.drawMode = SpriteDrawMode.Sliced;
                 sr.size = def.size;
             }
-            sr.color = new Color(0.96f, 0.72f, 0.52f, 1f);
+            sr.color = wallSprite != null ? Color.white : new Color(0.96f, 0.72f, 0.52f, 1f);
             sr.sortingOrder = 6;
 
             col = GetComponent<BoxCollider2D>();

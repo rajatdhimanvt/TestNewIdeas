@@ -13,6 +13,7 @@ namespace GeometryBoxMaze
         private SpriteRenderer sr;
         private Color baseColor = new Color(0.24f, 0.92f, 0.64f, 0.42f);
         private float flashTimer;
+        private float lastValveSfxTime = -10f;
         private GeometryMazeBallController.ColliderBallCache cache;
 
         public void Initialize(MazeOneWayGateDefinition def, Sprite chevronOrWallSprite)
@@ -21,12 +22,14 @@ namespace GeometryBoxMaze
             transform.localRotation = Quaternion.Euler(0f, 0f, def.rotationDeg);
 
             sr = GetComponent<SpriteRenderer>();
-            if (chevronOrWallSprite != null)
+            Sprite gateSpr = chevronOrWallSprite != null ? chevronOrWallSprite : GeometryMazeRuntimeSprites.GetOneWayGateSprite();
+            if (gateSpr != null)
             {
-                sr.sprite = chevronOrWallSprite;
+                sr.sprite = gateSpr;
                 sr.drawMode = SpriteDrawMode.Sliced;
                 sr.size = def.size;
             }
+            baseColor = chevronOrWallSprite != null ? new Color(1f, 1f, 1f, 0.92f) : new Color(0.24f, 0.92f, 0.64f, 0.42f);
             sr.color = baseColor;
             sr.sortingOrder = 4;
 
@@ -64,10 +67,20 @@ namespace GeometryBoxMaze
                 ballRb.linearVelocity = Vector2.Reflect(ballRb.linearVelocity, allowDir) * 0.65f;
                 ball.AddExternalForce(allowDir * 24f);
                 flashTimer = 0.25f;
+                if (Time.unscaledTime - lastValveSfxTime > 0.26f)
+                {
+                    lastValveSfxTime = Time.unscaledTime;
+                    GeometryMazeAudio.PlayOneWayValve(blocked: true);
+                }
             }
             else if (velAlong >= 0f)
             {
                 ball.AddExternalForce(allowDir * 10f);
+                if (velAlong > 0.45f && Time.unscaledTime - lastValveSfxTime > 0.65f)
+                {
+                    lastValveSfxTime = Time.unscaledTime;
+                    GeometryMazeAudio.PlayOneWayValve(blocked: false);
+                }
             }
         }
     }

@@ -286,6 +286,8 @@ namespace GeometryBoxMaze
 
         [Header("Twin-Ball Mode (Optional 2-Ball Puzzle)")]
         public bool hasSecondBall = false;
+        [Tooltip("When true in 2-Ball mode, Blue Marble (Ball 1) must enter Pocket 1 and Gold Marble (Ball 2) must enter Pocket 2.")]
+        public bool requireColorMatchedGoals = false;
         public Vector2 secondStartPosition = new Vector2(2.4f, -4.6f);
         public Vector2 secondGoalPosition = new Vector2(-2.4f, 4.6f);
 

@@ -16,6 +16,8 @@ namespace GeometryBoxMaze
         private SpriteRenderer switchRenderer;
         private bool triggered;
 
+        public bool IsTriggered => triggered;
+
         public void Initialize(GameObject linkedGate, Sprite switchSprite)
         {
             gateObj = linkedGate;

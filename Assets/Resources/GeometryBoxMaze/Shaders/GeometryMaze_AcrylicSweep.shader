@@ -60,7 +60,7 @@ Shader "GeometryBoxMaze/AcrylicLidSweep"
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.vertex = UnityObjectClipPos(v.vertex);
+                o.vertex = UnityObjectToClipPos(v.vertex);
                 o.texcoord = TRANSFORM_TEX(v.texcoord, _MainTex);
                 o.color = v.color * _Color;
                 return o;
@@ -83,7 +83,9 @@ Shader "GeometryBoxMaze/AcrylicLidSweep"
                 float edgeRim = smoothstep(0.032, 0.004, minEdge) * 0.22;
 
                 float glossAlpha = saturate((broadBand * 0.65 + sharpBand * 0.85) * _SweepStrength + edgeRim);
-                fixed3 rgb = lerp(baseCol.rgb, fixed3(0.95, 0.98, 1.0), saturate(glossAlpha));
+                // Keep bright glass color where base texture alpha is 0 so transparent areas never darken
+                fixed3 baseRgb = baseCol.a > 0.001 ? baseCol.rgb : fixed3(0.94, 0.98, 1.0) * i.color.rgb;
+                fixed3 rgb = lerp(baseRgb, fixed3(0.96, 0.99, 1.0), saturate(glossAlpha));
                 float outAlpha = saturate(baseCol.a + glossAlpha * 0.35 * i.color.a);
                 return fixed4(rgb, outAlpha);
             }

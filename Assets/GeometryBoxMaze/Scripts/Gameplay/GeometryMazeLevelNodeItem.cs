@@ -24,12 +24,13 @@ namespace GeometryBoxMaze
         public TMP_Text compactLock;
         public Image[] compactStars;
         public Button compactBtn;
+        public GameObject compactPinBadge;
 
         [Header("Active Hero Pop-Up Box Elements")]
         public RectTransform heroRoot;
         public Image heroHalo;
         public Transform dottedRingOuter;
-        public GeometryMazeUIKit.DashedRingGraphic dottedRingGraphic;
+        public DashedRingGraphic dottedRingGraphic;
         public Transform marblePivot;
         public Transform orbitBallTransform;
         public RectTransform cardShadowRect;
@@ -49,8 +50,20 @@ namespace GeometryBoxMaze
         {
             if (lvl == null) return;
             if (compactNum != null) compactNum.text = lvl.levelNumber.ToString();
-            if (heroNum != null) heroNum.text = lvl.levelNumber.ToString();
-            if (heroName != null) heroName.text = lvl.levelName;
+            if (heroNum != null)
+            {
+                heroNum.text = lvl.levelNumber.ToString();
+                heroNum.fontSize = 52f;
+            }
+            if (heroName != null)
+            {
+                heroName.text = lvl.levelName;
+                heroName.enableAutoSizing = true;
+                heroName.fontSizeMin = 15f;
+                heroName.fontSizeMax = 21f;
+            }
+            if (heroTag != null) heroTag.fontSize = 18f;
+            if (compactLock != null) compactLock.fontSize = 20f;
             if (heroRim != null) heroRim.color = lvl.outerFrameColor;
             if (heroTray != null) heroTray.color = lvl.trayColor;
             if (heroTagBgImg != null) heroTagBgImg.color = lvl.outerFrameColor;
@@ -69,11 +82,16 @@ namespace GeometryBoxMaze
                 heroRoot.gameObject.SetActive(selected);
             }
 
+            bool isCyber = GeometryMazeCosmetics.IsCyberUiActive;
             if (!selected)
             {
-                if (compactRim != null) compactRim.color = unlocked ? lvl.outerFrameColor : new Color(0.58f, 0.64f, 0.72f, 1f);
-                if (compactTray != null) compactTray.color = unlocked ? lvl.trayColor : new Color(0.86f, 0.89f, 0.92f, 1f);
-                if (compactNum != null) compactNum.color = unlocked ? GeometryMazeUIKit.InkDark : GeometryMazeUIKit.InkMuted;
+                Color lockedRim = isCyber ? new Color(0.18f, 0.34f, 0.56f, 1f) : new Color(0.58f, 0.64f, 0.72f, 1f);
+                Color lockedTray = isCyber ? new Color(0.09f, 0.16f, 0.28f, 1f) : new Color(0.86f, 0.89f, 0.92f, 1f);
+                Color lockedNum = isCyber ? new Color(0.60f, 0.76f, 0.94f, 1f) : GeometryMazeUIKit.InkMuted;
+
+                if (compactRim != null) compactRim.color = unlocked ? lvl.outerFrameColor : lockedRim;
+                if (compactTray != null) compactTray.color = unlocked ? lvl.trayColor : lockedTray;
+                if (compactNum != null) compactNum.color = unlocked ? GeometryMazeUIKit.InkDark : lockedNum;
                 if (compactLock != null && compactLock.gameObject.activeSelf == unlocked)
                 {
                     compactLock.gameObject.SetActive(!unlocked);
@@ -106,6 +124,29 @@ namespace GeometryBoxMaze
                         heroPlayBtn.transform.DOScale(1.06f, 0.72f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true).SetLink(heroPlayBtn.gameObject);
                     }
                 }
+            }
+
+            bool allPinsDone = unlocked && GeometryMazeProgress.HasAllPinsBadge(lvl.levelNumber);
+            if (allPinsDone && compactPinBadge == null)
+            {
+                Transform parentTr = compactRoot != null ? (Transform)compactRoot : transform;
+                Transform existing = parentTr.Find("AllPinsBadge");
+                if (existing != null)
+                {
+                    compactPinBadge = existing.gameObject;
+                }
+                else
+                {
+                    Sprite circle = GeometryMazeRuntimeSprites.GetCircleSprite();
+                    GameObject badge = GeometryMazeUIKit.CreateCard(parentTr, "AllPinsBadge", new Vector2(44f, 44f), new Vector2(30f, 30f), circle, new Color(0.96f, 0.72f, 0.12f, 1f), false);
+                    GeometryMazeUIKit.CreateImage(badge.transform, "Inner", Vector2.zero, new Vector2(18f, 18f), circle, new Color(1f, 0.94f, 0.62f, 1f), true, false);
+                    compactPinBadge = badge;
+                }
+            }
+            if (compactPinBadge != null)
+            {
+                bool showOnCompact = allPinsDone && !selected;
+                if (compactPinBadge.activeSelf != showOnCompact) compactPinBadge.SetActive(showOnCompact);
             }
         }
 
@@ -211,19 +252,19 @@ namespace GeometryBoxMaze
             Image cRim = CreateStretchedImage(compact.transform, "Rim", new Vector2(0.0308f, 0.0308f), new Vector2(0.9692f, 0.9692f), Vector2.zero, circleSprite, GeometryMazeUIKit.SkyAccent, true, true);
             Image cTray = CreateStretchedImage(compact.transform, "Tray", new Vector2(0.10f, 0.10f), new Vector2(0.90f, 0.90f), Vector2.zero, circleSprite, new Color(0.79f, 0.91f, 0.98f, 1f), true, false);
 
-            TMP_Text cNum = GeometryMazeUIKit.CreateText(compact.transform, "Num", "1", Vector2.zero, Vector2.zero, 40f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Center, font);
+            TMP_Text cNum = GeometryMazeUIKit.CreateText(compact.transform, "Num", "1", Vector2.zero, Vector2.zero, 48f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Center, font);
             PinStretch(cNum.rectTransform, new Vector2(0.13f, 0.36f), new Vector2(0.87f, 0.80f), Vector2.zero);
 
-            TMP_Text cLock = GeometryMazeUIKit.CreateText(compact.transform, "Lock", "LOCK", Vector2.zero, Vector2.zero, 17f, GeometryMazeUIKit.InkMuted, TextAlignmentOptions.Center, font);
+            TMP_Text cLock = GeometryMazeUIKit.CreateText(compact.transform, "Lock", "LOCK", Vector2.zero, Vector2.zero, 20f, GeometryMazeUIKit.InkMuted, TextAlignmentOptions.Center, font);
             PinStretch(cLock.rectTransform, new Vector2(0.16f, 0.20f), new Vector2(0.84f, 0.40f), Vector2.zero);
 
             Image[] cStars = new Image[3];
             for (int s = 0; s < 3; s++)
             {
-                Image starImg = GeometryMazeUIKit.CreateImage(compact.transform, $"Star_{s}", new Vector2((s - 1) * 26f, 0f), new Vector2(24f, 24f), starSprite, GeometryMazeUIKit.GoldStar, true, raycastTarget: false);
+                Image starImg = GeometryMazeUIKit.CreateImage(compact.transform, $"Star_{s}", new Vector2((s - 1) * 28f, 0f), new Vector2(28f, 28f), starSprite, GeometryMazeUIKit.GoldStar, true, raycastTarget: false);
                 starImg.rectTransform.anchorMin = new Vector2(0.5f, 0.285f);
                 starImg.rectTransform.anchorMax = new Vector2(0.5f, 0.285f);
-                starImg.rectTransform.anchoredPosition = new Vector2((s - 1) * 26f, 0f);
+                starImg.rectTransform.anchoredPosition = new Vector2((s - 1) * 28f, 0f);
                 cStars[s] = starImg;
             }
 
@@ -244,7 +285,7 @@ namespace GeometryBoxMaze
             RectTransform ringRt = ringObj.AddComponent<RectTransform>();
             ringRt.anchoredPosition = Vector2.zero;
             ringRt.sizeDelta = new Vector2(236f, 236f);
-            var ringGraphic = ringObj.AddComponent<GeometryMazeUIKit.DashedRingGraphic>();
+            var ringGraphic = ringObj.AddComponent<DashedRingGraphic>();
             ringGraphic.DashCount = 28;
             ringGraphic.DashFillRatio = 0.54f;
             ringGraphic.Thickness = 4.5f;
@@ -266,25 +307,28 @@ namespace GeometryBoxMaze
             GeometryMazeUIKit.CreateImage(trayCard.transform, "MiniGoal", new Vector2(46f, 42f), new Vector2(14f, 14f), circleSprite, GeometryMazeUIKit.EmeraldPlay, true, raycastTarget: false);
             GeometryMazeUIKit.CreateImage(trayCard.transform, "MiniPit", new Vector2(-46f, 14f), new Vector2(12f, 12f), circleSprite, new Color(0.75f, 0.16f, 0.18f, 0.85f), true, raycastTarget: false);
 
-            GameObject tagBg = GeometryMazeUIKit.CreateCard(rimCard.transform, "MechanicTag", new Vector2(0f, 74f), new Vector2(116f, 28f), pillSprite, GeometryMazeUIKit.SkyAccent, raycastTarget: false);
-            TMP_Text tagTxt = GeometryMazeUIKit.CreateText(tagBg.transform, "TagText", "", Vector2.zero, new Vector2(106f, 24f), 15f, Color.white, TextAlignmentOptions.Center, font);
+            GameObject tagBg = GeometryMazeUIKit.CreateCard(rimCard.transform, "MechanicTag", new Vector2(0f, 74f), new Vector2(134f, 32f), pillSprite, GeometryMazeUIKit.SkyAccent, raycastTarget: false);
+            TMP_Text tagTxt = GeometryMazeUIKit.CreateText(tagBg.transform, "TagText", "", Vector2.zero, new Vector2(124f, 26f), 18f, Color.white, TextAlignmentOptions.Center, font);
 
-            TMP_Text hNum = GeometryMazeUIKit.CreateText(trayCard.transform, "HeroNum", "1", new Vector2(0f, 10f), new Vector2(124f, 56f), 45f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Center, font);
-            TMP_Text hName = GeometryMazeUIKit.CreateText(trayCard.transform, "HeroName", "Level", new Vector2(0f, -32f), new Vector2(134f, 30f), 17f, GeometryMazeUIKit.InkMuted, TextAlignmentOptions.Center, font);
+            TMP_Text hNum = GeometryMazeUIKit.CreateText(trayCard.transform, "HeroNum", "1", new Vector2(0f, 12f), new Vector2(128f, 58f), 52f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Center, font);
+            TMP_Text hName = GeometryMazeUIKit.CreateText(trayCard.transform, "HeroName", "Level", new Vector2(0f, -34f), new Vector2(140f, 34f), 20f, GeometryMazeUIKit.InkMuted, TextAlignmentOptions.Center, font);
+            hName.enableAutoSizing = true;
+            hName.fontSizeMin = 15f;
+            hName.fontSizeMax = 21f;
 
             Button boxBtn = rimCard.AddComponent<Button>();
             boxBtn.targetGraphic = rimCard.GetComponent<Image>();
 
-            Button playBtn = GeometryMazeUIKit.CreateButton(hero.transform, "PlayUnderRingBtn", "", new Vector2(0f, -152f), new Vector2(194f, 54f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 24f, font, out _);
+            Button playBtn = GeometryMazeUIKit.CreateButton(hero.transform, "PlayUnderRingBtn", "", new Vector2(0f, -162f), new Vector2(226f, 64f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 30f, font, out _);
             GameObject triObj = new GameObject("PlayIcon");
             triObj.transform.SetParent(playBtn.transform, false);
             RectTransform triRt = triObj.AddComponent<RectTransform>();
-            triRt.anchoredPosition = new Vector2(-42f, 0f);
-            triRt.sizeDelta = new Vector2(18f, 20f);
-            var triGraphic = triObj.AddComponent<GeometryMazeUIKit.PlayTriangleGraphic>();
+            triRt.anchoredPosition = new Vector2(-48f, 0f);
+            triRt.sizeDelta = new Vector2(22f, 24f);
+            var triGraphic = triObj.AddComponent<PlayTriangleGraphic>();
             triGraphic.color = Color.white;
             triGraphic.raycastTarget = false;
-            TMP_Text playLbl = GeometryMazeUIKit.CreateText(playBtn.transform, "PlayLabel", "PLAY", new Vector2(12f, 0f), new Vector2(120f, 44f), 25f, Color.white, TextAlignmentOptions.Center, font);
+            TMP_Text playLbl = GeometryMazeUIKit.CreateText(playBtn.transform, "PlayLabel", "PLAY", new Vector2(14f, 0f), new Vector2(136f, 50f), 30f, Color.white, TextAlignmentOptions.Center, font);
 
             hero.SetActive(false);
 
