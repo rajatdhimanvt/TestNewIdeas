@@ -13,8 +13,9 @@ MonoBehaviour:
   m_Name: GeometryMazeChapter_03
   m_EditorClassIdentifier: 
   chapterNumber: 3
-  chapterTitle: "CH. III  \u2022  TWIN MARBLE FINALE"
-  bannerAccentColor: {r: 0.92, g: 0.56, b: 0.14, a: 1}
+  chapterTitle: "CH. III  \u2022  BLUEPRINT DRAFTING"
+  bannerAccentColor: {r: 0.14, g: 0.48, b: 0.86, a: 1}
+  bannerScale: 1
   overrideBannerTypography: 0
   customFontSize: 20
   customTextColor: {r: 1, g: 1, b: 1, a: 1}
@@ -23,12 +24,17 @@ MonoBehaviour:
   extraGapBeforeOverride: -1
   dividerYOffsetOverride: -9999
   levels:
-  - {fileID: 11400000, guid: a372fce2174a9f04a90daa61e7793efc, type: 2}
-  - {fileID: 11400000, guid: 0c9d34f557be8854cbd083d754e8d5f1, type: 2}
-  - {fileID: 11400000, guid: 0452af0588d559c4fae844d133a3a31a, type: 2}
-  - {fileID: 11400000, guid: aab4afeaaeedf0146912f3c2545fcd37, type: 2}
-  - {fileID: 11400000, guid: e97545b3e76017540b8f6d720b155e5e, type: 2}
-  hasEndGift: 0
+  - {fileID: 11400000, guid: 48a07fc4f9f816f4993b0d6c33abfd1a, type: 2}
+  - {fileID: 11400000, guid: 41e933f8224bfbe47b47dbd77550be14, type: 2}
+  - {fileID: 11400000, guid: 8aedaf6db3f400949a3dafef79d64286, type: 2}
+  - {fileID: 11400000, guid: f664d20640ac9e744bffdf730b19cc62, type: 2}
+  - {fileID: 11400000, guid: e49d5c702fb3fb742a07dc06a2482fd2, type: 2}
+  - {fileID: 11400000, guid: 555ff68e05e73544c99a953dbc221527, type: 2}
+  - {fileID: 11400000, guid: 82b5b8be53830db4a9289c23bcabca8f, type: 2}
+  - {fileID: 11400000, guid: 1f313b371652194419e31c9b6b075b5a, type: 2}
+  - {fileID: 11400000, guid: a512386dccfb4f0408a97daeda010d98, type: 2}
+  - {fileID: 11400000, guid: 27e279680c2f45b4a9e6284c275d5d3d, type: 2}
+  hasEndGift: 1
   endGiftOffsetFromLastNode: {x: 272, y: -45}
   giftBonusCoins: 0
   giftBonusShields: 1

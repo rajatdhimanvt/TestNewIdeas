@@ -20,7 +20,7 @@ namespace GeometryBoxMaze
 
         [Header("Volume Mixing")]
         [SerializeField, Range(0f, 1f)] private float sfxMasterVolume = 0.90f;
-        [SerializeField, Range(0f, 1f)] private float musicBaseVolume = 0.25f;
+        [SerializeField, Range(0f, 1f)] private float musicBaseVolume = 0.62f;
 
         [Header("Optional Custom SFX Overrides (Procedural if Empty)")]
         [SerializeField] private AudioClip customWallTapClip;
@@ -56,6 +56,7 @@ namespace GeometryBoxMaze
         [SerializeField] private AudioClip customGameOverClip;
         [SerializeField] private AudioClip customGiftOpenClip;
         [SerializeField] private AudioClip customRollingLoopClip;
+        [SerializeField] private AudioClip customStickySquishClip;
 
         [Header("Optional Custom Music Loop Override")]
         [SerializeField] private AudioClip customAmbientMusicClip;
@@ -98,11 +99,13 @@ namespace GeometryBoxMaze
         private AudioClip timerTickClip;
         private AudioClip gameOverClip;
         private AudioClip giftOpenClip;
+        private AudioClip stickySquishClip;
         private AudioClip ambientMusicClip;
 
-        private float musicTargetScale = 0.85f;
+        private float musicTargetScale = 0.95f;
         private float lastGoalSuctionTime = -10f;
         private float lastWallTapTime = -10f;
+        private float lastStickySquishTime = -10f;
 
         private static readonly float[] PinPentatonicPitch = { 1.0f, 1.122f, 1.260f, 1.498f, 1.682f, 2.0f };
         private static readonly float[] StarTriadPitch = { 1.0f, 1.2599f, 1.4983f };
@@ -181,6 +184,7 @@ namespace GeometryBoxMaze
             musicSource.playOnAwake = false;
             musicSource.loop = true;
             musicSource.spatialBlend = 0f;
+            musicSource.priority = 64;
             musicSource.volume = 0f;
             musicSource.ignoreListenerPause = true;
 
@@ -196,7 +200,7 @@ namespace GeometryBoxMaze
             errorBuzzClip = customErrorBuzzClip != null ? customErrorBuzzClip : BuildErrorDoubleTapClip("GbmErrorBuzz");
 
             calibrateClip = customCalibrateClip != null ? customCalibrateClip : BuildArpeggioClip("GbmCalibrate", new[] { 587.33f, 880.0f }, 0.065f, 0.30f);
-            pinClip = customPinClip != null ? customPinClip : BuildBellChordClip("GbmPin", 987.77f, 1318.51f, 0.19f, 0.34f);
+            pinClip = customPinClip != null ? customPinClip : BuildBrassPinDingClip("GbmPin");
             switchClip = customSwitchClip != null ? customSwitchClip : BuildArpeggioClip("GbmSwitch", new[] { 440f, 554.37f, 659.25f, 880f }, 0.052f, 0.30f);
             bounceClip = customBounceClip != null ? customBounceClip : BuildElasticBoingClip("GbmBounce", 0.18f, 175f, 470f, 0.36f);
             speedBoostClip = customSpeedBoostClip != null ? customSpeedBoostClip : BuildSpeedBoostClip("GbmSpeedBoost");
@@ -207,7 +211,8 @@ namespace GeometryBoxMaze
             brakeClip = customBrakeClip != null ? customBrakeClip : BuildBrakeGripClip("GbmBrake");
             slingshotClip = customSlingshotClip != null ? customSlingshotClip : BuildElasticBoingClip("GbmSlingshot", 0.20f, 160f, 560f, 0.38f);
             closeCallClip = customCloseCallClip != null ? customCloseCallClip : BuildArpeggioClip("GbmCloseCall", new[] { 783.99f, 1046.50f, 1318.51f }, 0.045f, 0.30f);
-            holeDangerTickClip = customHoleDangerTickClip != null ? customHoleDangerTickClip : BuildWoodClickClip("GbmDangerTick", 240f, 165f, 0.045f, 0.20f);
+            holeDangerTickClip = customHoleDangerTickClip != null ? customHoleDangerTickClip : BuildHoleDangerHeartbeatClip("GbmDangerTick");
+            stickySquishClip = customStickySquishClip != null ? customStickySquishClip : BuildStickySquishClip("GbmStickySquish");
 
             shopPurchaseClip = customShopPurchaseClip != null ? customShopPurchaseClip : BuildArpeggioClip("GbmShopPurchase", new[] { 659.25f, 830.61f, 987.77f, 1318.51f }, 0.052f, 0.34f);
             boosterActivateClip = customBoosterActivateClip != null ? customBoosterActivateClip : BuildArpeggioClip("GbmBoosterActivate", new[] { 523.25f, 783.99f, 1046.50f, 1567.98f }, 0.048f, 0.32f);
@@ -296,15 +301,15 @@ namespace GeometryBoxMaze
             if (!EnsureReady()) return;
             if (isPausedOrModal)
             {
-                instance.musicTargetScale = 0.28f;
+                instance.musicTargetScale = 0.46f;
             }
             else if (inGameplay)
             {
-                instance.musicTargetScale = 0.68f;
+                instance.musicTargetScale = 0.80f;
             }
             else
             {
-                instance.musicTargetScale = 0.88f;
+                instance.musicTargetScale = 0.95f;
             }
         }
 
@@ -486,7 +491,15 @@ namespace GeometryBoxMaze
         public static void PlayHoleDangerTick()
         {
             if (!EnsureReady() || IsMuted) return;
-            instance.PlayPooledOneShot(instance.holeDangerTickClip, 0.50f);
+            instance.PlayPooledOneShot(instance.holeDangerTickClip, 0.54f);
+        }
+
+        public static void PlayStickySquish()
+        {
+            if (!EnsureReady() || IsMuted) return;
+            if (Time.unscaledTime - instance.lastStickySquishTime < 0.22f) return;
+            instance.lastStickySquishTime = Time.unscaledTime;
+            instance.PlayPooledOneShot(instance.stickySquishClip, 0.62f, UnityEngine.Random.Range(0.94f, 1.07f));
         }
 
         public static void PlayShopPurchase()
@@ -613,22 +626,31 @@ namespace GeometryBoxMaze
 
         private static AudioClip BuildWallTapClip(string name)
         {
-            const float duration = 0.068f;
+            const float duration = 0.072f;
             int count = Mathf.CeilToInt(SAMPLE_RATE * duration);
             float[] samples = new float[count];
-            float p1 = 0f;
-            float p2 = 0f;
+            float pBody = 0f;
+            float pShell = 0f;
+            float pMode = 0f;
             uint rng = 0xA9231u;
 
             for (int i = 0; i < count; i++)
             {
                 float u = i / (float)count;
-                float freq = Mathf.Lerp(540f, 210f, u);
-                p1 += TWO_PI * freq / SAMPLE_RATE;
-                p2 += TWO_PI * 1190f / SAMPLE_RATE;
-                float env = Mathf.Min(1f, u / 0.025f) * Mathf.Exp(-8.2f * u);
-                float crispEdge = u < 0.12f ? NextDeterministicNoise(ref rng) * 0.24f * Mathf.Exp(-24f * u) : 0f;
-                samples[i] = (Mathf.Sin(p1) * 0.66f + Mathf.Sin(p2) * 0.26f + crispEdge) * env * 0.42f;
+                float freq = Mathf.Lerp(560f, 185f, Mathf.Sqrt(u));
+                pBody += TWO_PI * freq / SAMPLE_RATE;
+                pShell += TWO_PI * 1440f / SAMPLE_RATE;
+                pMode += TWO_PI * 2380f / SAMPLE_RATE;
+
+                // Crisp molded-plastic shell strike + damped tray knock
+                float bodyEnv = Mathf.Min(1f, u / 0.018f) * Mathf.Exp(-9.5f * u);
+                float shellEnv = Mathf.Exp(-19f * u);
+                float clickBurst = u < 0.09f ? NextDeterministicNoise(ref rng) * 0.28f * Mathf.Exp(-32f * u) : 0f;
+                samples[i] = (
+                    Mathf.Sin(pBody) * bodyEnv * 0.56f +
+                    (Mathf.Sin(pShell) * 0.30f + Mathf.Sin(pMode) * 0.14f) * shellEnv +
+                    clickBurst
+                ) * 0.44f;
             }
             return CreateClip(name, samples);
         }
@@ -764,23 +786,95 @@ namespace GeometryBoxMaze
             return CreateClip(name, samples);
         }
 
-        private static AudioClip BuildBellChordClip(string name, float f1, float f2, float duration, float gain)
+        private static AudioClip BuildBrassPinDingClip(string name)
         {
+            const float duration = 0.24f;
             int count = Mathf.CeilToInt(SAMPLE_RATE * duration);
             float[] samples = new float[count];
+            float fBase = 1046.50f;
+            float fFifth = 1567.98f;
             float p1 = 0f;
             float p2 = 0f;
             float p3 = 0f;
+            float p4 = 0f;
 
             for (int i = 0; i < count; i++)
             {
                 float u = i / (float)count;
-                p1 += TWO_PI * f1 / SAMPLE_RATE;
-                p2 += TWO_PI * f2 / SAMPLE_RATE;
-                p3 += TWO_PI * (f2 * 2f) / SAMPLE_RATE;
-                float env1 = Mathf.Min(1f, u / 0.015f) * Mathf.Exp(-6.5f * u);
-                float env2 = u > 0.18f ? Mathf.Min(1f, (u - 0.18f) / 0.015f) * Mathf.Exp(-5.5f * (u - 0.18f)) : 0f;
-                samples[i] = (Mathf.Sin(p1) * env1 * 0.56f + (Mathf.Sin(p2) * 0.65f + Mathf.Sin(p3) * 0.22f) * env2) * gain;
+                p1 += TWO_PI * fBase / SAMPLE_RATE;
+                p2 += TWO_PI * (fBase * 2.756f) / SAMPLE_RATE;
+                p3 += TWO_PI * fFifth / SAMPLE_RATE;
+                p4 += TWO_PI * (fFifth * 2.0f) / SAMPLE_RATE;
+
+                float strike = Mathf.Min(1f, u / 0.012f);
+                float body = strike * Mathf.Exp(-6.8f * u);
+                float brassMode = strike * Mathf.Exp(-14f * u);
+                float tail = u > 0.14f ? Mathf.Min(1f, (u - 0.14f) / 0.015f) * Mathf.Exp(-5.2f * (u - 0.14f)) : 0f;
+
+                samples[i] = (
+                    (Mathf.Sin(p1) * 0.60f + Mathf.Sin(p2) * 0.22f * brassMode) * body +
+                    (Mathf.Sin(p3) * 0.54f + Mathf.Sin(p4) * 0.20f) * tail
+                ) * 0.36f;
+            }
+            return CreateClip(name, samples);
+        }
+
+        private static AudioClip BuildHoleDangerHeartbeatClip(string name)
+        {
+            const float duration = 0.165f;
+            int count = Mathf.CeilToInt(SAMPLE_RATE * duration);
+            float[] samples = new float[count];
+            float pLub = 0f;
+            float pDub = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float u = i / (float)count;
+                // First soft "lub" (0.00 -> 0.36) + crisper "dub" (0.50 -> 0.92)
+                float lub = 0f;
+                if (u < 0.38f)
+                {
+                    float lu = u / 0.38f;
+                    float fLub = Mathf.Lerp(145f, 78f, lu);
+                    pLub += TWO_PI * fLub / SAMPLE_RATE;
+                    lub = Mathf.Sin(pLub) * Mathf.Min(1f, lu / 0.08f) * Mathf.Exp(-5.8f * lu) * 0.85f;
+                }
+                float dub = 0f;
+                if (u >= 0.48f)
+                {
+                    float du = (u - 0.48f) / 0.52f;
+                    float fDub = Mathf.Lerp(185f, 96f, du);
+                    pDub += TWO_PI * fDub / SAMPLE_RATE;
+                    dub = (Mathf.Sin(pDub) * 0.80f + Mathf.Sin(pDub * 2.1f) * 0.22f)
+                        * Mathf.Min(1f, du / 0.06f) * Mathf.Exp(-6.8f * du) * 0.92f;
+                }
+                samples[i] = (lub + dub) * 0.36f;
+            }
+            return CreateClip(name, samples);
+        }
+
+        private static AudioClip BuildStickySquishClip(string name)
+        {
+            const float duration = 0.145f;
+            int count = Mathf.CeilToInt(SAMPLE_RATE * duration);
+            float[] samples = new float[count];
+            float pCore = 0f;
+            float pBubble = 0f;
+            uint rng = 0x7712A3u;
+            float lp = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float u = i / (float)count;
+                float fSweep = Mathf.Lerp(410f, 138f, Mathf.Sqrt(u)) + Mathf.Sin(u * 26f) * 28f;
+                pCore += TWO_PI * fSweep / SAMPLE_RATE;
+                pBubble += TWO_PI * (fSweep * 1.62f) / SAMPLE_RATE;
+
+                float n = NextDeterministicNoise(ref rng);
+                lp = Mathf.Lerp(lp, n, 0.22f);
+                float env = Mathf.Sin(u * Mathf.PI) * Mathf.Exp(-3.2f * u);
+                float squelch = (Mathf.Sin(pCore) * 0.58f + Mathf.Sin(pBubble) * 0.28f + lp * 0.36f) * env;
+                samples[i] = squelch * 0.40f;
             }
             return CreateClip(name, samples);
         }
@@ -912,23 +1006,29 @@ namespace GeometryBoxMaze
 
         private static AudioClip BuildChalkBreakClip(string name)
         {
-            const float duration = 0.15f;
+            const float duration = 0.19f;
             int count = Mathf.CeilToInt(SAMPLE_RATE * duration);
             float[] samples = new float[count];
             float p = 0f;
+            float pSnap = 0f;
             uint rng = 0xD419Au;
             float lp = 0f;
 
             for (int i = 0; i < count; i++)
             {
                 float u = i / (float)count;
-                float freq = Mathf.Lerp(260f, 86f, u);
+                float freq = Mathf.Lerp(280f, 82f, u);
                 p += TWO_PI * freq / SAMPLE_RATE;
+                pSnap += TWO_PI * Mathf.Lerp(920f, 310f, u) / SAMPLE_RATE;
+
                 float n = NextDeterministicNoise(ref rng);
-                lp = Mathf.Lerp(lp, n, 0.35f);
-                float crunch = (n * 0.55f + (n - lp) * 0.65f) * Mathf.Exp(-12f * u);
-                float thud = Mathf.Sin(p) * Mathf.Exp(-8f * u) * 0.52f;
-                samples[i] = (crunch * 0.62f + thud) * 0.44f;
+                lp = Mathf.Lerp(lp, n, 0.34f);
+                // Primary dry fracture + secondary falling chunk crumble around u=0.28
+                float frac1 = Mathf.Exp(-14f * u);
+                float frac2 = u > 0.26f ? Mathf.Exp(-16f * (u - 0.26f)) * 0.62f : 0f;
+                float crunch = (n * 0.52f + (n - lp) * 0.72f) * (frac1 + frac2);
+                float chalkSnap = (Mathf.Sin(p) * 0.55f + Mathf.Sin(pSnap) * 0.28f) * Mathf.Exp(-9.5f * u);
+                samples[i] = (crunch * 0.68f + chalkSnap * 0.46f) * 0.46f;
             }
             return CreateClip(name, samples);
         }
@@ -970,12 +1070,13 @@ namespace GeometryBoxMaze
                 lp = Mathf.Lerp(lp, n, 0.06f);
                 bp = Mathf.Lerp(bp, n - lp, 0.24f);
 
-                // Periodic integer-cycle wood/tray harmonics so loop boundary matches smoothly
-                float trayResonance = 0.42f * Mathf.Sin(TWO_PI * 10f * u)
-                                    + 0.28f * Mathf.Sin(TWO_PI * 19f * u + 0.7f)
+                // Periodic integer-cycle steel-bearing + tray harmonics so loop boundary matches smoothly
+                float trayResonance = 0.38f * Mathf.Sin(TWO_PI * 10f * u)
+                                    + 0.26f * Mathf.Sin(TWO_PI * 19f * u + 0.7f)
                                     + 0.16f * Mathf.Sin(TWO_PI * 33f * u + 1.4f);
+                float metallicBearing = 0.12f * Mathf.Sin(TWO_PI * 96f * u) * (0.65f + 0.35f * Mathf.Sin(TWO_PI * 7f * u));
 
-                samples[i] = (lp * 0.44f + bp * 0.26f + trayResonance * 0.22f) * 0.38f;
+                samples[i] = (lp * 0.40f + bp * 0.26f + (trayResonance + metallicBearing) * 0.25f) * 0.38f;
             }
 
             // Crossfade seam over 1800 samples for guaranteed click-free looping
@@ -995,95 +1096,289 @@ namespace GeometryBoxMaze
 
         private static AudioClip BuildAmbientLoFiLoop(string name)
         {
-            // 16-second seamless calm Lo-Fi Felt-Piano / Music-Box + Warm Pad loop (4 bars @ 120 BPM style pacing)
-            // Progression: Cmaj9 -> Am9 -> Fmaj9 -> G6
-            const float totalDur = 16.0f;
+            // 24-second (8 bars @ 80 BPM, 3.0s/bar) seamless stereo chillout Rhodes, Felt Piano, Warm Analog Pad & Bass loop
+            // Warm soothing F Major / D Minor chill progression:
+            // Fmaj9 -> Dm9 -> Bbmaj9 -> C6sus4 -> Fmaj9 -> Am7 -> Gm9 -> C9sus4
+            const float totalDur = 24.0f;
             int total = Mathf.CeilToInt(SAMPLE_RATE * totalDur);
-            float[] samples = new float[total];
+            float[] left = new float[total];
+            float[] right = new float[total];
 
-            // Warm sustained pad chords (frequencies tuned cleanly, smoothed transitions every 4s)
-            float[] bassFreqs = { 130.81f, 110.00f, 87.31f, 98.00f };    // C3, A2, F2, G2
-            float[] thirdFreqs = { 329.63f, 261.63f, 220.00f, 246.94f };  // E4, C4, A3, B3
-            float[] seventhFreqs = { 493.88f, 392.00f, 329.63f, 392.00f }; // B4, G4, E4, G4
+            float[] bassFreqs = { 87.31f, 73.42f, 116.54f, 130.81f, 87.31f, 110.00f, 98.00f, 130.81f };
+            float[] fifthFreqs = { 130.81f, 110.00f, 174.61f, 196.00f, 130.81f, 164.81f, 146.83f, 196.00f };
+            float[] padMidFreqs = { 261.63f, 220.00f, 293.66f, 261.63f, 261.63f, 261.63f, 293.66f, 293.66f };
+            float[] padAirFreqs = { 329.63f, 329.63f, 349.23f, 329.63f, 329.63f, 392.00f, 349.23f, 349.23f };
 
+            // 1. Lush, slow-breathing stereo analog pad + deep cozy sub-bass bed
             float pBass = 0f;
-            float pThird = 0f;
-            float pSeventh = 0f;
+            float pFifth = 0f;
+            float pMidL = 0f;
+            float pMidR = 0f;
+            float pAirL = 0f;
+            float pAirR = 0f;
 
             for (int i = 0; i < total; i++)
             {
                 float t = i / (float)SAMPLE_RATE;
-                int bar = Mathf.Min(3, Mathf.FloorToInt(t * 0.25f));
-                int nextBar = (bar + 1) % 4;
-                float barFrac = (t * 0.25f) - bar;
-                float glide = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((barFrac - 0.90f) / 0.10f));
+                int bar = Mathf.Min(7, Mathf.FloorToInt(t / 3.0f));
+                int nextBar = (bar + 1) % 8;
+                float barFrac = (t / 3.0f) - bar;
+                float glide = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((barFrac - 0.84f) / 0.16f));
 
                 float fB = Mathf.Lerp(bassFreqs[bar], bassFreqs[nextBar], glide);
-                float fT = Mathf.Lerp(thirdFreqs[bar], thirdFreqs[nextBar], glide);
-                float fS = Mathf.Lerp(seventhFreqs[bar], seventhFreqs[nextBar], glide);
+                float f5 = Mathf.Lerp(fifthFreqs[bar], fifthFreqs[nextBar], glide);
+                float fM = Mathf.Lerp(padMidFreqs[bar], padMidFreqs[nextBar], glide);
+                float fA = Mathf.Lerp(padAirFreqs[bar], padAirFreqs[nextBar], glide);
 
                 pBass += TWO_PI * fB / SAMPLE_RATE;
-                pThird += TWO_PI * fT / SAMPLE_RATE;
-                pSeventh += TWO_PI * fS / SAMPLE_RATE;
+                pFifth += TWO_PI * f5 / SAMPLE_RATE;
+                pMidL += TWO_PI * (fM * 0.9986f) / SAMPLE_RATE;
+                pMidR += TWO_PI * (fM * 1.0014f) / SAMPLE_RATE;
+                pAirL += TWO_PI * (fA * 1.0012f) / SAMPLE_RATE;
+                pAirR += TWO_PI * (fA * 0.9988f) / SAMPLE_RATE;
 
-                // Soft breathing swell every 4 seconds
-                float swell = 0.78f + 0.22f * Mathf.Sin(TWO_PI * (t * 0.25f));
-                samples[i] = (Mathf.Sin(pBass) * 0.22f + Mathf.Sin(pThird) * 0.14f + Mathf.Sin(pSeventh) * 0.09f) * swell;
+                // Warm subtle saturation on bass fundamental (cozy analog fullness)
+                float bassWave = Mathf.Sin(pBass);
+                float warmSub = (bassWave + 0.14f * Mathf.Sin(pBass * 2f)) * 0.24f;
+                float breath = 0.78f + 0.22f * Mathf.Sin(TWO_PI * (t / 3.0f) - 0.8f);
+
+                float midL = Mathf.Sin(pMidL) * 0.13f + Mathf.Sin(pAirL) * 0.09f + Mathf.Sin(pFifth) * 0.08f;
+                float midR = Mathf.Sin(pMidR) * 0.13f + Mathf.Sin(pAirR) * 0.09f + Mathf.Sin(pFifth) * 0.08f;
+
+                left[i] = warmSub + midL * breath;
+                right[i] = warmSub + midR * breath;
             }
 
-            // Gentle music-box / felt-piano arpeggio notes across the 16 seconds
-            float[][] barArpeggios =
+            // 2. Warm softly-strummed Felt Rhodes chords (spread like gentle fingers across stereo field)
+            float[][] chordVoicings =
             {
-                new[] { 523.25f, 659.25f, 783.99f, 587.33f, 659.25f, 987.77f, 783.99f, 659.25f }, // Cmaj9
-                new[] { 440.00f, 523.25f, 659.25f, 587.33f, 523.25f, 783.99f, 659.25f, 523.25f }, // Am9
-                new[] { 349.23f, 440.00f, 523.25f, 659.25f, 440.00f, 783.99f, 659.25f, 523.25f }, // Fmaj9
-                new[] { 392.00f, 493.88f, 587.33f, 659.25f, 587.33f, 783.99f, 659.25f, 587.33f }  // G6
+                new[] { 220.00f, 261.63f, 329.63f, 392.00f }, // Bar 1: Fmaj9 (A3 C4 E4 G4)
+                new[] { 174.61f, 220.00f, 261.63f, 329.63f }, // Bar 2: Dm9   (F3 A3 C4 E4)
+                new[] { 233.08f, 293.66f, 349.23f, 440.00f }, // Bar 3: Bbmaj7(Bb3 D4 F4 A4)
+                new[] { 196.00f, 261.63f, 293.66f, 329.63f }, // Bar 4: C6sus (G3 C4 D4 E4)
+                new[] { 220.00f, 261.63f, 329.63f, 392.00f }, // Bar 5: Fmaj9
+                new[] { 196.00f, 246.94f, 261.63f, 329.63f }, // Bar 6: Am9/7 (G3 B3 C4 E4)
+                new[] { 233.08f, 293.66f, 349.23f, 440.00f }, // Bar 7: Gm9   (Bb3 D4 F4 A4)
+                new[] { 196.00f, 233.08f, 293.66f, 349.23f }  // Bar 8: C9sus (G3 Bb3 D4 F4)
             };
 
-            const float noteStep = 0.5f;
-            const float noteLen = 1.05f;
-            int noteSpan = Mathf.CeilToInt(SAMPLE_RATE * noteLen);
-
-            for (int bar = 0; bar < 4; bar++)
+            for (int bar = 0; bar < 8; bar++)
             {
-                float[] notes = barArpeggios[bar];
-                for (int n = 0; n < notes.Length; n++)
+                float barStart = bar * 3.0f;
+                float[] chord = chordVoicings[bar];
+                for (int v = 0; v < chord.Length; v++)
                 {
-                    float startTime = bar * 4.0f + n * noteStep;
-                    int startSample = Mathf.RoundToInt(startTime * SAMPLE_RATE);
-                    float freq = notes[n];
-                    float p1 = 0f;
-                    float p2 = 0f;
+                    float pan = -0.26f + v * 0.17f;
+                    AddWarmRhodesVoice(left, right, total, barStart + v * 0.042f, chord[v], 2.25f, 0.135f, pan);
+                }
 
-                    for (int j = 0; j < noteSpan; j++)
+                // Soft beat-3 bloom on alternating bars for gentle ebb and flow
+                if (bar % 2 == 1)
+                {
+                    AddWarmRhodesVoice(left, right, total, barStart + 1.50f, chord[1], 1.45f, 0.085f, -0.18f);
+                    AddWarmRhodesVoice(left, right, total, barStart + 1.55f, chord[2], 1.45f, 0.085f, 0.18f);
+                }
+            }
+
+            // 3. Expressive calm Felt-Flute / Acoustic Kalimba melody with open musical rests
+            float[] melTimes =
+            {
+                0.375f, 1.125f, 1.875f,          // Bar 1: gentle sigh A4 -> C5 -> G4
+                3.375f, 4.125f, 5.250f,          // Bar 2: A4 -> F4 -> E4
+                6.375f, 6.750f, 7.500f, 8.250f,  // Bar 3: D4 -> F4 -> A4 -> G4
+                9.375f, 11.250f,                 // Bar 4: E4 ... G4 (spacious rest)
+                12.375f, 13.125f, 13.875f,       // Bar 5: A4 -> C5 -> D5
+                15.375f, 16.125f, 16.875f,       // Bar 6: C5 -> A4 -> G4
+                18.375f, 19.125f, 19.875f, 20.250f, // Bar 7: F4 -> A4 -> C5 -> A4
+                21.375f, 22.500f                 // Bar 8: G4 -> F4 (peaceful resolution)
+            };
+            float[] melFreqs =
+            {
+                440.00f, 523.25f, 392.00f,
+                440.00f, 349.23f, 329.63f,
+                293.66f, 349.23f, 440.00f, 392.00f,
+                329.63f, 392.00f,
+                440.00f, 523.25f, 587.33f,
+                523.25f, 440.00f, 392.00f,
+                349.23f, 440.00f, 523.25f, 440.00f,
+                392.00f, 349.23f
+            };
+            float[] melDurs =
+            {
+                1.05f, 0.95f, 1.35f,
+                0.95f, 1.15f, 1.35f,
+                0.70f, 0.85f, 0.95f, 1.25f,
+                1.60f, 1.30f,
+                0.95f, 0.95f, 1.45f,
+                0.95f, 0.95f, 1.35f,
+                0.95f, 0.85f, 0.70f, 1.25f,
+                1.25f, 1.65f
+            };
+
+            for (int m = 0; m < melTimes.Length; m++)
+            {
+                float pan = ((m % 2 == 0) ? -1f : 1f) * 0.22f;
+                AddSoftMelodyVoice(left, right, total, melTimes[m], melFreqs[m], melDurs[m], 0.165f, pan);
+            }
+
+            // 4. Ultra-soft lo-fi brushed shaker sway on beats 2 & 4 (quiet, warm acoustic feel)
+            uint brushRng = 0xCAFE5219u;
+            int brushLen = Mathf.CeilToInt(SAMPLE_RATE * 0.085f);
+            for (int bar = 0; bar < 8; bar++)
+            {
+                for (int beat = 0; beat < 2; beat++)
+                {
+                    float hitSec = bar * 3.0f + 0.75f + beat * 1.50f;
+                    int startIdx = Mathf.RoundToInt(hitSec * SAMPLE_RATE);
+                    float lp = 0f;
+                    float brushPan = beat == 0 ? -0.14f : 0.14f;
+                    float gL = 0.5f * (1f - brushPan);
+                    float gR = 0.5f * (1f + brushPan);
+
+                    for (int j = 0; j < brushLen; j++)
                     {
-                        int idx = (startSample + j) % total;
-                        float u = j / (float)noteSpan;
-                        p1 += TWO_PI * freq / SAMPLE_RATE;
-                        p2 += TWO_PI * (freq * 2f) / SAMPLE_RATE;
-
-                        float attack = Mathf.Min(1f, (j / (float)SAMPLE_RATE) / 0.014f);
-                        float decay = Mathf.Exp(-3.8f * u);
-                        float noteSample = (Mathf.Sin(p1) * 0.80f + Mathf.Sin(p2) * 0.16f) * attack * decay * 0.145f;
-                        samples[idx] += noteSample;
+                        float u = j / (float)brushLen;
+                        float n = NextDeterministicNoise(ref brushRng);
+                        lp = Mathf.Lerp(lp, n, 0.18f);
+                        float env = Mathf.Sin(u * Mathf.PI) * Mathf.Exp(-3.5f * u) * 0.022f;
+                        int idx = (startIdx + j) % total;
+                        left[idx] += lp * env * gL;
+                        right[idx] += lp * env * gR;
                     }
                 }
             }
 
-            // Crossfade loop seam cleanly so wrap from tail -> start is imperceptible
-            int seamSamples = Mathf.Min(4410, total / 16);
-            for (int i = 0; i < seamSamples; i++)
+            // 5. Circular wrap-around stereo reverb/warm echo so tail of bar 8 flows effortlessly into bar 1
+            float[] wetL = new float[total];
+            float[] wetR = new float[total];
+            int[] tapDelays =
             {
-                float w = i / (float)seamSamples;
-                int tailIdx = total - seamSamples + i;
-                float blended = Mathf.Lerp(samples[tailIdx], samples[i], w);
-                samples[i] = blended;
+                Mathf.RoundToInt(0.142f * SAMPLE_RATE),
+                Mathf.RoundToInt(0.241f * SAMPLE_RATE),
+                Mathf.RoundToInt(0.378f * SAMPLE_RATE),
+                Mathf.RoundToInt(0.547f * SAMPLE_RATE),
+                Mathf.RoundToInt(0.761f * SAMPLE_RATE)
+            };
+            float[] tapGains = { 0.17f, 0.13f, 0.095f, 0.068f, 0.045f };
+
+            for (int i = 0; i < total; i++)
+            {
+                float accL = 0f;
+                float accR = 0f;
+                for (int k = 0; k < tapDelays.Length; k++)
+                {
+                    int src = i - tapDelays[k];
+                    if (src < 0) src += total;
+                    bool cross = (k & 1) == 1;
+                    accL += (cross ? right[src] : left[src]) * tapGains[k];
+                    accR += (cross ? left[src] : right[src]) * tapGains[k];
+                }
+                wetL[i] = accL;
+                wetR[i] = accR;
             }
 
-            NormalizePeak(samples, 0.52f);
-            AudioClip clip = AudioClip.Create(name, total, 1, SAMPLE_RATE, false);
-            clip.SetData(samples, 0);
+            // Warm 1-pole lowpass (pre-warmed from tail for zero loop click) + soft warmth saturation
+            float lpL = 0f;
+            float lpR = 0f;
+            for (int w = total - 128; w < total; w++)
+            {
+                lpL = Mathf.Lerp(lpL, left[w] * 0.78f + wetL[w] * 0.56f, 0.34f);
+                lpR = Mathf.Lerp(lpR, right[w] * 0.78f + wetR[w] * 0.56f, 0.34f);
+            }
+
+            float[] interleaved = new float[total * 2];
+            for (int i = 0; i < total; i++)
+            {
+                float rawL = left[i] * 0.78f + wetL[i] * 0.56f;
+                float rawR = right[i] * 0.78f + wetR[i] * 0.56f;
+
+                lpL = Mathf.Lerp(lpL, rawL, 0.34f);
+                lpR = Mathf.Lerp(lpR, rawR, 0.34f);
+
+                // Soft analog headroom limiter/warmth so RMS loudness is rich and clear
+                interleaved[i * 2] = lpL / (1f + 0.32f * Mathf.Abs(lpL));
+                interleaved[i * 2 + 1] = lpR / (1f + 0.32f * Mathf.Abs(lpR));
+            }
+
+            NormalizePeak(interleaved, 0.88f);
+            AudioClip clip = AudioClip.Create(name, total, 2, SAMPLE_RATE, false);
+            clip.SetData(interleaved, 0);
             return clip;
+        }
+
+        private static void AddWarmRhodesVoice(
+            float[] left,
+            float[] right,
+            int totalFrames,
+            float startSec,
+            float freq,
+            float durSec,
+            float amp,
+            float pan)
+        {
+            int start = Mathf.RoundToInt(startSec * SAMPLE_RATE);
+            int span = Mathf.CeilToInt(durSec * SAMPLE_RATE);
+            float gL = Mathf.Cos((pan + 1f) * Mathf.PI * 0.25f);
+            float gR = Mathf.Sin((pan + 1f) * Mathf.PI * 0.25f);
+            float p1 = 0f;
+            float p2 = 0f;
+
+            for (int j = 0; j < span; j++)
+            {
+                int idx = (start + j) % totalFrames;
+                float u = j / (float)span;
+                float tSec = j / (float)SAMPLE_RATE;
+                p1 += TWO_PI * freq / SAMPLE_RATE;
+                p2 += TWO_PI * (freq * 2f) / SAMPLE_RATE;
+
+                // Soft rounded felt-hammer attack (22ms) + smooth warm decay + gentle fade tail
+                float attack = tSec < 0.022f ? Mathf.Sin((tSec / 0.022f) * Mathf.PI * 0.5f) : 1f;
+                float decay = Mathf.Exp(-2.35f * u) * Mathf.Clamp01((1f - u) * 7f);
+                float tineTransient = Mathf.Exp(-18f * tSec) * 0.14f;
+                float sample = (Mathf.Sin(p1) * 0.88f + Mathf.Sin(p2) * tineTransient) * attack * decay * amp;
+
+                left[idx] += sample * gL;
+                right[idx] += sample * gR;
+            }
+        }
+
+        private static void AddSoftMelodyVoice(
+            float[] left,
+            float[] right,
+            int totalFrames,
+            float startSec,
+            float freq,
+            float durSec,
+            float amp,
+            float pan)
+        {
+            int start = Mathf.RoundToInt(startSec * SAMPLE_RATE);
+            int span = Mathf.CeilToInt(durSec * SAMPLE_RATE);
+            float gL = Mathf.Cos((pan + 1f) * Mathf.PI * 0.25f);
+            float gR = Mathf.Sin((pan + 1f) * Mathf.PI * 0.25f);
+            float p1 = 0f;
+            float p2 = 0f;
+
+            for (int j = 0; j < span; j++)
+            {
+                int idx = (start + j) % totalFrames;
+                float u = j / (float)span;
+                float tSec = j / (float)SAMPLE_RATE;
+
+                // Gentle delayed vibrato so sustained melody notes breathe naturally
+                float vibDepth = Mathf.Clamp01((tSec - 0.22f) / 0.35f) * 0.0022f;
+                float instFreq = freq * (1f + Mathf.Sin(TWO_PI * 4.0f * tSec) * vibDepth);
+                p1 += TWO_PI * instFreq / SAMPLE_RATE;
+                p2 += TWO_PI * (instFreq * 2f) / SAMPLE_RATE;
+
+                float attack = tSec < 0.028f ? Mathf.Sin((tSec / 0.028f) * Mathf.PI * 0.5f) : 1f;
+                float decay = Mathf.Exp(-2.1f * u) * Mathf.Clamp01((1f - u) * 6f);
+                float bellWarmth = Mathf.Exp(-9f * tSec) * 0.10f;
+                float sample = (Mathf.Sin(p1) * 0.90f + Mathf.Sin(p2) * bellWarmth) * attack * decay * amp;
+
+                left[idx] += sample * gL;
+                right[idx] += sample * gR;
+            }
         }
     }
 }

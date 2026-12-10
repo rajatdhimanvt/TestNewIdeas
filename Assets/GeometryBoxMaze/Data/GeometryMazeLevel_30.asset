@@ -1,0 +1,83 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9bf9b0961bbac54499c0130ee412d10, type: 3}
+  m_Name: GeometryMazeLevel_30
+  m_EditorClassIdentifier: 
+  levelNumber: 30
+  levelName: 'Boss: Mirror Blueprint'
+  difficultyLabel: BOSS TRAY
+  modeLabel: 7x11 2-BALL
+  trayInnerSize: {x: 7.6, y: 11.6}
+  trayColor: {r: 0.14, g: 0.22, b: 0.36, a: 1}
+  outerFrameColor: {r: 0.14, g: 0.56, b: 0.86, a: 1}
+  wallColor: {r: 0.76, g: 0.94, b: 1, a: 1}
+  threeStarTime: 47
+  twoStarTime: 80
+  timeTrialLimit: 0
+  startPosition: {x: -2.4, y: -4.7}
+  goalPosition: {x: -2.4, y: 4.7}
+  ballRadius: 0.22
+  hasSecondBall: 1
+  requireColorMatchedGoals: 0
+  secondStartPosition: {x: 2.4, y: -4.7}
+  secondGoalPosition: {x: 2.4, y: 4.7}
+  walls:
+  - position: {x: 0, y: 0}
+    size: {x: 0.23, y: 8.6}
+    rotationDeg: 0
+  - position: {x: -2.45, y: -2.3}
+    size: {x: 2.4, y: 0.2}
+    rotationDeg: -28
+  - position: {x: -1.25, y: 0.1}
+    size: {x: 2.4, y: 0.2}
+    rotationDeg: 28
+  - position: {x: -2.45, y: 2.5}
+    size: {x: 2.4, y: 0.2}
+    rotationDeg: -28
+  - position: {x: 2.45, y: -2.3}
+    size: {x: 2.4, y: 0.2}
+    rotationDeg: 28
+  - position: {x: 1.25, y: 0.1}
+    size: {x: 2.4, y: 0.2}
+    rotationDeg: -28
+  - position: {x: 2.45, y: 2.5}
+    size: {x: 2.4, y: 0.2}
+    rotationDeg: 28
+  holes:
+  - position: {x: -0.95, y: -3.5}
+    radius: 0.25
+  - position: {x: 0.95, y: -3.5}
+    radius: 0.25
+  obstacles: []
+  bonusPins:
+  - {x: -2.5, y: -0.9}
+  - {x: 2.5, y: -0.9}
+  - {x: -1.2, y: 3.6}
+  - {x: 1.2, y: 3.6}
+  eraserBumpers:
+  - position: {x: -3, y: 0}
+    size: {x: 0.85, y: 0.26}
+    rotationDeg: 45
+    bounceForce: 8.2
+  - position: {x: 3, y: 0}
+    size: {x: 0.85, y: 0.26}
+    rotationDeg: -45
+    bounceForce: 8.2
+  switchGates: []
+  magnets: []
+  pendulums: []
+  surfaceZones: []
+  portalPairs: []
+  breakableWalls: []
+  rotatingBridges: []
+  oneWayGates: []
+  slingshots: []

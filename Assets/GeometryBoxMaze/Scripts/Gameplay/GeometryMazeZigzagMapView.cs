@@ -117,6 +117,8 @@ namespace GeometryBoxMaze
         [SerializeField] private Image graphPaperImageBg;
         [SerializeField] private Image brandCapsuleBg;
         [SerializeField] private TMP_Text brandTitleText;
+        [SerializeField] private Image headerStickerBadgeBg;
+        [SerializeField] private Image headerStickerBadgeStar;
         [SerializeField] private Image coinsCapsuleBg;
         [SerializeField] private Image guideBtnBg;
         [SerializeField] private Image settingsBtnBg;
@@ -433,6 +435,7 @@ namespace GeometryBoxMaze
                 int maxStars = Mathf.Max(1, catalog != null ? catalog.LevelCount : 15) * 3;
                 starsHeaderText.text = $"{totalStars} / {maxStars}";
             }
+            RefreshHeaderStickerEmblem(totalStars);
 
             int coins = GeometryMazeProgress.Coins;
             if (coins != lastRefreshedCoins && coinsHeaderText != null)
@@ -467,9 +470,19 @@ namespace GeometryBoxMaze
             {
                 bool dailyDone = GeometryMazeProgress.IsDailyCompletedToday();
                 int dStreak = GeometryMazeProgress.DailyStreak;
-                featureDailyLabel.text = dailyDone
-                    ? $"DAILY ({dStreak}d)"
-                    : "DAILY • +150";
+                float bestSec = GeometryMazeProgress.GetTodayDailyBestTime();
+                GeometryMazeProgress.DailyMedalRank medal = GeometryMazeProgress.GetTodayDailySavedRank();
+                if (dailyDone && bestSec > 0.01f)
+                {
+                    string medalTag = medal != GeometryMazeProgress.DailyMedalRank.None
+                        ? $"{GeometryMazeProgress.GetDailyRankLabel(medal)} "
+                        : string.Empty;
+                    featureDailyLabel.text = $"{medalTag}{bestSec:0.0}s ({dStreak}d)";
+                }
+                else
+                {
+                    featureDailyLabel.text = dailyDone ? $"DAILY ({dStreak}d)" : "DAILY • +150";
+                }
             }
             if (featureEndlessLabel != null)
             {
@@ -1842,6 +1855,7 @@ namespace GeometryBoxMaze
         private static string ExtractMechanicBadge(GeometryMazeLevelData lvl)
         {
             if (lvl == null) return string.Empty;
+            if (lvl.levelNumber > 0 && lvl.levelNumber % 5 == 0) return "BOSS";
             if (lvl.hasSecondBall && lvl.requireColorMatchedGoals) return "MATCH";
             if (lvl.portalPairs != null && lvl.portalPairs.Count > 0) return "PORTAL";
             if (lvl.breakableWalls != null && lvl.breakableWalls.Count > 0) return "CHALK";
@@ -1919,6 +1933,11 @@ namespace GeometryBoxMaze
                 GeometryMazeUIKit.CreateImage(brandCap.transform, "StarIcon", new Vector2(-143f, -15f), new Vector2(28f, 28f), starSpr, GeometryMazeUIKit.GoldStar, true, raycastTarget: false);
                 starsHeaderText = GeometryMazeUIKit.CreateText(brandCap.transform, "StarsText", "0 / 60", new Vector2(18f, -15f), new Vector2(280f, 32f), 23f, new Color(0.84f, 0.56f, 0.08f, 1f), TextAlignmentOptions.Left, fnt);
 
+                headerStickerBadgeBg = GeometryMazeUIKit.CreateImage(brandCap.transform, "HeaderStickerBadge", new Vector2(142f, -6f), new Vector2(44f, 44f), circleSpr, GeometryMazeUIKit.SkyAccent, true, raycastTarget: false);
+                headerStickerBadgeBg.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+                headerStickerBadgeStar = GeometryMazeUIKit.CreateImage(headerStickerBadgeBg.transform, "Star", Vector2.zero, new Vector2(29f, 29f), starSpr, GeometryMazeUIKit.GoldStar, true, raycastTarget: false);
+                headerStickerBadgeBg.gameObject.SetActive(false);
+
                 // 2. Center Floating Capsule (Coins + AD) — leaves gap at x=-34 for FPS pill
                 GameObject coinShadow = GeometryMazeUIKit.CreateCard(headerParent, "CoinsCapsuleShadow", new Vector2(182f, -6f), new Vector2(272f, 78f), pill, new Color(0.05f, 0.09f, 0.16f, 0.14f), raycastTarget: false);
                 GeometryMazeUIKit.ConfigureSlicedImage(coinShadow.GetComponent<Image>(), pill, new Vector2(272f, 78f));
@@ -1956,6 +1975,34 @@ namespace GeometryBoxMaze
             }
 
             ApplyEquippedMapThemeStyling();
+            if (headerGuideBtn != null && guideBtnBg != null)
+            {
+                // Ensures sticker emblem syncs on header builds too
+            }
+            if (brandCapsuleBg != null && headerStickerBadgeBg == null)
+            {
+                Sprite badgeCircle = sprites.circleSoft != null ? sprites.circleSoft : cachedCircleSoft;
+                Sprite badgeStar = sprites.star != null ? sprites.star : cachedStarSprite;
+                if (badgeCircle != null && badgeStar != null)
+                {
+                    headerStickerBadgeBg = GeometryMazeUIKit.CreateImage(brandCapsuleBg.transform, "HeaderStickerBadge", new Vector2(142f, -6f), new Vector2(44f, 44f), badgeCircle, GeometryMazeUIKit.SkyAccent, true, raycastTarget: false);
+                    headerStickerBadgeBg.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+                    headerStickerBadgeStar = GeometryMazeUIKit.CreateImage(headerStickerBadgeBg.transform, "Star", Vector2.zero, new Vector2(29f, 29f), badgeStar, GeometryMazeUIKit.GoldStar, true, raycastTarget: false);
+                    headerStickerBadgeBg.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void RefreshHeaderStickerEmblem(int totalStars)
+        {
+            if (headerStickerBadgeBg == null) return;
+            bool hasSticker = GeometryMazeCosmetics.TryGetEquippedSticker(totalStars, out StickerBadgeDefinition st);
+            headerStickerBadgeBg.gameObject.SetActive(hasSticker);
+            if (hasSticker)
+            {
+                headerStickerBadgeBg.color = st.secondaryColor;
+                if (headerStickerBadgeStar != null) headerStickerBadgeStar.color = st.accentColor;
+            }
         }
 
         private void CacheMapThemeSurfaceRefs()
@@ -1978,6 +2025,8 @@ namespace GeometryBoxMaze
                     if (brandCapsuleBg == null) brandCapsuleBg = bc.GetComponent<Image>();
                     if (brandTitleText == null) brandTitleText = bc.Find("TitleText")?.GetComponent<TMP_Text>();
                     if (starsHeaderText == null) starsHeaderText = bc.Find("StarsText")?.GetComponent<TMP_Text>();
+                    if (headerStickerBadgeBg == null) headerStickerBadgeBg = bc.Find("HeaderStickerBadge")?.GetComponent<Image>();
+                    if (headerStickerBadgeStar == null && headerStickerBadgeBg != null) headerStickerBadgeStar = headerStickerBadgeBg.transform.Find("Star")?.GetComponent<Image>();
                 }
                 Transform cp = hdr.Find("CoinsAdPill");
                 if (cp != null)
@@ -2004,6 +2053,7 @@ namespace GeometryBoxMaze
         private void ApplyEquippedMapThemeStyling()
         {
             CacheMapThemeSurfaceRefs();
+            RefreshHeaderStickerEmblem(GeometryMazeProgress.TotalStarsEarnedQuick);
             UiThemeDefinition uiTheme = GeometryMazeCosmetics.GetEquippedUiTheme();
             bool isCyber = GeometryMazeCosmetics.IsCyberUiActive;
 

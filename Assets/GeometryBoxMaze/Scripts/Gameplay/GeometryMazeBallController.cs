@@ -62,9 +62,13 @@ namespace GeometryBoxMaze
         private bool isBrakeEngaged;
         private float hopTimer;
         private float hopCooldownTimer;
+        private float dropIntroTimer;
         private bool wasNearAnyHole;
         private float lastDangerTickTime = -10f;
         private float lastCloseCallTime = -10f;
+        private float slowMoRecoveryTimer;
+        private float equippedTrailWidthMult = 1f;
+        private TrailDefinition activeTrailDef;
         private int wallHitCount;
 
         private Transform brakeRingTf;
@@ -74,6 +78,7 @@ namespace GeometryBoxMaze
         private const float BRAKE_REGEN_RATE = 0.34f;
         private const float HOP_DURATION = 0.42f;
         private const float HOP_COOLDOWN = 2.4f;
+        private const float DROP_INTRO_DURATION = 0.34f;
         private const int FX_POOL_SIZE = 72;
 
         private static readonly int PropBaseColor = Shader.PropertyToID("_BaseColor");
@@ -158,6 +163,7 @@ namespace GeometryBoxMaze
         public float BrakeEnergy01 => brakeEnergy;
         public float HopReady01 => 1f - Mathf.Clamp01(hopCooldownTimer / HOP_COOLDOWN);
         public int WallHitCount => wallHitCount;
+        public Vector2 Velocity => rb != null ? rb.linearVelocity : Vector2.zero;
         public float CurrentSpeed => rb != null ? rb.linearVelocity.magnitude : 0f;
         public float CurrentSpeedNormalized => (!isControlledActive || isTransitioning || isCapturedInGoal || rb == null)
             ? 0f
@@ -285,10 +291,31 @@ namespace GeometryBoxMaze
 
             if (speedTrail != null)
             {
+                activeTrailDef = GeometryMazeCosmetics.GetEquippedTrail();
+                bool useSkinColors = string.IsNullOrEmpty(activeTrailDef.id) || activeTrailDef.id == "default_glow";
+                equippedTrailWidthMult = useSkinColors ? 1f : Mathf.Max(0.5f, activeTrailDef.widthMultiplier);
+
                 Gradient g = new Gradient();
-                g.SetKeys(
-                    new[] { new GradientColorKey(skin.trailStartColor, 0f), new GradientColorKey(skin.trailEndColor, 1f) },
-                    new[] { new GradientAlphaKey(skin.trailStartColor.a, 0f), new GradientAlphaKey(0f, 1f) });
+                if (!useSkinColors && activeTrailDef.particleStyle == 4)
+                {
+                    g.SetKeys(
+                        new[]
+                        {
+                            new GradientColorKey(new Color(1f, 0.28f, 0.56f, 1f), 0f),
+                            new GradientColorKey(new Color(1f, 0.85f, 0.18f, 1f), 0.35f),
+                            new GradientColorKey(new Color(0.18f, 0.94f, 0.56f, 1f), 0.68f),
+                            new GradientColorKey(new Color(0.16f, 0.78f, 1f, 1f), 1f)
+                        },
+                        new[] { new GradientAlphaKey(0.88f, 0f), new GradientAlphaKey(0.60f, 0.5f), new GradientAlphaKey(0f, 1f) });
+                }
+                else
+                {
+                    Color startCol = useSkinColors ? skin.trailStartColor : activeTrailDef.startColor;
+                    Color endCol = useSkinColors ? skin.trailEndColor : activeTrailDef.endColor;
+                    g.SetKeys(
+                        new[] { new GradientColorKey(startCol, 0f), new GradientColorKey(endCol, 1f) },
+                        new[] { new GradientAlphaKey(startCol.a, 0f), new GradientAlphaKey(0f, 1f) });
+                }
                 speedTrail.colorGradient = g;
             }
         }
@@ -310,10 +337,33 @@ namespace GeometryBoxMaze
         {
             GeometryMazeRuntimeTuning.OnTuningChanged -= ApplyLiveTuning;
             GeometryMazeCosmetics.OnCosmeticsChanged -= ApplyEquippedCosmetics;
+            RestoreTimeScaleIfSlowMo();
+        }
+
+        private void Update()
+        {
+            if (slowMoRecoveryTimer > 0f)
+            {
+                slowMoRecoveryTimer -= Time.unscaledDeltaTime;
+                if (slowMoRecoveryTimer <= 0f)
+                {
+                    RestoreTimeScaleIfSlowMo();
+                }
+            }
+        }
+
+        private void RestoreTimeScaleIfSlowMo()
+        {
+            slowMoRecoveryTimer = 0f;
+            if (Time.timeScale < 0.99f && Time.timeScale > 0.05f)
+            {
+                Time.timeScale = 1f;
+            }
         }
 
         private void OnDestroy()
         {
+            RestoreTimeScaleIfSlowMo();
             if (steelPhysicsMat != null) Destroy(steelPhysicsMat);
             if (rollMaterial != null) Destroy(rollMaterial);
             if (fxPoolRoot != null)
@@ -442,6 +492,11 @@ namespace GeometryBoxMaze
 
         public bool CanUsePortal() => Time.unscaledTime >= portalCooldownUntil && isControlledActive && !isTransitioning && !isCapturedInGoal;
 
+        public void GrantHoleImmunity(float duration)
+        {
+            holeImmunityTimer = Mathf.Max(holeImmunityTimer, duration);
+        }
+
         public void TeleportThroughPortal(Vector3 destinationWorldPos, float cooldownSec = 0.85f)
         {
             portalCooldownUntil = Time.unscaledTime + cooldownSec;
@@ -469,9 +524,11 @@ namespace GeometryBoxMaze
             isTransitioning = false;
             isCapturedInGoal = false;
             isControlledActive = true;
+            RestoreTimeScaleIfSlowMo();
             holeImmunityTimer = 0f;
             hopTimer = 0f;
             hopCooldownTimer = 0f;
+            dropIntroTimer = 0f;
             brakeEnergy = 1f;
             isBrakeHeld = false;
             isBrakeEngaged = false;
@@ -620,6 +677,12 @@ namespace GeometryBoxMaze
             DeactivatePooledRipples();
         }
 
+        public void PlayDropIntro(float delaySec = 0.04f)
+        {
+            dropIntroTimer = DROP_INTRO_DURATION + Mathf.Max(0f, delaySec);
+            if (rb != null) rb.linearVelocity = Vector2.zero;
+        }
+
         private void FixedUpdate()
         {
             if (!isControlledActive || isTransitioning || isCapturedInGoal || rb == null)
@@ -627,6 +690,12 @@ namespace GeometryBoxMaze
                 frameExternalForce = Vector2.zero;
                 frameDragMult = 1f;
                 frameMaxSpeedMult = 1f;
+                return;
+            }
+            if (dropIntroTimer > 0f)
+            {
+                rb.linearVelocity = Vector2.zero;
+                frameExternalForce = Vector2.zero;
                 return;
             }
 
@@ -712,7 +781,32 @@ namespace GeometryBoxMaze
             }
 
             float hopArc = 0f;
-            if (hopTimer > 0f)
+            if (dropIntroTimer > 0f)
+            {
+                dropIntroTimer -= Time.unscaledDeltaTime;
+                if (dropIntroTimer <= 0f)
+                {
+                    dropIntroTimer = 0f;
+                    transform.localScale = initialLocalScale;
+                    Vector3 p = transform.position;
+                    p.z = -0.08f;
+                    transform.position = p;
+                    SpawnImpactRipple(transform.position, 0.42f);
+                    GeometryMazeAudio.PlayWallTap(0.28f);
+                    GeometryMazeHaptics.TriggerLightImpact();
+                }
+                else
+                {
+                    float u = 1f - Mathf.Clamp01(dropIntroTimer / DROP_INTRO_DURATION);
+                    float heightCurve = (1f - u) * (1f - u);
+                    transform.localScale = initialLocalScale * (1f + heightCurve * 0.42f);
+                    Vector3 p = transform.position;
+                    p.z = -0.08f - heightCurve * 0.65f;
+                    transform.position = p;
+                    hopArc = heightCurve * 0.85f;
+                }
+            }
+            else if (hopTimer > 0f)
             {
                 hopTimer = Mathf.Max(0f, hopTimer - dt);
                 float u = 1f - (hopTimer / HOP_DURATION);
@@ -785,19 +879,28 @@ namespace GeometryBoxMaze
             if (speedTrail != null)
             {
                 float speedScale = CurrentSpeedNormalized;
-                speedTrail.widthMultiplier = Mathf.Lerp(0.10f, ballRadius * 1.45f, speedScale);
+                speedTrail.widthMultiplier = Mathf.Lerp(0.10f, ballRadius * 1.45f, speedScale) * equippedTrailWidthMult;
             }
 
             if (isControlledActive && rb != null)
             {
                 float sqrSpeed = rb.linearVelocity.sqrMagnitude;
-                if (sqrSpeed > 6.25f)
+                float interval = activeTrailDef.emitsParticles ? 0.055f : 0.075f;
+                float minSqr = activeTrailDef.emitsParticles ? 3.2f : 6.25f;
+                if (sqrSpeed > minSqr)
                 {
                     trailSpawnTimer += dt;
-                    if (trailSpawnTimer >= 0.075f)
+                    if (trailSpawnTimer >= interval)
                     {
                         trailSpawnTimer = 0f;
-                        SpawnRollSheenDot(Mathf.Sqrt(sqrSpeed));
+                        if (activeTrailDef.emitsParticles)
+                        {
+                            SpawnEquippedTrailParticle(rb.linearVelocity);
+                        }
+                        else
+                        {
+                            SpawnRollSheenDot(Mathf.Sqrt(sqrSpeed));
+                        }
                     }
                 }
             }
@@ -826,19 +929,21 @@ namespace GeometryBoxMaze
 
             bool nearHoleNow = false;
             bool clearOfHolesNow = true;
+            Vector3 nearestHolePos = Vector3.zero;
 
             for (int i = 0; i < cachedHoles.Count; i++)
             {
                 GeometryMazeHole hole = cachedHoles[i];
                 if (hole == null) continue;
                 float distSq = ((Vector2)hole.transform.position - pos).sqrMagnitude;
-                float warnRadius = hole.HoleWorldRadius * 1.48f;
-                float safeClearRadius = hole.HoleWorldRadius * 1.85f;
+                float warnRadius = hole.HoleWorldRadius * 1.52f;
+                float safeClearRadius = hole.HoleWorldRadius * 1.88f;
 
                 if (distSq <= warnRadius * warnRadius)
                 {
                     nearHoleNow = true;
                     clearOfHolesNow = false;
+                    nearestHolePos = hole.transform.position;
                     hole.NotifyBallDangerProximity();
                     break;
                 }
@@ -851,7 +956,8 @@ namespace GeometryBoxMaze
             if (nearHoleNow)
             {
                 wasNearAnyHole = true;
-                if (Time.unscaledTime - lastDangerTickTime > 0.34f)
+                GeometryMazeCameraRig.EnsureOnMainCamera()?.TriggerTeeterFocus(nearestHolePos);
+                if (Time.unscaledTime - lastDangerTickTime > 0.26f)
                 {
                     lastDangerTickTime = Time.unscaledTime;
                     GeometryMazeAudio.PlayHoleDangerTick();
@@ -861,9 +967,11 @@ namespace GeometryBoxMaze
             else if (wasNearAnyHole && clearOfHolesNow)
             {
                 wasNearAnyHole = false;
-                if (Time.unscaledTime - lastCloseCallTime > 2.8f && rb != null && rb.linearVelocity.sqrMagnitude > 2.2f)
+                if (Time.unscaledTime - lastCloseCallTime > 2.8f && rb != null && rb.linearVelocity.sqrMagnitude > 2.0f)
                 {
                     lastCloseCallTime = Time.unscaledTime;
+                    slowMoRecoveryTimer = 0.06f;
+                    Time.timeScale = 0.42f;
                     GeometryMazeAudio.PlayCloseCall();
                     GeometryMazeHaptics.TriggerSuccess();
                     GeometryMazeWorldPopup.Show(transform.position + Vector3.up * 0.42f, "CLOSE CALL! +15", new Color(1f, 0.86f, 0.24f, 1f), 0.90f, 1.05f);
@@ -1013,6 +1121,164 @@ namespace GeometryBoxMaze
             }
         }
 
+        public void SpawnChalkDebrisBurst(Vector3 centerPos)
+        {
+            Sprite chunkSprite = GeometryMazeRuntimeSprites.GetConfettiSlipSprite();
+            int chunkCount = 7;
+            for (int i = 0; i < chunkCount; i++)
+            {
+                float angle = (i / (float)chunkCount) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.32f, 0.32f);
+                float spd = UnityEngine.Random.Range(1.9f, 4.4f);
+                Vector2 vel = new Vector2(Mathf.Cos(angle) * spd, Mathf.Sin(angle) * spd + 0.9f);
+                Color chalkCol = Color.Lerp(new Color(0.99f, 0.94f, 0.84f, 1f), new Color(0.92f, 0.82f, 0.66f, 1f), (i % 3) * 0.4f);
+
+                SpawnPooledParticle(
+                    new Vector3(centerPos.x + UnityEngine.Random.Range(-0.18f, 0.18f), centerPos.y + UnityEngine.Random.Range(-0.12f, 0.12f), -0.18f),
+                    spriteOverride: chunkSprite,
+                    sortingOrder: 11,
+                    duration: UnityEngine.Random.Range(0.42f, 0.64f),
+                    startScale: UnityEngine.Random.Range(0.19f, 0.30f),
+                    endScale: 0.06f,
+                    startAlpha: 0.96f,
+                    velocity: vel,
+                    tint: chalkCol,
+                    angularVelDeg: UnityEngine.Random.Range(-440f, 440f),
+                    gravityY: -7.2f,
+                    drag: 2.2f,
+                    aspectY: UnityEngine.Random.Range(0.60f, 0.95f),
+                    isConfetti: true);
+            }
+
+            // Soft chalk dust puff cloud around impact
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 drift = UnityEngine.Random.insideUnitCircle * 1.1f;
+                SpawnPooledRipple(
+                    new Vector3(centerPos.x + drift.x * 0.15f, centerPos.y + drift.y * 0.15f, -0.15f),
+                    sortingOrder: 8,
+                    duration: 0.36f,
+                    startScale: 0.22f,
+                    endScale: 0.68f,
+                    startAlpha: 0.34f,
+                    velocity: drift,
+                    tint: new Color(0.98f, 0.95f, 0.88f, 0.7f));
+            }
+        }
+
+        public void SpawnSpeedWindStreak(Vector2 velocityDir)
+        {
+            Vector2 dir = velocityDir.sqrMagnitude > 0.001f ? velocityDir.normalized : Vector2.right;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+            float lateral = UnityEngine.Random.Range(-ballRadius * 0.65f, ballRadius * 0.65f);
+            Vector3 pos = new Vector3(
+                transform.position.x - dir.x * ballRadius * 0.95f + perp.x * lateral,
+                transform.position.y - dir.y * ballRadius * 0.95f + perp.y * lateral,
+                -0.13f);
+
+            float angleDeg = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+            Sprite slip = GeometryMazeRuntimeSprites.GetConfettiSlipSprite();
+            SpawnPooledParticle(
+                pos,
+                spriteOverride: slip,
+                sortingOrder: 9,
+                duration: 0.24f,
+                startScale: 0.42f,
+                endScale: 0.12f,
+                startAlpha: 0.72f,
+                velocity: -dir * 2.1f,
+                tint: new Color(0.72f, 0.97f, 1f, 1f),
+                angularVelDeg: 0f,
+                gravityY: 0f,
+                drag: 2.0f,
+                aspectY: 0.16f,
+                isConfetti: false,
+                initialRotationDeg: angleDeg);
+        }
+
+        public void SpawnStickyGlueRing(Vector3 centerPos)
+        {
+            SpawnPooledRipple(
+                new Vector3(centerPos.x, centerPos.y, -0.05f),
+                sortingOrder: 4,
+                duration: 0.38f,
+                startScale: ballRadius * 1.15f,
+                endScale: ballRadius * 2.55f,
+                startAlpha: 0.56f,
+                velocity: Vector2.zero,
+                tint: new Color(0.96f, 0.66f, 0.14f, 0.85f));
+        }
+
+        private void SpawnEquippedTrailParticle(Vector2 velocity)
+        {
+            Vector2 backward = velocity.sqrMagnitude > 0.01f ? -velocity.normalized : Vector2.zero;
+            Vector3 spawnPos = new Vector3(
+                transform.position.x + backward.x * (ballRadius * 0.45f) + UnityEngine.Random.Range(-0.07f, 0.07f),
+                transform.position.y + backward.y * (ballRadius * 0.45f) + UnityEngine.Random.Range(-0.07f, 0.07f),
+                -0.06f);
+
+            if (activeTrailDef.particleStyle == 2)
+            {
+                SpawnPooledParticle(
+                    spawnPos,
+                    spriteOverride: GeometryMazeRuntimeSprites.GetSparkStarSprite(),
+                    sortingOrder: 8,
+                    duration: 0.24f,
+                    startScale: 0.19f,
+                    endScale: 0.02f,
+                    startAlpha: 0.90f,
+                    velocity: backward * 0.6f + UnityEngine.Random.insideUnitCircle * 0.55f,
+                    tint: activeTrailDef.sparkTint,
+                    angularVelDeg: UnityEngine.Random.Range(-320f, 320f),
+                    gravityY: 0f,
+                    drag: 3f,
+                    aspectY: 1f,
+                    isConfetti: false);
+            }
+            else if (activeTrailDef.particleStyle == 3)
+            {
+                SpawnPooledRipple(
+                    spawnPos,
+                    sortingOrder: 5,
+                    duration: 0.42f,
+                    startScale: 0.16f,
+                    endScale: 0.38f,
+                    startAlpha: 0.44f,
+                    velocity: UnityEngine.Random.insideUnitCircle * 0.32f,
+                    tint: activeTrailDef.sparkTint);
+            }
+            else if (activeTrailDef.particleStyle == 4)
+            {
+                Color rainbow = Color.HSVToRGB(Mathf.Repeat(Time.unscaledTime * 0.9f, 1f), 0.88f, 1f);
+                SpawnPooledParticle(
+                    spawnPos,
+                    spriteOverride: GeometryMazeRuntimeSprites.GetSparkStarSprite(),
+                    sortingOrder: 8,
+                    duration: 0.30f,
+                    startScale: 0.18f,
+                    endScale: 0.03f,
+                    startAlpha: 0.88f,
+                    velocity: backward * 0.45f,
+                    tint: rainbow,
+                    angularVelDeg: 180f,
+                    gravityY: 0f,
+                    drag: 2f,
+                    aspectY: 1f,
+                    isConfetti: false);
+            }
+            else
+            {
+                SpawnPooledRipple(
+                    spawnPos,
+                    sortingOrder: 5,
+                    duration: 0.32f,
+                    startScale: 0.13f,
+                    endScale: 0.04f,
+                    startAlpha: 0.62f,
+                    velocity: backward * 0.35f,
+                    tint: activeTrailDef.sparkTint);
+            }
+        }
+
         public void SpawnGoalVictoryFx(Vector2 goalCenter, Color pocketAccent, bool isFinalVictory)
         {
             SpawnImpactRipple(goalCenter, isFinalVictory ? 1.45f : 1.05f);
@@ -1147,7 +1413,8 @@ namespace GeometryBoxMaze
             float gravityY,
             float drag,
             float aspectY,
-            bool isConfetti)
+            bool isConfetti,
+            float? initialRotationDeg = null)
         {
             Sprite defaultSpr = rippleSprite != null ? rippleSprite : (ballRenderer != null ? ballRenderer.sprite : null);
             Sprite chosenSpr = spriteOverride != null ? spriteOverride : defaultSpr;
@@ -1176,7 +1443,9 @@ namespace GeometryBoxMaze
 
             slot.renderer.sprite = chosenSpr;
             slot.transform.position = worldPos;
-            slot.transform.localRotation = isConfetti ? Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f)) : Quaternion.identity;
+            slot.transform.localRotation = initialRotationDeg.HasValue
+                ? Quaternion.Euler(0f, 0f, initialRotationDeg.Value)
+                : (isConfetti ? Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f)) : Quaternion.identity);
             slot.transform.localScale = new Vector3(startScale, startScale * aspectY, 1f);
             slot.renderer.sortingOrder = sortingOrder;
             slot.renderer.color = new Color(tint.r, tint.g, tint.b, startAlpha);

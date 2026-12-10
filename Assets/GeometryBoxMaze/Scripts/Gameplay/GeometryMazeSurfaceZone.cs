@@ -14,6 +14,7 @@ namespace GeometryBoxMaze
         private SpriteRenderer zoneRenderer;
         private Color baseColor = Color.white;
         private float lastEnterFxTime = -10f;
+        private float lastStayFxTime = -10f;
         private GeometryMazeBallController.ColliderBallCache ballCache;
 
         public void Initialize(MazeSurfaceZoneDefinition def, Sprite speedSprite, Sprite stickySprite)
@@ -53,16 +54,29 @@ namespace GeometryBoxMaze
 
         private void OnTriggerEnter2D(Collider2D other)
         {
-            if (definition.zoneType != MazeSurfaceZoneType.SpeedScale) return;
-
             GeometryMazeBallController ball = ballCache.Resolve(other);
             if (ball == null || ball.IsFrozenOrTransitioning) return;
 
-            if (Time.unscaledTime - lastEnterFxTime > 0.25f)
+            if (definition.zoneType == MazeSurfaceZoneType.SpeedScale)
             {
-                lastEnterFxTime = Time.unscaledTime;
-                GeometryMazeAudio.PlaySpeedBoost();
-                GeometryMazeHaptics.TriggerLightImpact();
+                if (Time.unscaledTime - lastEnterFxTime > 0.25f)
+                {
+                    lastEnterFxTime = Time.unscaledTime;
+                    GeometryMazeAudio.PlaySpeedBoost();
+                    GeometryMazeHaptics.TriggerLightImpact();
+                    GeometryMazeCameraRig.EnsureOnMainCamera()?.TriggerSpeedFovPunch(2.3f);
+                    ball.SpawnSpeedWindStreak(transform.right);
+                }
+            }
+            else
+            {
+                if (Time.unscaledTime - lastEnterFxTime > 0.22f)
+                {
+                    lastEnterFxTime = Time.unscaledTime;
+                    GeometryMazeAudio.PlayStickySquish();
+                    GeometryMazeHaptics.TriggerLightImpact();
+                    ball.SpawnStickyGlueRing(ball.transform.position);
+                }
             }
         }
 
@@ -76,11 +90,23 @@ namespace GeometryBoxMaze
                 Vector2 dir = transform.right;
                 float force = definition.strength > 0.5f ? definition.strength : 32f;
                 ball.ApplySurfaceModifiers(speedMultiplier: 1.50f, dragMultiplier: 0.45f, boostForce: dir * force);
+                if (Time.unscaledTime - lastStayFxTime > 0.10f)
+                {
+                    lastStayFxTime = Time.unscaledTime;
+                    Vector2 streakDir = ball.Velocity.sqrMagnitude > 0.4f ? ball.Velocity.normalized : dir;
+                    ball.SpawnSpeedWindStreak(streakDir);
+                }
             }
             else
             {
                 float dragMult = definition.strength > 0.5f ? definition.strength : 4.8f;
                 ball.ApplySurfaceModifiers(speedMultiplier: 0.48f, dragMultiplier: dragMult, boostForce: Vector2.zero);
+                if (Time.unscaledTime - lastStayFxTime > 0.26f && ball.Velocity.sqrMagnitude > 0.16f)
+                {
+                    lastStayFxTime = Time.unscaledTime;
+                    ball.SpawnStickyGlueRing(ball.transform.position);
+                    GeometryMazeAudio.PlayStickySquish();
+                }
             }
         }
     }

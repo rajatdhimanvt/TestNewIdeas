@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73d9eccb628ad454f8b2cc52a797ce22, type: 3}
+  m_Name: GeometryMazeChapter_05
+  m_EditorClassIdentifier: 
+  chapterNumber: 5
+  chapterTitle: "CH. V  \u2022  SOVEREIGN MASTERWORK"
+  bannerAccentColor: {r: 0.92, g: 0.56, b: 0.14, a: 1}
+  bannerScale: 1
+  overrideBannerTypography: 0
+  customFontSize: 20
+  customTextColor: {r: 1, g: 1, b: 1, a: 1}
+  customBorderColor: {r: 0.988, g: 0.974, b: 0.936, a: 0.98}
+  customBannerSize: {x: 448, y: 48}
+  extraGapBeforeOverride: -1
+  dividerYOffsetOverride: -9999
+  levels:
+  - {fileID: 11400000, guid: 3ca0048791052e04c9281d62f50d7a61, type: 2}
+  - {fileID: 11400000, guid: 676c9365773a2104188c78916245a8f3, type: 2}
+  - {fileID: 11400000, guid: 1db1a938b8fd12049892485e88e4f516, type: 2}
+  - {fileID: 11400000, guid: 0a4db95eb7ad34b45a40811eda6d91da, type: 2}
+  - {fileID: 11400000, guid: 35d7c1d9b1fee4a46b8ec78495c1fe14, type: 2}
+  - {fileID: 11400000, guid: 3928ca8475739444a9f34e994e215b39, type: 2}
+  - {fileID: 11400000, guid: 6f62710c9420abf41a006decf4c204ae, type: 2}
+  - {fileID: 11400000, guid: fb829bc02eaefd14588c43419193ae61, type: 2}
+  - {fileID: 11400000, guid: f99ace22179bd7145b7249d65f7efdfc, type: 2}
+  - {fileID: 11400000, guid: 674f9f99ed3e0a84b8e9f7d1c7eca5d5, type: 2}
+  hasEndGift: 1
+  endGiftOffsetFromLastNode: {x: 272, y: -45}
+  giftBonusCoins: 0
+  giftBonusShields: 1
+  stickers:
+  - stickerName: Protractor
+    kind: 4
+    customSprite: {fileID: 0}
+    chapterLocalLevelIndex: 1
+    offsetFromNode: {x: -260, y: -20}
+    size: {x: 180, y: 180}
+    rotationDeg: 14
+    tint: {r: 0.84, g: 0.64, b: 0.18, a: 0.26}
+  - stickerName: Magnet
+    kind: 3
+    customSprite: {fileID: 0}
+    chapterLocalLevelIndex: 6
+    offsetFromNode: {x: 308, y: 10}
+    size: {x: 90, y: 90}
+    rotationDeg: -16
+    tint: {r: 1, g: 0.92, b: 0.72, a: 0.78}

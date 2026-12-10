@@ -28,6 +28,10 @@ namespace GeometryBoxMaze
         [SerializeField] private TMP_Text musicText;
         [SerializeField] private Button hapticsButton;
         [SerializeField] private TMP_Text hapticsText;
+        [SerializeField] private Button camTiltButton;
+        [SerializeField] private TMP_Text camTiltLabel;
+        [SerializeField] private Button handSwapButton;
+        [SerializeField] private TMP_Text handSwapLabel;
 
         [Header("Navigation Buttons")]
         [SerializeField] private Button calibrateButton;
@@ -60,6 +64,10 @@ namespace GeometryBoxMaze
             if (musicText == null && musicButton != null) musicText = musicButton.GetComponentInChildren<TMP_Text>(true);
             if (hapticsButton == null) hapticsButton = pauseWindow.Find("HapticsBtn")?.GetComponent<Button>();
             if (hapticsText == null && hapticsButton != null) hapticsText = hapticsButton.GetComponentInChildren<TMP_Text>(true);
+            if (camTiltButton == null) camTiltButton = pauseWindow.Find("CamTiltBtn")?.GetComponent<Button>();
+            if (camTiltLabel == null && camTiltButton != null) camTiltLabel = camTiltButton.GetComponentInChildren<TMP_Text>(true);
+            if (handSwapButton == null) handSwapButton = pauseWindow.Find("HandSwapBtn")?.GetComponent<Button>();
+            if (handSwapLabel == null && handSwapButton != null) handSwapLabel = handSwapButton.GetComponentInChildren<TMP_Text>(true);
             if (calibrateButton == null) calibrateButton = pauseWindow.Find("CalibrateButton")?.GetComponent<Button>();
             if (howToPlayButton == null) howToPlayButton = pauseWindow.Find("HowToPlayBtn")?.GetComponent<Button>();
             if (resumeButton == null) resumeButton = pauseWindow.Find("ResumeButton")?.GetComponent<Button>();
@@ -85,7 +93,9 @@ namespace GeometryBoxMaze
             Action onOpenHowToPlay,
             Action<float> onSensitivityChanged,
             bool preserveExistingLayout = false,
-            Action onToggleMusic = null)
+            Action onToggleMusic = null,
+            Action onCycleCameraMotion = null,
+            Action onToggleHandSwap = null)
         {
             CacheMissingRefsFromHierarchy();
             GeometryMazeUIKit.EnsureSubCanvas(gameObject, needsRaycaster: true);
@@ -96,16 +106,18 @@ namespace GeometryBoxMaze
                                 || autoCenterButton == null
                                 || musicButton == null
                                 || hapticsButton == null
+                                || camTiltButton == null
+                                || handSwapButton == null
                                 || howToPlayButton == null;
             if (applyStyling)
             {
-                pauseWindow.sizeDelta = new Vector2(900f, 1140f);
+                pauseWindow.sizeDelta = new Vector2(900f, 1220f);
                 Image bg = pauseWindow.GetComponent<Image>();
                 if (bg != null) bg.color = GeometryMazeUIKit.PaperIvory;
 
                 if (titleText != null)
                 {
-                    GeometryMazeUIKit.SetAnchorPos(titleText.transform, new Vector2(0f, 488f));
+                    GeometryMazeUIKit.SetAnchorPos(titleText.transform, new Vector2(0f, 532f));
                     titleText.color = GeometryMazeUIKit.InkDark;
                     titleText.fontSize = 52f;
                 }
@@ -116,18 +128,18 @@ namespace GeometryBoxMaze
                 }
                 if (sensitivityRow != null)
                 {
-                    GeometryMazeUIKit.SetAnchorPos(sensitivityRow, new Vector2(0f, 366f), new Vector2(720f, 124f));
+                    GeometryMazeUIKit.SetAnchorPos(sensitivityRow, new Vector2(0f, 414f), new Vector2(720f, 118f));
                     Image sBg = sensitivityRow.GetComponent<Image>();
                     if (sBg != null) sBg.color = GeometryMazeUIKit.PaperChip;
                 }
 
                 if (tiltModeButton == null)
                 {
-                    tiltModeButton = GeometryMazeUIKit.CreateButton(pauseWindow, "TiltModeBtn", "CONTROL: GYRO 3D ROTATE", new Vector2(-120f, 246f), new Vector2(472f, 78f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 23f, font, out tiltModeLabel);
+                    tiltModeButton = GeometryMazeUIKit.CreateButton(pauseWindow, "TiltModeBtn", "CONTROL: GYRO 3D ROTATE", new Vector2(-120f, 298f), new Vector2(472f, 78f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 23f, font, out tiltModeLabel);
                 }
                 else
                 {
-                    GeometryMazeUIKit.SetAnchorPos(tiltModeButton.transform, new Vector2(-120f, 246f), new Vector2(472f, 78f));
+                    GeometryMazeUIKit.SetAnchorPos(tiltModeButton.transform, new Vector2(-120f, 298f), new Vector2(472f, 78f));
                     if (tiltModeLabel != null)
                     {
                         tiltModeLabel.fontSize = 23f;
@@ -137,80 +149,102 @@ namespace GeometryBoxMaze
 
                 if (autoCenterButton == null)
                 {
-                    autoCenterButton = GeometryMazeUIKit.CreateButton(pauseWindow, "AutoCenterBtn", "AUTO-CTR: ON", new Vector2(244f, 246f), new Vector2(232f, 78f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 22f, font, out autoCenterLabel);
+                    autoCenterButton = GeometryMazeUIKit.CreateButton(pauseWindow, "AutoCenterBtn", "AUTO-CTR: ON", new Vector2(244f, 298f), new Vector2(232f, 78f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 22f, font, out autoCenterLabel);
                 }
                 else
                 {
-                    GeometryMazeUIKit.SetAnchorPos(autoCenterButton.transform, new Vector2(244f, 246f), new Vector2(232f, 78f));
+                    GeometryMazeUIKit.SetAnchorPos(autoCenterButton.transform, new Vector2(244f, 298f), new Vector2(232f, 78f));
                     if (autoCenterLabel != null) autoCenterLabel.fontSize = 22f;
                 }
 
                 if (muteButton != null)
                 {
-                    GeometryMazeUIKit.SetAnchorPos(muteButton.transform, new Vector2(-294f, 138f), new Vector2(184f, 82f));
+                    GeometryMazeUIKit.SetAnchorPos(muteButton.transform, new Vector2(-294f, 192f), new Vector2(184f, 82f));
                     ConfigureCompactToggleLabel(muteText, 168f);
                 }
 
                 if (musicButton == null)
                 {
-                    musicButton = GeometryMazeUIKit.CreateButton(pauseWindow, "MusicBtn", "MUSIC: ON", new Vector2(-98f, 138f), new Vector2(184f, 82f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 20f, font, out musicText);
+                    musicButton = GeometryMazeUIKit.CreateButton(pauseWindow, "MusicBtn", "MUSIC: ON", new Vector2(-98f, 192f), new Vector2(184f, 82f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 20f, font, out musicText);
                     ConfigureCompactToggleLabel(musicText, 168f);
                 }
                 else
                 {
-                    GeometryMazeUIKit.SetAnchorPos(musicButton.transform, new Vector2(-98f, 138f), new Vector2(184f, 82f));
+                    GeometryMazeUIKit.SetAnchorPos(musicButton.transform, new Vector2(-98f, 192f), new Vector2(184f, 82f));
                     ConfigureCompactToggleLabel(musicText, 168f);
                 }
 
                 if (hapticsButton == null)
                 {
-                    hapticsButton = GeometryMazeUIKit.CreateButton(pauseWindow, "HapticsBtn", "HAPTICS: ON", new Vector2(98f, 138f), new Vector2(184f, 82f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 20f, font, out hapticsText);
+                    hapticsButton = GeometryMazeUIKit.CreateButton(pauseWindow, "HapticsBtn", "HAPTICS: STRONG", new Vector2(98f, 192f), new Vector2(184f, 82f), pillSprite, GeometryMazeUIKit.EmeraldPlay, Color.white, 20f, font, out hapticsText);
                     ConfigureCompactToggleLabel(hapticsText, 168f);
                 }
                 else
                 {
-                    GeometryMazeUIKit.SetAnchorPos(hapticsButton.transform, new Vector2(98f, 138f), new Vector2(184f, 82f));
+                    GeometryMazeUIKit.SetAnchorPos(hapticsButton.transform, new Vector2(98f, 192f), new Vector2(184f, 82f));
                     ConfigureCompactToggleLabel(hapticsText, 168f);
                 }
 
                 if (calibrateButton != null)
                 {
-                    GeometryMazeUIKit.SetAnchorPos(calibrateButton.transform, new Vector2(294f, 138f), new Vector2(184f, 82f));
+                    GeometryMazeUIKit.SetAnchorPos(calibrateButton.transform, new Vector2(294f, 192f), new Vector2(184f, 82f));
                     TMP_Text cLbl = calibrateButton.GetComponentInChildren<TMP_Text>(true);
                     ConfigureCompactToggleLabel(cLbl, 168f);
                 }
 
-                if (howToPlayButton == null)
+                if (camTiltButton == null)
                 {
-                    howToPlayButton = GeometryMazeUIKit.CreateButton(pauseWindow, "HowToPlayBtn", "HOW TO PLAY  •  FIELD MANUAL", new Vector2(0f, 36f), new Vector2(580f, 80f), pillSprite, new Color(0.24f, 0.42f, 0.84f, 1f), Color.white, 26f, font, out _);
+                    camTiltButton = GeometryMazeUIKit.CreateButton(pauseWindow, "CamTiltBtn", "CAM: FULL 3D", new Vector2(-190f, 86f), new Vector2(364f, 78f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 22f, font, out camTiltLabel);
+                    ConfigureCompactToggleLabel(camTiltLabel, 340f);
                 }
                 else
                 {
-                    GeometryMazeUIKit.SetAnchorPos(howToPlayButton.transform, new Vector2(0f, 36f), new Vector2(580f, 80f));
+                    GeometryMazeUIKit.SetAnchorPos(camTiltButton.transform, new Vector2(-190f, 86f), new Vector2(364f, 78f));
+                    ConfigureCompactToggleLabel(camTiltLabel, 340f);
+                }
+
+                if (handSwapButton == null)
+                {
+                    handSwapButton = GeometryMazeUIKit.CreateButton(pauseWindow, "HandSwapBtn", "HANDS: RIGHT", new Vector2(190f, 86f), new Vector2(364f, 78f), pillSprite, new Color(0.46f, 0.34f, 0.78f, 1f), Color.white, 22f, font, out handSwapLabel);
+                    ConfigureCompactToggleLabel(handSwapLabel, 340f);
+                }
+                else
+                {
+                    GeometryMazeUIKit.SetAnchorPos(handSwapButton.transform, new Vector2(190f, 86f), new Vector2(364f, 78f));
+                    ConfigureCompactToggleLabel(handSwapLabel, 340f);
+                }
+
+                if (howToPlayButton == null)
+                {
+                    howToPlayButton = GeometryMazeUIKit.CreateButton(pauseWindow, "HowToPlayBtn", "HOW TO PLAY  •  FIELD MANUAL", new Vector2(0f, -18f), new Vector2(580f, 78f), pillSprite, new Color(0.24f, 0.42f, 0.84f, 1f), Color.white, 25f, font, out _);
+                }
+                else
+                {
+                    GeometryMazeUIKit.SetAnchorPos(howToPlayButton.transform, new Vector2(0f, -18f), new Vector2(580f, 78f));
                     TMP_Text hLbl = howToPlayButton.GetComponentInChildren<TMP_Text>(true);
-                    if (hLbl != null) { hLbl.fontSize = 26f; hLbl.rectTransform.sizeDelta = new Vector2(550f, 68f); }
+                    if (hLbl != null) { hLbl.fontSize = 25f; hLbl.rectTransform.sizeDelta = new Vector2(550f, 64f); }
                 }
 
                 if (resumeButton != null)
                 {
-                    GeometryMazeUIKit.SetAnchorPos(resumeButton.transform, new Vector2(0f, -68f), new Vector2(580f, 88f));
+                    GeometryMazeUIKit.SetAnchorPos(resumeButton.transform, new Vector2(0f, -116f), new Vector2(580f, 84f));
                     if (resumeLabel != null) resumeLabel.fontSize = 31f;
                 }
                 if (restartButton != null)
                 {
-                    GeometryMazeUIKit.SetAnchorPos(restartButton.transform, new Vector2(0f, -172f), new Vector2(580f, 86f));
+                    GeometryMazeUIKit.SetAnchorPos(restartButton.transform, new Vector2(0f, -214f), new Vector2(580f, 82f));
                     TMP_Text rLbl = restartButton.GetComponentInChildren<TMP_Text>(true);
                     if (rLbl != null) rLbl.fontSize = 29f;
                 }
                 if (switchGameButton != null)
                 {
-                    GeometryMazeUIKit.SetAnchorPos(switchGameButton.transform, new Vector2(0f, -276f), new Vector2(580f, 86f));
+                    GeometryMazeUIKit.SetAnchorPos(switchGameButton.transform, new Vector2(0f, -312f), new Vector2(580f, 82f));
                     TMP_Text swLbl = switchGameButton.GetComponentInChildren<TMP_Text>(true);
                     if (swLbl != null) swLbl.fontSize = 29f;
                 }
                 if (homeButton != null)
                 {
-                    GeometryMazeUIKit.SetAnchorPos(homeButton.transform, new Vector2(0f, -380f), new Vector2(580f, 88f));
+                    GeometryMazeUIKit.SetAnchorPos(homeButton.transform, new Vector2(0f, -412f), new Vector2(580f, 84f));
                     if (homeLabel != null)
                     {
                         homeLabel.text = "LEVELS MAP";
@@ -224,6 +258,8 @@ namespace GeometryBoxMaze
             BindButton(muteButton, onToggleMute);
             BindButton(musicButton, onToggleMusic);
             BindButton(hapticsButton, onToggleHaptics);
+            BindButton(camTiltButton, onCycleCameraMotion);
+            BindButton(handSwapButton, onToggleHandSwap);
             BindButton(calibrateButton, onCalibrate);
             BindButton(howToPlayButton, onOpenHowToPlay);
             BindButton(resumeButton, onResume);
@@ -241,6 +277,8 @@ namespace GeometryBoxMaze
             }
 
             UpdateHapticsLabel();
+            UpdateCameraMotionLabel();
+            UpdateHandSwapLabel();
             UpdateMuteLabel();
             UpdateMusicLabel();
             UpdateAutoCenterLabel();
@@ -256,16 +294,16 @@ namespace GeometryBoxMaze
 
             if (openedFromMap)
             {
-                if (muteButton != null) GeometryMazeUIKit.SetAnchorPos(muteButton.transform, new Vector2(-246f, 138f), new Vector2(232f, 82f));
-                if (musicButton != null) GeometryMazeUIKit.SetAnchorPos(musicButton.transform, new Vector2(0f, 138f), new Vector2(232f, 82f));
-                if (hapticsButton != null) GeometryMazeUIKit.SetAnchorPos(hapticsButton.transform, new Vector2(246f, 138f), new Vector2(232f, 82f));
+                if (muteButton != null) GeometryMazeUIKit.SetAnchorPos(muteButton.transform, new Vector2(-246f, 192f), new Vector2(232f, 82f));
+                if (musicButton != null) GeometryMazeUIKit.SetAnchorPos(musicButton.transform, new Vector2(0f, 192f), new Vector2(232f, 82f));
+                if (hapticsButton != null) GeometryMazeUIKit.SetAnchorPos(hapticsButton.transform, new Vector2(246f, 192f), new Vector2(232f, 82f));
             }
             else
             {
-                if (muteButton != null) GeometryMazeUIKit.SetAnchorPos(muteButton.transform, new Vector2(-294f, 138f), new Vector2(184f, 82f));
-                if (musicButton != null) GeometryMazeUIKit.SetAnchorPos(musicButton.transform, new Vector2(-98f, 138f), new Vector2(184f, 82f));
-                if (hapticsButton != null) GeometryMazeUIKit.SetAnchorPos(hapticsButton.transform, new Vector2(98f, 138f), new Vector2(184f, 82f));
-                if (calibrateButton != null) GeometryMazeUIKit.SetAnchorPos(calibrateButton.transform, new Vector2(294f, 138f), new Vector2(184f, 82f));
+                if (muteButton != null) GeometryMazeUIKit.SetAnchorPos(muteButton.transform, new Vector2(-294f, 192f), new Vector2(184f, 82f));
+                if (musicButton != null) GeometryMazeUIKit.SetAnchorPos(musicButton.transform, new Vector2(-98f, 192f), new Vector2(184f, 82f));
+                if (hapticsButton != null) GeometryMazeUIKit.SetAnchorPos(hapticsButton.transform, new Vector2(98f, 192f), new Vector2(184f, 82f));
+                if (calibrateButton != null) GeometryMazeUIKit.SetAnchorPos(calibrateButton.transform, new Vector2(294f, 192f), new Vector2(184f, 82f));
             }
 
             SyncSensitivityWidgets();
@@ -273,6 +311,8 @@ namespace GeometryBoxMaze
             UpdateMuteLabel();
             UpdateMusicLabel();
             UpdateHapticsLabel();
+            UpdateCameraMotionLabel();
+            UpdateHandSwapLabel();
             GeometryMazeUIKit.PopOpenCard(pauseWindow);
         }
 
@@ -347,11 +387,41 @@ namespace GeometryBoxMaze
         {
             if (hapticsText != null)
             {
-                bool on = GeometryMazeHaptics.IsEnabled;
-                hapticsText.text = on ? "HAPTICS: ON" : "HAPTICS: OFF";
+                HapticStrengthMode mode = GeometryMazeHaptics.Strength;
+                hapticsText.text = $"HAPTICS: {GeometryMazeHaptics.GetStrengthLabel()}";
                 if (hapticsButton != null && hapticsButton.targetGraphic is Image bg)
                 {
-                    bg.color = on ? GeometryMazeUIKit.EmeraldPlay : new Color(0.56f, 0.62f, 0.70f, 1f);
+                    bg.color = mode == HapticStrengthMode.Strong
+                        ? GeometryMazeUIKit.EmeraldPlay
+                        : (mode == HapticStrengthMode.Light ? GeometryMazeUIKit.SkyAccent : new Color(0.56f, 0.62f, 0.70f, 1f));
+                }
+            }
+        }
+
+        public void UpdateCameraMotionLabel()
+        {
+            if (camTiltLabel != null)
+            {
+                CameraMotionMode mode = GeometryMazeCosmetics.CameraMotion;
+                camTiltLabel.text = $"CAM TILT: {GeometryMazeCosmetics.GetCameraMotionLabel(mode)}";
+                if (camTiltButton != null && camTiltButton.targetGraphic is Image bg)
+                {
+                    bg.color = mode == CameraMotionMode.Full
+                        ? GeometryMazeUIKit.SkyAccent
+                        : (mode == CameraMotionMode.Gentle ? new Color(0.14f, 0.64f, 0.56f, 1f) : new Color(0.56f, 0.62f, 0.70f, 1f));
+                }
+            }
+        }
+
+        public void UpdateHandSwapLabel()
+        {
+            if (handSwapLabel != null)
+            {
+                bool left = GeometryMazeCosmetics.LeftHandedHud;
+                handSwapLabel.text = left ? "HANDS: LEFT-SWAP" : "HANDS: RIGHT-DEF";
+                if (handSwapButton != null && handSwapButton.targetGraphic is Image bg)
+                {
+                    bg.color = left ? GeometryMazeUIKit.AmberSwitch : new Color(0.42f, 0.34f, 0.76f, 1f);
                 }
             }
         }
@@ -360,7 +430,7 @@ namespace GeometryBoxMaze
         {
             if (pauseWindow != null && gameObject.activeSelf)
             {
-                GeometryMazeUIKit.FitCardToViewport(pauseWindow, new Vector2(900f, 1140f));
+                GeometryMazeUIKit.FitCardToViewport(pauseWindow, new Vector2(900f, 1220f));
             }
         }
 

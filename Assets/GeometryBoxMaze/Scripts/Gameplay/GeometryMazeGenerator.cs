@@ -503,18 +503,73 @@ namespace GeometryBoxMaze
                 }
             }
 
-            // 18. Optional Rubber-Band Slingshot across an open junction cell
+            // 18. Optional Slingshot: either 45° Corner Bank-Shot OR Forward Pit-Jump Catapult in open 3-cell lane
             if (cfg.includeSlingshot)
             {
+                bool placedSlingshot = false;
+
+                // Prefer outer wall of an L-turn so a 45° angled band redirects cleanly into the perpendicular corridor
                 foreach (var kv in distMap)
                 {
-                    if (reservedCells.Contains(kv.Key) || kv.Value < 2) continue;
-                    Vector2 c = CellCenter(kv.Key, cols, rows, traySize);
-                    float half = Mathf.Min(cellW, cellH) * 0.36f;
-                    reservedCells.Add(kv.Key);
-                    asset.slingshots.Add(new MazeSlingshotDefinition(c + new Vector2(-half, 0f), c + new Vector2(half, 0f), 11.2f));
+                    Vector2Int cell = kv.Key;
+                    if (reservedCells.Contains(cell) || kv.Value < 2) continue;
+
+                    bool up = IsPassageOpen(cell, cell + Vector2Int.up, cols, rows, vWalls, hWalls);
+                    bool right = IsPassageOpen(cell, cell + Vector2Int.right, cols, rows, vWalls, hWalls);
+                    bool down = IsPassageOpen(cell, cell + Vector2Int.down, cols, rows, vWalls, hWalls);
+                    bool left = IsPassageOpen(cell, cell + Vector2Int.left, cols, rows, vWalls, hWalls);
+
+                    int deg = (up ? 1 : 0) + (right ? 1 : 0) + (down ? 1 : 0) + (left ? 1 : 0);
+                    if (deg != 2 || (up && down) || (left && right)) continue;
+
+                    Vector2 exitBisect = new Vector2((right ? 1f : (left ? -1f : 0f)), (up ? 1f : (down ? -1f : 0f))).normalized;
+                    Vector2 chordTangent = new Vector2(-exitBisect.y, exitBisect.x);
+                    Vector2 c = CellCenter(cell, cols, rows, traySize);
+                    float cornerPush = Mathf.Min(cellW, cellH) * 0.22f;
+                    float bandHalf = Mathf.Min(cellW, cellH) * 0.27f;
+                    Vector2 bandMid = c - exitBisect * cornerPush;
+
+                    reservedCells.Add(cell);
+                    asset.slingshots.Add(new MazeSlingshotDefinition(
+                        bandMid - chordTangent * bandHalf,
+                        bandMid + chordTangent * bandHalf,
+                        10.6f,
+                        isPitJumpCatapult: false));
+                    placedSlingshot = true;
                     break;
                 }
+
+                // Fallback: place a unidirectional Pit-Jump Catapult across the middle of an open 3-cell straight corridor
+                if (!placedSlingshot)
+                {
+                    foreach (var kv in distMap)
+                    {
+                        Vector2Int cell = kv.Key;
+                        if (reservedCells.Contains(cell) || kv.Value < 2) continue;
+
+                        bool horizCorridor = IsPassageOpen(cell, cell + Vector2Int.left, cols, rows, vWalls, hWalls)
+                                             && IsPassageOpen(cell, cell + Vector2Int.right, cols, rows, vWalls, hWalls);
+                        bool vertCorridor = IsPassageOpen(cell, cell + Vector2Int.up, cols, rows, vWalls, hWalls)
+                                            && IsPassageOpen(cell, cell + Vector2Int.down, cols, rows, vWalls, hWalls);
+                        if (!horizCorridor && !vertCorridor) continue;
+
+                        Vector2 c = CellCenter(cell, cols, rows, traySize);
+                        float half = Mathf.Min(cellW, cellH) * 0.34f;
+                        Vector2 spanAxis = horizCorridor ? Vector2.up : Vector2.right;
+                        reservedCells.Add(cell);
+                        asset.slingshots.Add(new MazeSlingshotDefinition(
+                            c - spanAxis * half,
+                            c + spanAxis * half,
+                            11.5f,
+                            isPitJumpCatapult: true));
+                        break;
+                    }
+                }
+            }
+
+            if (cfg.levelNumber > 0 && cfg.levelNumber % 5 == 0)
+            {
+                ApplySignatureBossLayout(cfg.levelNumber, asset);
             }
         }
 
@@ -771,6 +826,384 @@ namespace GeometryBoxMaze
                         runStart = -1;
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// Validates that every start position on a level has an unobstructed route to its goal
+        /// (accounting for Switch Gates and Portals). Used by Editor tools & setup pipelines.
+        /// </summary>
+        public static bool VerifyLevelSolvable(GeometryMazeLevelData level)
+        {
+            if (level == null) return false;
+            List<List<Vector2>> segs = new List<List<Vector2>>();
+            if (!GeometryMazePathSolver.TryComputeGuideSegments(level, level.startPosition, level.goalPosition, null, segs, out _, out _))
+            {
+                return false;
+            }
+            if (level.hasSecondBall)
+            {
+                segs.Clear();
+                if (!GeometryMazePathSolver.TryComputeGuideSegments(level, level.secondStartPosition, level.secondGoalPosition, null, segs, out _, out _))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Builds the complete 50-level curated Campaign progression across 5 visually distinct Chapters:
+        /// Ch. I (1-10 Classic Basics), Ch. II (11-20 Woodshop & Compass), Ch. III (21-30 Blueprint Drafting),
+        /// Ch. IV (31-40 Optics & Catapult Lab), Ch. V (41-50 Sovereign Masterwork).
+        /// </summary>
+        public static List<GenerationConfig> Build50CampaignConfigs()
+        {
+            List<GenerationConfig> list = new List<GenerationConfig>(50);
+
+            string[] names =
+            {
+                // Ch. I (1-10): Classroom Basics
+                "Classic Box I", "Speed Ruler", "Switch & Glue", "Eraser Bounce", "Boss: Diamond Funnel",
+                "Magnet Alley", "Switch Vault", "Compass Dodge", "Spinner Arena", "Boss: Twin Ruler Trial",
+                // Ch. II (11-20): Compass & Woodshop
+                "Maple Glide", "Timber Switch", "Oak Gauntlet", "Set-Square Turn", "Boss: Pendulum Pinball",
+                "Woodshop Twins", "Protractor Drift", "Twin Magnet Box", "Valves & Glue", "Boss: Compass Vault",
+                // Ch. III (21-30): Architect Blueprint
+                "Drafting Grid", "Blueprint Boost", "Cyan Corridor", "Angle Corridor", "Boss: Chalk Fortress",
+                "Ink Portal I", "Chalk Shortcuts", "Drafting Switch", "Compass Blueprint", "Boss: Mirror Blueprint",
+                // Ch. IV (31-40): Prism Optics & Catapult Lab
+                "Prism Entry", "Catapult Step", "Rotating Glass", "Bank-Shot Lane", "Boss: Catapult Arena",
+                "Optic Twins", "Chalk & Valve", "Prism Maze Blitz", "Gravity Relay", "Boss: Quantum Relay",
+                // Ch. V (41-50): Sovereign Masterwork
+                "Obsidian Gate", "Brass Pendulum", "Sovereign Switch", "Chalk Diagonal", "Boss: Mirror Sanctuary",
+                "Catapult Duo", "Royal Compass", "Twin Relay Blitz", "Master Gauntlet", "Boss: Sovereign Vault"
+            };
+
+            for (int lvl = 1; lvl <= 50; lvl++)
+            {
+                int ch = (lvl - 1) / 10;       // 0..4
+                int local = (lvl - 1) % 10;    // 0..9
+                bool isBoss = (lvl % 5 == 0);
+
+                ResolveChapterPalette(ch, local, out Color trayCol, out Color frameCol, out Color wallCol);
+
+                int cols = lvl <= 2 ? 5 : (lvl <= 6 ? 6 : 7);
+                int rows = lvl <= 2 ? 7 : (lvl <= 6 ? 9 : (lvl <= 18 ? 10 : 11));
+                if (isBoss)
+                {
+                    cols = 7;
+                    rows = ch == 0 ? 10 : 11;
+                }
+
+                bool hasTwin = lvl == 16 || lvl == 18 || lvl == 30 || lvl == 36 || lvl == 45 || lvl == 48 || lvl == 50;
+                bool colorMatch = lvl == 36 || lvl == 45 || lvl == 48 || lvl == 50;
+                bool timed = lvl == 10 || lvl == 28 || lvl == 38 || lvl == 48 || lvl == 50;
+
+                float t3 = 18f + ch * 4f + local * 1.4f + (hasTwin ? 8f : 0f);
+                float t2 = t3 * 1.72f;
+                float limit = timed ? Mathf.Round(t2 + 16f) : 0f;
+
+                string diff = isBoss
+                    ? "BOSS TRAY"
+                    : (ch == 0 ? "EASY" : (ch == 1 ? "MEDIUM" : (ch == 2 ? "HARD" : (ch == 3 ? "EXPERT" : "MASTER"))));
+
+                string mode = colorMatch ? $"{cols}x{rows} MATCH"
+                    : (hasTwin ? $"{cols}x{rows} 2-BALL"
+                    : (timed ? $"{cols}x{rows} TRIAL" : $"{cols}x{rows} MAZE"));
+
+                int holes = Mathf.Clamp(1 + ch + (local >= 5 ? 1 : 0), 1, 5);
+                int pins = ch == 0 ? 3 : (ch <= 2 ? 4 : 5);
+
+                list.Add(new GenerationConfig
+                {
+                    levelNumber = lvl,
+                    levelName = names[lvl - 1],
+                    difficultyLabel = diff,
+                    modeLabel = mode,
+                    cols = cols,
+                    rows = rows,
+                    seed = 1009 + lvl * 317 + ch * 71,
+                    holeCount = holes,
+                    pinCount = pins,
+                    includeEraserBumper = lvl >= 2 && (isBoss || local % 2 == 1),
+                    includeSwitchGate = (lvl == 3 || lvl == 7 || lvl == 10 || lvl == 12 || lvl == 20 || lvl == 28 || lvl == 40 || lvl == 43) && !hasTwin,
+                    includeMovingSlider = lvl == 5 || lvl == 10 || lvl == 13 || lvl == 23 || lvl == 31 || lvl == 41 || lvl == 49,
+                    includeSpinner = lvl == 9 || lvl == 15 || lvl == 22 || lvl == 33 || lvl == 44 || lvl == 49,
+                    includeMagnet = lvl >= 6 && (local == 5 || local == 7 || lvl == 18 || lvl == 29 || lvl == 42),
+                    includePendulum = lvl >= 8 && (local == 7 || lvl == 11 || lvl == 15 || lvl == 20 || lvl == 29 || lvl == 42 || lvl == 47 || lvl == 50),
+                    includeSpeedStrip = lvl >= 2 && (local % 2 == 0 || isBoss),
+                    includeStickyStrip = lvl >= 3 && (local == 2 || local == 8 || lvl == 19 || lvl == 39 || lvl == 45),
+                    includeSecondBall = hasTwin,
+                    requireColorMatchedGoals = colorMatch,
+                    includePortalPair = lvl >= 26 && (lvl == 26 || lvl == 36 || lvl == 39 || lvl == 40 || lvl == 46 || lvl == 50),
+                    includeBreakableWall = lvl >= 25 && (lvl == 25 || lvl == 27 || lvl == 37 || lvl == 40 || lvl == 44 || lvl == 49),
+                    includeRotatingBridge = lvl >= 17 && (lvl == 17 || lvl == 20 || lvl == 33 || lvl == 39 || lvl == 47),
+                    includeOneWayGate = lvl >= 19 && (lvl == 19 || lvl == 37 || lvl == 40 || lvl == 48),
+                    includeSlingshot = lvl >= 14 && (lvl == 15 || lvl == 19 || lvl == 32 || lvl == 34 || lvl == 35 || lvl == 46 || lvl == 50),
+                    threeStarTime = Mathf.Round(t3),
+                    twoStarTime = Mathf.Round(t2),
+                    timeTrialLimit = limit,
+                    trayColor = trayCol,
+                    outerFrameColor = frameCol,
+                    wallColor = wallCol
+                });
+            }
+
+            return list;
+        }
+
+        private static void ResolveChapterPalette(int ch, int local, out Color trayCol, out Color frameCol, out Color wallCol)
+        {
+            switch (ch)
+            {
+                case 0: // Ch. I: Classic Camlin Steel Sky & Crisp Ivory
+                    trayCol = local % 2 == 0 ? new Color(0.82f, 0.92f, 0.98f, 1f) : new Color(0.86f, 0.95f, 0.92f, 1f);
+                    frameCol = new Color(0.16f, 0.45f, 0.78f, 1f);
+                    wallCol = new Color(0.96f, 0.98f, 1.0f, 1f);
+                    break;
+                case 1: // Ch. II: Warm Classroom Woodshop & Amber Brass
+                    trayCol = local % 2 == 0 ? new Color(0.96f, 0.91f, 0.80f, 1f) : new Color(0.94f, 0.88f, 0.74f, 1f);
+                    frameCol = new Color(0.58f, 0.34f, 0.14f, 1f);
+                    wallCol = new Color(0.99f, 0.96f, 0.90f, 1f);
+                    break;
+                case 2: // Ch. III: Architect Technical Blueprint Slate
+                    trayCol = local % 2 == 0 ? new Color(0.16f, 0.25f, 0.40f, 1f) : new Color(0.14f, 0.22f, 0.36f, 1f);
+                    frameCol = new Color(0.14f, 0.56f, 0.86f, 1f);
+                    wallCol = new Color(0.76f, 0.94f, 1.0f, 1f);
+                    break;
+                case 3: // Ch. IV: Optical Prism Mint / Acrylic Lab
+                    trayCol = local % 2 == 0 ? new Color(0.82f, 0.96f, 0.92f, 1f) : new Color(0.90f, 0.88f, 0.98f, 1f);
+                    frameCol = new Color(0.10f, 0.54f, 0.50f, 1f);
+                    wallCol = new Color(0.96f, 1.0f, 0.99f, 1f);
+                    break;
+                default: // Ch. V: Grand Sovereign Obsidian & Brass
+                    trayCol = local % 2 == 0 ? new Color(0.16f, 0.17f, 0.23f, 1f) : new Color(0.20f, 0.15f, 0.22f, 1f);
+                    frameCol = new Color(0.84f, 0.64f, 0.20f, 1f);
+                    wallCol = new Color(0.96f, 0.88f, 0.62f, 1f);
+                    break;
+            }
+        }
+
+        private static void ClearAllMechanics(GeometryMazeLevelData a)
+        {
+            a.walls.Clear();
+            a.holes.Clear();
+            a.obstacles.Clear();
+            a.bonusPins.Clear();
+            a.eraserBumpers.Clear();
+            a.switchGates.Clear();
+            a.magnets.Clear();
+            a.pendulums.Clear();
+            a.surfaceZones.Clear();
+            a.portalPairs.Clear();
+            a.breakableWalls.Clear();
+            a.rotatingBridges.Clear();
+            a.oneWayGates.Clear();
+            a.slingshots.Clear();
+            a.hasSecondBall = false;
+            a.requireColorMatchedGoals = false;
+        }
+
+        private static void ApplySignatureBossLayout(int lvl, GeometryMazeLevelData a)
+        {
+            if (a == null) return;
+            const float T = 0.20f;
+            a.trayInnerSize = new Vector2(7.6f, 11.6f);
+            a.ballRadius = 0.22f;
+
+            switch (lvl)
+            {
+                case 5: // Ch.I Boss: 45-degree Diamond Funnel
+                    ClearAllMechanics(a);
+                    a.startPosition = new Vector2(-2.5f, -4.6f);
+                    a.goalPosition = new Vector2(0.0f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-1.4f, -3.2f), new Vector2(3.6f, T), 0f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.1f, -1.6f), new Vector2(2.4f, T), -35f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.1f, -1.6f), new Vector2(2.4f, T), 35f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-1.85f, 2.25f), new Vector2(2.6f, T), -45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.85f, 2.25f), new Vector2(2.6f, T), 45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(0f, 0.1f), new Vector2(1.05f, 1.05f), 45f));
+                    a.eraserBumpers.Add(new MazeBumperDefinition(new Vector2(-2.75f, 0.3f), new Vector2(1.1f, 0.28f), 38f, 8.8f));
+                    a.eraserBumpers.Add(new MazeBumperDefinition(new Vector2(2.75f, 0.3f), new Vector2(1.1f, 0.28f), -38f, 8.8f));
+                    a.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.SpeedScale, new Vector2(0f, 2.5f), new Vector2(1.5f, 0.65f), 90f, 30f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-3.0f, 4.1f), 0.27f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(3.0f, 4.1f), 0.27f));
+                    a.bonusPins.AddRange(new[] { new Vector2(2.5f, -4.4f), new Vector2(-2.2f, 1.4f), new Vector2(2.2f, 1.4f) });
+                    break;
+
+                case 10: // Ch.I Finale Boss: Twin Ruler Diagonal Switch Trial
+                    ClearAllMechanics(a);
+                    a.timeTrialLimit = 72f;
+                    a.startPosition = new Vector2(-2.7f, -4.7f);
+                    a.goalPosition = new Vector2(2.7f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-0.9f, -2.7f), new Vector2(4.4f, T), 20f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(0.9f, -0.1f), new Vector2(4.4f, T), -20f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-0.9f, 2.4f), new Vector2(4.2f, T), 20f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.4f, 4.8f), new Vector2(T, 2.0f), 0f));
+                    a.switchGates.Add(new MazeSwitchGateDefinition(new Vector2(-2.7f, 4.1f), new Vector2(2.6f, 3.85f), new Vector2(2.3f, T), 0f));
+                    a.obstacles.Add(MazeObstacleDefinition.CreateSlider(new Vector2(-1.6f, 1.2f), new Vector2(1.6f, 1.2f), new Vector2(0.85f, T * 1.1f), 1.6f));
+                    a.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.SpeedScale, new Vector2(0f, -1.4f), new Vector2(1.8f, 0.6f), 160f, 30f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(2.9f, -4.4f), 0.27f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-3.0f, 0.8f), 0.27f));
+                    a.bonusPins.AddRange(new[] { new Vector2(2.7f, -2.8f), new Vector2(-2.6f, 2.0f), new Vector2(0f, 4.6f) });
+                    break;
+
+                case 15: // Ch.II Boss: Open Pendulum Pinball Arena with 45° Bank-Shot Slingshots
+                    ClearAllMechanics(a);
+                    a.startPosition = new Vector2(0f, -4.7f);
+                    a.goalPosition = new Vector2(0f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.65f, -4.55f), new Vector2(2.3f, T), -45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.65f, -4.55f), new Vector2(2.3f, T), 45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.65f, 4.55f), new Vector2(2.3f, T), 45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.65f, 4.55f), new Vector2(2.3f, T), -45f));
+                    a.slingshots.Add(new MazeSlingshotDefinition(new Vector2(-2.7f, -3.5f), new Vector2(-1.7f, -4.5f), 10.6f, isPitJumpCatapult: false));
+                    a.slingshots.Add(new MazeSlingshotDefinition(new Vector2(1.7f, -4.5f), new Vector2(2.7f, -3.5f), 10.6f, isPitJumpCatapult: false));
+                    a.slingshots.Add(new MazeSlingshotDefinition(new Vector2(-2.7f, 3.5f), new Vector2(-1.7f, 4.5f), 10.6f, isPitJumpCatapult: false));
+                    a.slingshots.Add(new MazeSlingshotDefinition(new Vector2(1.7f, 4.5f), new Vector2(2.7f, 3.5f), 10.6f, isPitJumpCatapult: false));
+                    a.pendulums.Add(new MazePendulumDefinition(new Vector2(0f, 2.5f), 1.65f, 48f, 2.3f));
+                    a.obstacles.Add(MazeObstacleDefinition.CreateSpinner(new Vector2(0f, -1.6f), new Vector2(1.85f, T * 1.15f), 68f));
+                    a.eraserBumpers.Add(new MazeBumperDefinition(new Vector2(-1.8f, 0.2f), new Vector2(1.0f, 0.26f), 45f, 9f));
+                    a.eraserBumpers.Add(new MazeBumperDefinition(new Vector2(1.8f, 0.2f), new Vector2(1.0f, 0.26f), -45f, 9f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-3.0f, 0f), 0.27f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(3.0f, 0f), 0.27f));
+                    a.bonusPins.AddRange(new[] { new Vector2(-2.2f, -2.0f), new Vector2(2.2f, -2.0f), new Vector2(-2.2f, 2.2f), new Vector2(2.2f, 2.2f) });
+                    break;
+
+                case 20: // Ch.II Finale Boss: Clockwork Compass Vault
+                    ClearAllMechanics(a);
+                    a.startPosition = new Vector2(-2.7f, -4.7f);
+                    a.goalPosition = new Vector2(2.7f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.55f, -0.4f), new Vector2(2.5f, T), 0f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.55f, -0.4f), new Vector2(2.5f, T), 0f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-1.3f, -2.8f), new Vector2(3.2f, T), 24f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.4f, 4.8f), new Vector2(T, 2.0f), 0f));
+                    a.rotatingBridges.Add(new MazeRotatingBridgeDefinition(new Vector2(0f, -0.4f), new Vector2(2.3f, T * 1.1f), 90f, 2.4f, 0f));
+                    a.switchGates.Add(new MazeSwitchGateDefinition(new Vector2(-2.7f, 3.8f), new Vector2(2.6f, 3.85f), new Vector2(2.3f, T), 0f));
+                    a.pendulums.Add(new MazePendulumDefinition(new Vector2(0f, 3.2f), 1.55f, 44f, 2.4f));
+                    a.magnets.Add(new MazeMagnetDefinition(new Vector2(2.2f, -2.2f), 1.9f, 14.5f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(2.9f, -4.5f), 0.27f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-2.9f, 1.4f), 0.27f));
+                    a.bonusPins.AddRange(new[] { new Vector2(2.7f, -2.7f), new Vector2(-2.4f, -1.8f), new Vector2(0f, 1.4f), new Vector2(2.5f, 1.4f) });
+                    break;
+
+                case 25: // Ch.III Boss: Diagonal Chalk Funnel Fortress
+                    ClearAllMechanics(a);
+                    a.startPosition = new Vector2(0f, -4.7f);
+                    a.goalPosition = new Vector2(0f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-1.75f, -1.85f), new Vector2(2.6f, T), -40f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.75f, -1.85f), new Vector2(2.6f, T), 40f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-1.75f, 1.95f), new Vector2(2.6f, T), 40f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.75f, 1.95f), new Vector2(2.6f, T), -40f));
+                    a.breakableWalls.Add(new MazeBreakableWallDefinition(new Vector2(0f, -0.95f), new Vector2(1.7f, T * 1.25f), 0f, 4.2f));
+                    a.breakableWalls.Add(new MazeBreakableWallDefinition(new Vector2(0f, 1.10f), new Vector2(1.7f, T * 1.25f), 0f, 4.2f));
+                    a.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.SpeedScale, new Vector2(0f, -2.5f), new Vector2(1.6f, 0.7f), 90f, 34f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-2.9f, 0f), 0.27f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(2.9f, 0f), 0.27f));
+                    a.bonusPins.AddRange(new[] { new Vector2(0f, 0.1f), new Vector2(-2.8f, -3.4f), new Vector2(2.8f, -3.4f), new Vector2(-2.6f, 3.6f) });
+                    break;
+
+                case 30: // Ch.III Finale Boss: Twin-Ball Mirror Blueprint
+                    ClearAllMechanics(a);
+                    a.hasSecondBall = true;
+                    a.requireColorMatchedGoals = false;
+                    a.startPosition = new Vector2(-2.4f, -4.7f);
+                    a.goalPosition = new Vector2(-2.4f, 4.7f);
+                    a.secondStartPosition = new Vector2(2.4f, -4.7f);
+                    a.secondGoalPosition = new Vector2(2.4f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(0f, 0f), new Vector2(T * 1.15f, 8.6f), 0f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.45f, -2.3f), new Vector2(2.4f, T), -28f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-1.25f, 0.1f), new Vector2(2.4f, T), 28f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.45f, 2.5f), new Vector2(2.4f, T), -28f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.45f, -2.3f), new Vector2(2.4f, T), 28f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.25f, 0.1f), new Vector2(2.4f, T), -28f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.45f, 2.5f), new Vector2(2.4f, T), 28f));
+                    a.eraserBumpers.Add(new MazeBumperDefinition(new Vector2(-3.0f, 0f), new Vector2(0.85f, 0.26f), 45f, 8.2f));
+                    a.eraserBumpers.Add(new MazeBumperDefinition(new Vector2(3.0f, 0f), new Vector2(0.85f, 0.26f), -45f, 8.2f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-0.95f, -3.5f), 0.25f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(0.95f, -3.5f), 0.25f));
+                    a.bonusPins.AddRange(new[] { new Vector2(-2.5f, -0.9f), new Vector2(2.5f, -0.9f), new Vector2(-1.2f, 3.6f), new Vector2(1.2f, 3.6f) });
+                    break;
+
+                case 35: // Ch.IV Boss: Slingshot Pit-Jump Catapult Reactor
+                    ClearAllMechanics(a);
+                    a.startPosition = new Vector2(-2.4f, -4.7f);
+                    a.goalPosition = new Vector2(2.5f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-1.05f, -0.4f), new Vector2(T, 7.6f), 0f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.65f, 4.45f), new Vector2(2.3f, T), 45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.3f, -1.8f), new Vector2(3.4f, T), -22f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.5f, 1.4f), new Vector2(3.2f, T), 22f));
+                    a.slingshots.Add(new MazeSlingshotDefinition(new Vector2(-3.1f, -1.7f), new Vector2(-1.7f, -1.7f), 12.6f, isPitJumpCatapult: true));
+                    a.slingshots.Add(new MazeSlingshotDefinition(new Vector2(-2.7f, 3.4f), new Vector2(-1.7f, 4.4f), 10.8f, isPitJumpCatapult: false));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-2.4f, 0.3f), 0.28f)); // Pit jumped cleanly by Catapult!
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(2.9f, -4.2f), 0.27f));
+                    a.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.SpeedScale, new Vector2(0.5f, 3.4f), new Vector2(1.6f, 0.65f), 0f, 32f));
+                    a.bonusPins.AddRange(new[] { new Vector2(-2.4f, 2.1f), new Vector2(2.6f, -0.2f), new Vector2(0.2f, -3.5f), new Vector2(0.6f, 4.6f) });
+                    break;
+
+                case 40: // Ch.IV Finale Boss: Quantum Prism Relay (Portals + OneWay Valve + Chalk)
+                    ClearAllMechanics(a);
+                    a.startPosition = new Vector2(-2.7f, -4.7f);
+                    a.goalPosition = new Vector2(2.7f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(0f, -0.2f), new Vector2(1.8f, T), 45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(0f, -0.2f), new Vector2(1.8f, T), -45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.2f, 2.2f), new Vector2(3.0f, T), 0f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(0.6f, 3.6f), new Vector2(T, 2.8f), 0f));
+                    a.portalPairs.Add(new MazePortalPairDefinition(new Vector2(-2.6f, 3.8f), new Vector2(2.5f, 3.2f), 0.34f));
+                    a.oneWayGates.Add(new MazeOneWayGateDefinition(new Vector2(1.5f, 2.2f), new Vector2(0.85f, 1.15f), 90f));
+                    a.breakableWalls.Add(new MazeBreakableWallDefinition(new Vector2(-1.6f, 2.4f), new Vector2(1.8f, T * 1.25f), 0f, 4.2f));
+                    a.rotatingBridges.Add(new MazeRotatingBridgeDefinition(new Vector2(2.0f, -2.5f), new Vector2(2.1f, T * 1.1f), 90f, 2.2f, 0f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-2.9f, -1.2f), 0.27f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(2.9f, -1.0f), 0.27f));
+                    a.bonusPins.AddRange(new[] { new Vector2(-2.6f, 0.8f), new Vector2(2.5f, -3.8f), new Vector2(0f, 4.5f), new Vector2(-1.2f, 3.6f), new Vector2(1.4f, 0.9f) });
+                    break;
+
+                case 45: // Ch.V Boss: Mirror Twin Sanctuary (Color-Matched X Crossover)
+                    ClearAllMechanics(a);
+                    a.hasSecondBall = true;
+                    a.requireColorMatchedGoals = true;
+                    a.startPosition = new Vector2(-2.5f, -4.7f);
+                    a.goalPosition = new Vector2(2.5f, 4.7f);
+                    a.secondStartPosition = new Vector2(2.5f, -4.7f);
+                    a.secondGoalPosition = new Vector2(-2.5f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.0f, -1.8f), new Vector2(2.2f, T), 45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.0f, -1.8f), new Vector2(2.2f, T), -45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.0f, 1.8f), new Vector2(2.2f, T), -45f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.0f, 1.8f), new Vector2(2.2f, T), 45f));
+                    a.eraserBumpers.Add(new MazeBumperDefinition(new Vector2(-2.85f, 0f), new Vector2(0.95f, 0.26f), 0f, 8.8f));
+                    a.eraserBumpers.Add(new MazeBumperDefinition(new Vector2(2.85f, 0f), new Vector2(0.95f, 0.26f), 0f, 8.8f));
+                    a.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.SpeedScale, new Vector2(0f, 0f), new Vector2(1.45f, 1.45f), 45f, 30f));
+                    a.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.StickyGlue, new Vector2(-2.4f, 3.4f), new Vector2(1.1f, 0.7f), 0f, 4.2f));
+                    a.surfaceZones.Add(new MazeSurfaceZoneDefinition(MazeSurfaceZoneType.StickyGlue, new Vector2(2.4f, 3.4f), new Vector2(1.1f, 0.7f), 0f, 4.2f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(0f, -3.2f), 0.27f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(0f, 3.2f), 0.27f));
+                    a.bonusPins.AddRange(new[] { new Vector2(-2.6f, -1.2f), new Vector2(2.6f, -1.2f), new Vector2(-1.4f, 0f), new Vector2(1.4f, 0f), new Vector2(0f, 4.8f) });
+                    break;
+
+                case 50: // Ch.V Grand Finale Boss: The Sovereign Vault
+                    ClearAllMechanics(a);
+                    a.timeTrialLimit = 95f;
+                    a.hasSecondBall = true;
+                    a.requireColorMatchedGoals = true;
+                    a.startPosition = new Vector2(-2.5f, -4.7f);
+                    a.goalPosition = new Vector2(2.5f, 4.7f);
+                    a.secondStartPosition = new Vector2(2.5f, -4.7f);
+                    a.secondGoalPosition = new Vector2(-2.5f, 4.7f);
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.2f, -3.1f), new Vector2(2.2f, T), 32f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.2f, -3.1f), new Vector2(2.2f, T), -32f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-1.35f, 0.0f), new Vector2(T, 3.8f), 0f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(1.35f, 0.0f), new Vector2(T, 3.8f), 0f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(-2.2f, 3.1f), new Vector2(2.2f, T), -32f));
+                    a.walls.Add(new MazeWallDefinition(new Vector2(2.2f, 3.1f), new Vector2(2.2f, T), 32f));
+                    a.slingshots.Add(new MazeSlingshotDefinition(new Vector2(-3.1f, -1.5f), new Vector2(-1.7f, -1.5f), 12.6f, isPitJumpCatapult: true));
+                    a.slingshots.Add(new MazeSlingshotDefinition(new Vector2(1.7f, -1.5f), new Vector2(3.1f, -1.5f), 12.6f, isPitJumpCatapult: true));
+                    a.portalPairs.Add(new MazePortalPairDefinition(new Vector2(-2.5f, 2.2f), new Vector2(2.5f, 2.2f), 0.32f));
+                    a.pendulums.Add(new MazePendulumDefinition(new Vector2(0f, 1.9f), 1.65f, 46f, 2.4f));
+                    a.breakableWalls.Add(new MazeBreakableWallDefinition(new Vector2(0f, -1.2f), new Vector2(1.8f, T * 1.25f), 0f, 4.4f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(-2.5f, 0.2f), 0.27f));
+                    a.holes.Add(new MazeHoleDefinition(new Vector2(2.5f, 0.2f), 0.27f));
+                    a.bonusPins.AddRange(new[] { new Vector2(0f, -4.4f), new Vector2(0f, 0.1f), new Vector2(-2.6f, 1.4f), new Vector2(2.6f, 1.4f), new Vector2(0f, 4.6f) });
+                    break;
             }
         }
     }

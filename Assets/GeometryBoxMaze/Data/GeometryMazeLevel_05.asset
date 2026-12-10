@@ -13,115 +13,70 @@ MonoBehaviour:
   m_Name: GeometryMazeLevel_05
   m_EditorClassIdentifier: 
   levelNumber: 5
-  levelName: Slider Run
-  difficultyLabel: MEDIUM
-  modeLabel: 6x9 SLIDER
+  levelName: 'Boss: Diamond Funnel'
+  difficultyLabel: BOSS TRAY
+  modeLabel: 7x10 MAZE
   trayInnerSize: {x: 7.6, y: 11.6}
-  trayColor: {r: 0.76, g: 0.87, b: 0.98, a: 1}
-  outerFrameColor: {r: 0.14, g: 0.34, b: 0.62, a: 1}
-  wallColor: {r: 0.98, g: 0.98, b: 1, a: 1}
-  threeStarTime: 28
-  twoStarTime: 52
+  trayColor: {r: 0.82, g: 0.92, b: 0.98, a: 1}
+  outerFrameColor: {r: 0.16, g: 0.45, b: 0.78, a: 1}
+  wallColor: {r: 0.96, g: 0.98, b: 1, a: 1}
+  threeStarTime: 24
+  twoStarTime: 41
   timeTrialLimit: 0
-  startPosition: {x: -3.1666665, y: -5.1555557}
-  goalPosition: {x: 3.1666665, y: 5.1555557}
-  ballRadius: 0.23
+  startPosition: {x: -2.5, y: -4.6}
+  goalPosition: {x: 0, y: 4.7}
+  ballRadius: 0.22
   hasSecondBall: 0
   requireColorMatchedGoals: 0
   secondStartPosition: {x: 2.4, y: -4.6}
   secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
-  - position: {x: -2.5333333, y: 2.5777779}
-    size: {x: 0.19, y: 1.478889}
+  - position: {x: -1.4, y: -3.2}
+    size: {x: 3.6, y: 0.2}
     rotationDeg: 0
-  - position: {x: -1.2666667, y: -4.5111113}
-    size: {x: 0.19, y: 2.767778}
-    rotationDeg: 0
-  - position: {x: -1.2666667, y: 3.8666668}
-    size: {x: 0.19, y: 1.478889}
-    rotationDeg: 0
-  - position: {x: 0, y: -0.64444447}
-    size: {x: 0.19, y: 2.767778}
-    rotationDeg: 0
-  - position: {x: 1.2666667, y: -2.5777779}
-    size: {x: 0.19, y: 4.056667}
-    rotationDeg: 0
-  - position: {x: 1.2666667, y: 3.2222223}
-    size: {x: 0.19, y: 2.767778}
-    rotationDeg: 0
-  - position: {x: 2.5333333, y: -3.2222223}
-    size: {x: 0.19, y: 2.767778}
-    rotationDeg: 0
-  - position: {x: 2.5333333, y: 0.64444447}
-    size: {x: 0.19, y: 2.767778}
-    rotationDeg: 0
-  - position: {x: 2.5333333, y: 5.1555557}
-    size: {x: 0.19, y: 1.478889}
-    rotationDeg: 0
-  - position: {x: -3.1666665, y: -4.5111113}
-    size: {x: 1.4566667, y: 0.19}
-    rotationDeg: 0
-  - position: {x: 0.6333333, y: -4.5111113}
-    size: {x: 1.4566667, y: 0.19}
-    rotationDeg: 0
-  - position: {x: -0.6333333, y: -3.2222223}
-    size: {x: 3.99, y: 0.19}
-    rotationDeg: 0
-  - position: {x: -1.9, y: -1.9333334}
-    size: {x: 3.99, y: 0.19}
-    rotationDeg: 0
-  - position: {x: 3.1666665, y: -1.9333334}
-    size: {x: 1.4566667, y: 0.19}
-    rotationDeg: 0
-  - position: {x: -2.5333333, y: -0.64444447}
-    size: {x: 2.7233334, y: 0.19}
-    rotationDeg: 0
-  - position: {x: 1.9, y: -0.64444447}
-    size: {x: 1.4566667, y: 0.19}
-    rotationDeg: 0
-  - position: {x: -0.6333333, y: 0.64444447}
-    size: {x: 3.99, y: 0.19}
-    rotationDeg: 0
-  - position: {x: 0, y: 1.9333334}
-    size: {x: 5.2566667, y: 0.19}
-    rotationDeg: 0
-  - position: {x: -0.6333333, y: 3.2222223}
-    size: {x: 1.4566667, y: 0.19}
-    rotationDeg: 0
-  - position: {x: 1.9, y: 3.2222223}
-    size: {x: 1.4566667, y: 0.19}
-    rotationDeg: 0
-  - position: {x: -2.5333333, y: 4.5111113}
-    size: {x: 2.7233334, y: 0.19}
-    rotationDeg: 0
-  - position: {x: 0.6333333, y: 4.5111113}
-    size: {x: 1.4566667, y: 0.19}
-    rotationDeg: 0
+  - position: {x: 2.1, y: -1.6}
+    size: {x: 2.4, y: 0.2}
+    rotationDeg: -35
+  - position: {x: -2.1, y: -1.6}
+    size: {x: 2.4, y: 0.2}
+    rotationDeg: 35
+  - position: {x: -1.85, y: 2.25}
+    size: {x: 2.6, y: 0.2}
+    rotationDeg: -45
+  - position: {x: 1.85, y: 2.25}
+    size: {x: 2.6, y: 0.2}
+    rotationDeg: 45
+  - position: {x: 0, y: 0.1}
+    size: {x: 1.05, y: 1.05}
+    rotationDeg: 45
   holes:
-  - position: {x: -3.3693333, y: -1.2888889}
-    radius: 0.27866668
-  - position: {x: -3.3693333, y: 5.1555557}
-    radius: 0.27866668
-  obstacles:
-  - isSpinner: 0
-    startPosition: {x: 0.48133332, y: 0}
-    endPosition: {x: 2.052, y: 0}
-    size: {x: 0.73466665, y: 0.1995}
-    speed: 1.55
+  - position: {x: -3, y: 4.1}
+    radius: 0.27
+  - position: {x: 3, y: 4.1}
+    radius: 0.27
+  obstacles: []
   bonusPins:
-  - {x: 0.6333333, y: -3.8666668}
-  - {x: 3.1666665, y: -2.5777779}
-  - {x: 1.9, y: 2.5777779}
-  eraserBumpers: []
+  - {x: 2.5, y: -4.4}
+  - {x: -2.2, y: 1.4}
+  - {x: 2.2, y: 1.4}
+  eraserBumpers:
+  - position: {x: -2.75, y: 0.3}
+    size: {x: 1.1, y: 0.28}
+    rotationDeg: 38
+    bounceForce: 8.8
+  - position: {x: 2.75, y: 0.3}
+    size: {x: 1.1, y: 0.28}
+    rotationDeg: -38
+    bounceForce: 8.8
   switchGates: []
   magnets: []
   pendulums: []
   surfaceZones:
   - zoneType: 0
-    position: {x: -3.1666665, y: -3.2222223}
-    size: {x: 1.4822222, y: 0.6586666}
+    position: {x: 0, y: 2.5}
+    size: {x: 1.5, y: 0.65}
     rotationDeg: 90
-    strength: 32
+    strength: 30
   portalPairs: []
   breakableWalls: []
   rotatingBridges: []

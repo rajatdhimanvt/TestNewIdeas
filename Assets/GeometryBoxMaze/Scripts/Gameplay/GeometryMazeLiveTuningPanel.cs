@@ -124,7 +124,7 @@ namespace GeometryBoxMaze
             }
             if (toggleHudButtonLabel != null)
             {
-                toggleHudButtonLabel.text = open ? "HIDE TUNE" : "TUNE BALL";
+                toggleHudButtonLabel.text = open ? "HIDE" : "TUNE";
             }
             if (open)
             {
@@ -156,50 +156,67 @@ namespace GeometryBoxMaze
 
         private void AttachHudTuneButton(Transform hudRoot, Sprite buttonSprite, TMP_FontAsset font)
         {
+            Transform topBar = hudRoot.Find("TopHUDBar");
             Transform botBar = hudRoot.Find("BottomHUDBar");
-            if (botBar == null) return;
+            Transform hostBar = topBar != null ? topBar : botBar;
+            if (hostBar == null) return;
 
-            bool applyLayout = !Application.isPlaying || botBar.Find("TuneButton") == null;
-            if (applyLayout)
+            // Remove legacy bottom-row TuneButton when relocating cleanly to the top mini cluster
+            if (botBar != null && topBar != null)
             {
-                // Reflow BottomHUDBar cleanly into 4 enlarged controls with comfortable margins
-                SetRect(botBar.Find("SpiritLevelRing"), new Vector2(-414f, 6f), new Vector2(100f, 100f));
-                SetRect(botBar.Find("CalibrateButton"), new Vector2(-168f, 6f), new Vector2(348f, 88f));
-                SetRect(botBar.Find("RestartButton"), new Vector2(124f, 6f), new Vector2(204f, 88f));
+                Transform oldBottomTune = botBar.Find("TuneButton");
+                if (oldBottomTune != null)
+                {
+                    if (Application.isPlaying) Destroy(oldBottomTune.gameObject);
+                    else DestroyImmediate(oldBottomTune.gameObject);
+                }
             }
 
-            Vector2 tuneSize = new Vector2(212f, 88f);
-            Transform existing = botBar.Find("TuneButton");
+            Vector2 tunePos = topBar != null ? new Vector2(336f, 0f) : new Vector2(346f, 6f);
+            Vector2 tuneSize = topBar != null ? new Vector2(84f, 84f) : new Vector2(212f, 88f);
+            float tuneFontSize = topBar != null ? 21f : 25f;
+            Sprite circleSpr = GeometryMazeRuntimeSprites.GetCircleSprite();
+            Sprite bgSpr = (topBar != null && circleSpr != null) ? circleSpr : buttonSprite;
+
+            bool applyLayout = !Application.isPlaying || hostBar.Find("TuneButton") == null;
+            Transform existing = hostBar.Find("TuneButton");
             if (existing != null)
             {
-                if (applyLayout) SetRect(existing, new Vector2(346f, 6f), tuneSize);
+                if (applyLayout) SetRect(existing, tunePos, tuneSize);
                 toggleHudButton = existing.GetComponent<Button>();
                 toggleHudButtonLabel = existing.GetComponentInChildren<TMP_Text>(true);
-                if (applyLayout && toggleHudButtonLabel != null) toggleHudButtonLabel.fontSize = 25f;
-                Image tImg = existing.GetComponent<Image>();
-                if (applyLayout && tImg != null && buttonSprite != null)
+                if (applyLayout && toggleHudButtonLabel != null)
                 {
-                    tImg.sprite = buttonSprite;
-                    GeometryMazeUIKit.ConfigureSlicedImage(tImg, buttonSprite, tuneSize);
+                    toggleHudButtonLabel.fontSize = tuneFontSize;
+                    toggleHudButtonLabel.rectTransform.sizeDelta = tuneSize - new Vector2(10f, 10f);
+                }
+                Image tImg = existing.GetComponent<Image>();
+                if (applyLayout && tImg != null && bgSpr != null)
+                {
+                    tImg.sprite = bgSpr;
+                    if (topBar != null && circleSpr != null) tImg.type = Image.Type.Simple;
+                    else GeometryMazeUIKit.ConfigureSlicedImage(tImg, bgSpr, tuneSize);
+                    tImg.color = new Color(0.14f, 0.54f, 0.78f, 0.92f);
                 }
             }
             else
             {
                 toggleHudButton = CreateButton(
-                    botBar,
+                    hostBar,
                     "TuneButton",
-                    "TUNE BALL",
-                    new Vector2(346f, 6f),
+                    "TUNE",
+                    tunePos,
                     tuneSize,
-                    buttonSprite,
-                    new Color(0.14f, 0.64f, 0.86f, 1f),
-                    25f,
+                    bgSpr,
+                    new Color(0.14f, 0.54f, 0.78f, 0.92f),
+                    tuneFontSize,
                     font,
                     out toggleHudButtonLabel);
                 Image tImg = toggleHudButton.GetComponent<Image>();
-                if (tImg != null && buttonSprite != null)
+                if (tImg != null && bgSpr != null)
                 {
-                    GeometryMazeUIKit.ConfigureSlicedImage(tImg, buttonSprite, tuneSize);
+                    if (topBar != null && circleSpr != null) tImg.type = Image.Type.Simple;
+                    else GeometryMazeUIKit.ConfigureSlicedImage(tImg, bgSpr, tuneSize);
                 }
             }
 

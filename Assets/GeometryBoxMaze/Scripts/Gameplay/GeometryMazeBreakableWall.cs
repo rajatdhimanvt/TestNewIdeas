@@ -71,7 +71,8 @@ namespace GeometryBoxMaze
             GeometryMazeAudio.PlayChalkBreak();
             GeometryMazeHaptics.TriggerMediumImpact();
             GeometryMazeCameraRig.AddImpactKick(Vector2.down, 0.07f);
-            ball.SpawnSparksBurst(hitPoint, new Color(1f, 0.86f, 0.68f, 1f), 9);
+            ball.SpawnSparksBurst(hitPoint, new Color(1f, 0.86f, 0.68f, 1f), 7);
+            ball.SpawnChalkDebrisBurst(transform.position);
             GeometryMazeWorldPopup.Show(transform.position + Vector3.up * 0.35f, "SMASH!", new Color(1f, 0.74f, 0.32f, 1f), 0.7f, 1.05f);
             StartCoroutine(FadeShatterRoutine());
         }

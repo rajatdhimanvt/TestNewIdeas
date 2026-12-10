@@ -24,8 +24,11 @@ namespace GeometryBoxMaze
         [SerializeField] private TMP_Text nextLabel;
         [SerializeField] private Button replayButton;
         [SerializeField] private Button levelsButton;
+        [SerializeField] private Button shareResultButton;
+        [SerializeField] private TMP_Text shareResultLabel;
 
         private int lastEarnedStars = 3;
+        private string currentSharePayload = string.Empty;
         private Coroutine starRevealRoutine;
 
         private void OnDisable()
@@ -50,6 +53,8 @@ namespace GeometryBoxMaze
             if (nextLabel == null && nextButton != null) nextLabel = nextButton.GetComponentInChildren<TMP_Text>(true);
             if (replayButton == null) replayButton = winWindow.Find("ReplayButton")?.GetComponent<Button>();
             if (levelsButton == null) levelsButton = winWindow.Find("LevelsButton")?.GetComponent<Button>();
+            if (shareResultButton == null) shareResultButton = winWindow.Find("ShareResultBtn")?.GetComponent<Button>();
+            if (shareResultLabel == null && shareResultButton != null) shareResultLabel = shareResultButton.GetComponentInChildren<TMP_Text>(true);
 
             if (starIcons == null || starIcons.Length < 3)
             {
@@ -71,14 +76,15 @@ namespace GeometryBoxMaze
             Action onNextLevel,
             Action onReplay,
             Action onOpenLevelsMap,
-            bool preserveExistingLayout = false)
+            bool preserveExistingLayout = false,
+            Action<string> onShareCopied = null)
         {
             CacheMissingRefsFromHierarchy();
             GeometryMazeUIKit.EnsureSubCanvas(gameObject, needsRaycaster: true);
             if (winWindow == null) return;
 
             Transform existingCoins = winWindow.Find("WinCoinsBadge");
-            bool applyStyling = (!Application.isPlaying && !preserveExistingLayout) || existingCoins == null || doubleAdButton == null;
+            bool applyStyling = (!Application.isPlaying && !preserveExistingLayout) || existingCoins == null || doubleAdButton == null || shareResultButton == null;
             if (applyStyling)
             {
                 winWindow.sizeDelta = new Vector2(900f, 1080f);
@@ -144,12 +150,47 @@ namespace GeometryBoxMaze
                         lbl.fontSize = 29f;
                     }
                 }
+
+                if (shareResultButton == null)
+                {
+                    shareResultButton = GeometryMazeUIKit.CreateButton(
+                        winWindow,
+                        "ShareResultBtn",
+                        "SHARE BEST TIME CARD",
+                        new Vector2(0f, -220f),
+                        new Vector2(540f, 94f),
+                        pillSprite,
+                        new Color(0.14f, 0.56f, 0.88f, 1f),
+                        Color.white,
+                        28f,
+                        font,
+                        out shareResultLabel);
+                }
+                else
+                {
+                    GeometryMazeUIKit.SetAnchorPos(shareResultButton.transform, new Vector2(0f, -220f), new Vector2(540f, 94f));
+                    if (shareResultLabel != null) shareResultLabel.fontSize = 28f;
+                }
             }
 
             BindButton(doubleAdButton, onDoubleCoinsAd);
             BindButton(nextButton, onNextLevel);
             BindButton(replayButton, onReplay);
             BindButton(levelsButton, onOpenLevelsMap);
+            if (shareResultButton != null)
+            {
+                shareResultButton.onClick.RemoveAllListeners();
+                shareResultButton.onClick.AddListener(() =>
+                {
+                    GeometryMazeAudio.PlayClick();
+                    if (!string.IsNullOrEmpty(currentSharePayload))
+                    {
+                        GUIUtility.systemCopyBuffer = currentSharePayload;
+                    }
+                    if (shareResultLabel != null) shareResultLabel.text = "COPIED TO CLIPBOARD!";
+                    onShareCopied?.Invoke("DAILY RESULT COPIED!");
+                });
+            }
         }
 
         public void Show(
@@ -169,27 +210,61 @@ namespace GeometryBoxMaze
                 if (playMode == GeometryMazeManager.PlayMode.TutorialPractice)
                 {
                     titleText.text = "TRAINING COMPLETE!";
+                    titleText.color = new Color(0.08f, 0.56f, 0.30f, 1f);
                 }
                 else if (playMode == GeometryMazeManager.PlayMode.DailyChallenge)
                 {
-                    titleText.text = "DAILY MAZE COMPLETE!";
+                    GeometryMazeProgress.GetDailyTargetTimes(level, out float goldSec, out float silverSec);
+                    GeometryMazeProgress.DailyMedalRank medal = GeometryMazeProgress.GetDailyRankForTime(timeTaken, goldSec, silverSec);
+                    string rankTag = GeometryMazeProgress.GetDailyRankLabel(medal);
+                    titleText.text = $"DAILY MAZE • {rankTag}!";
+                    titleText.color = medal == GeometryMazeProgress.DailyMedalRank.Gold
+                        ? new Color(0.84f, 0.54f, 0.04f, 1f)
+                        : (medal == GeometryMazeProgress.DailyMedalRank.Silver
+                            ? new Color(0.30f, 0.42f, 0.56f, 1f)
+                            : new Color(0.68f, 0.38f, 0.14f, 1f));
                 }
                 else if (playMode == GeometryMazeManager.PlayMode.EndlessStreak)
                 {
                     titleText.text = $"{level.levelName} CLEARED!";
+                    titleText.color = new Color(0.08f, 0.56f, 0.30f, 1f);
                 }
                 else
                 {
                     titleText.text = hasNextLevel ? $"LEVEL {level.levelNumber} CLEARED!" : "ALL TRAYS MASTERED!";
+                    titleText.color = new Color(0.08f, 0.56f, 0.30f, 1f);
                 }
             }
             if (timeText != null)
             {
-                string pinTag = allPinsCollected ? "  •  ALL PINS!" : string.Empty;
-                string cleanTag = isCleanRun ? "  •  CLEAN RUN!" : string.Empty;
-                timeText.text = totalPins > 0
-                    ? $"TIME: {timeTaken:0.0}s  •  PINS: {pinsCollected}/{totalPins}{pinTag}  •  {stars}/3 STARS{cleanTag}"
-                    : $"TIME: {timeTaken:0.0}s  •  {stars} / 3 STARS{cleanTag}";
+                if (playMode == GeometryMazeManager.PlayMode.DailyChallenge && level != null)
+                {
+                    GeometryMazeProgress.GetDailyTargetTimes(level, out float goldSec, out float silverSec);
+                    float bestToday = GeometryMazeProgress.GetTodayDailyBestTime();
+                    timeText.text = $"TIME: {timeTaken:0.0}s (BEST {bestToday:0.0}s)  •  GOLD <= {goldSec:0}s | SILVER <= {silverSec:0}s";
+                }
+                else
+                {
+                    string pinTag = allPinsCollected ? "  •  ALL PINS!" : string.Empty;
+                    string cleanTag = isCleanRun ? "  •  CLEAN RUN!" : string.Empty;
+                    timeText.text = totalPins > 0
+                        ? $"TIME: {timeTaken:0.0}s  •  PINS: {pinsCollected}/{totalPins}{pinTag}  •  {stars}/3 STARS{cleanTag}"
+                        : $"TIME: {timeTaken:0.0}s  •  {stars} / 3 STARS{cleanTag}";
+                }
+            }
+            if (shareResultButton != null)
+            {
+                bool showShare = playMode == GeometryMazeManager.PlayMode.DailyChallenge && level != null;
+                shareResultButton.gameObject.SetActive(showShare);
+                if (showShare)
+                {
+                    currentSharePayload = GeometryMazeProgress.FormatDailyShareText(level, timeTaken);
+                    if (shareResultLabel != null) shareResultLabel.text = "SHARE BEST TIME CARD";
+                }
+                else
+                {
+                    currentSharePayload = string.Empty;
+                }
             }
             if (coinsBadgeText != null)
             {

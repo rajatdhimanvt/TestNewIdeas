@@ -119,3 +119,97 @@ MonoBehaviour:
     accentColor: {r: 0.282, g: 0.698, b: 1, a: 1}
     rulerDockColor: {r: 0.075, g: 0.14, b: 0.26, a: 0.98}
     marginLineColor: {r: 0.28, g: 0.8, b: 1, a: 0.52}
+  trails:
+  - id: default_glow
+    displayName: DEFAULT GLOW
+    subtitle: MATCHES MARBLE
+    price: 0
+    startColor: {r: 0.75, g: 0.92, b: 1, a: 0.62}
+    endColor: {r: 0.45, g: 0.78, b: 1, a: 0}
+    widthMultiplier: 1
+    sparkTint: {r: 0.75, g: 0.92, b: 1, a: 1}
+    emitsParticles: 0
+    particleStyle: 0
+  - id: ink_ribbon
+    displayName: INK RIBBON
+    subtitle: FOUNTAIN PEN STREAM
+    price: 120
+    startColor: {r: 0.11, g: 0.25, b: 0.72, a: 0.86}
+    endColor: {r: 0.24, g: 0.52, b: 0.98, a: 0}
+    widthMultiplier: 1.28
+    sparkTint: {r: 0.14, g: 0.34, b: 0.88, a: 1}
+    emitsParticles: 1
+    particleStyle: 1
+  - id: neon_spark
+    displayName: NEON SPARK
+    subtitle: ARC DISCHARGE
+    price: 220
+    startColor: {r: 0.08, g: 0.95, b: 1, a: 0.92}
+    endColor: {r: 0.48, g: 0.24, b: 1, a: 0}
+    widthMultiplier: 1.15
+    sparkTint: {r: 0.16, g: 0.94, b: 1, a: 1}
+    emitsParticles: 1
+    particleStyle: 2
+  - id: chalk_dust
+    displayName: CHALK DUST
+    subtitle: POWDERY CLASSROOM
+    price: 280
+    startColor: {r: 0.98, g: 0.95, b: 0.86, a: 0.84}
+    endColor: {r: 0.88, g: 0.82, b: 0.72, a: 0}
+    widthMultiplier: 1.4
+    sparkTint: {r: 0.98, g: 0.94, b: 0.82, a: 1}
+    emitsParticles: 1
+    particleStyle: 3
+  - id: prism_rainbow
+    displayName: RAINBOW PRISM
+    subtitle: SPECTRUM RIBBON
+    price: 420
+    startColor: {r: 1, g: 0.3, b: 0.58, a: 0.92}
+    endColor: {r: 0.14, g: 0.92, b: 1, a: 0}
+    widthMultiplier: 1.32
+    sparkTint: {r: 1, g: 0.86, b: 0.22, a: 1}
+    emitsParticles: 1
+    particleStyle: 4
+  milestoneStickers:
+  - id: starter_star
+    displayName: "FIRST 3\u2605 STARTER"
+    subtitle: UNLOCK AT 3 STARS
+    requiredStars: 3
+    accentColor: {r: 0.98, g: 0.72, b: 0.14, a: 1}
+    secondaryColor: {r: 0.12, g: 0.52, b: 0.94, a: 1}
+  - id: compass_ace
+    displayName: COMPASS ACE
+    subtitle: UNLOCK AT 9 STARS
+    requiredStars: 9
+    accentColor: {r: 0.14, g: 0.72, b: 0.96, a: 1}
+    secondaryColor: {r: 0.1, g: 0.24, b: 0.46, a: 1}
+  - id: ruler_pro
+    displayName: PROTRACTOR PRO
+    subtitle: UNLOCK AT 18 STARS
+    requiredStars: 18
+    accentColor: {r: 0.12, g: 0.78, b: 0.5, a: 1}
+    secondaryColor: {r: 0.06, g: 0.34, b: 0.22, a: 1}
+  - id: pin_collector
+    displayName: BRASS PIN CLUB
+    subtitle: UNLOCK AT 30 STARS
+    requiredStars: 30
+    accentColor: {r: 0.95, g: 0.44, b: 0.16, a: 1}
+    secondaryColor: {r: 0.99, g: 0.86, b: 0.3, a: 1}
+  - id: portal_master
+    displayName: WARP ARCHITECT
+    subtitle: UNLOCK AT 45 STARS
+    requiredStars: 45
+    accentColor: {r: 0.62, g: 0.28, b: 0.96, a: 1}
+    secondaryColor: {r: 0.18, g: 0.92, b: 0.98, a: 1}
+  - id: lab_master
+    displayName: TIN BOX SCHOLAR
+    subtitle: UNLOCK AT 75 STARS
+    requiredStars: 75
+    accentColor: {r: 0.94, g: 0.24, b: 0.46, a: 1}
+    secondaryColor: {r: 1, g: 0.84, b: 0.26, a: 1}
+  - id: sovereign_crown
+    displayName: GOLD SOVEREIGN
+    subtitle: UNLOCK AT 100 STARS
+    requiredStars: 100
+    accentColor: {r: 1, g: 0.82, b: 0.16, a: 1}
+    secondaryColor: {r: 0.56, g: 0.3, b: 0.04, a: 1}

@@ -995,7 +995,8 @@ namespace GeometryBoxMaze
             else if (currentPlayMode == PlayMode.DailyChallenge)
             {
                 ghostRunner?.CompleteRunAndSaveIfBest(levelElapsedTime);
-                lastCoinsEarned = GeometryMazeProgress.CompleteDailyChallenge(levelElapsedTime);
+                GeometryMazeProgress.GetDailyTargetTimes(activeLevelData, out float dGold, out float dSilver);
+                lastCoinsEarned = GeometryMazeProgress.CompleteDailyChallenge(levelElapsedTime, dGold, dSilver);
                 if (gotAllPins)
                 {
                     GeometryMazeProgress.TryAwardAllPinsBadge(0, out int allPinCoins);

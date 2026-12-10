@@ -34,6 +34,11 @@ namespace GeometryBoxMaze
         private Vector3 goalZoomTarget;
         private float goalZoomBlend;
 
+        private Vector3 teeterZoomTarget;
+        private float teeterZoomBlend;
+        private float teeterTimeoutTimer;
+        private float fovPunchOffset;
+
         private float CurrentHalfHeight
         {
             get
@@ -95,10 +100,26 @@ namespace GeometryBoxMaze
             goalZoomTarget = worldGoalPos;
         }
 
+        public void TriggerTeeterFocus(Vector3 worldHolePos)
+        {
+            teeterZoomTarget = worldHolePos;
+            teeterTimeoutTimer = 0.20f;
+        }
+
+        public void TriggerSpeedFovPunch(float amount = 2.2f)
+        {
+            float scale = GeometryMazeCosmetics.CameraTiltMultiplier;
+            if (scale <= 0.01f) return;
+            fovPunchOffset = Mathf.Max(fovPunchOffset, amount * scale);
+        }
+
         public void ResetGoalZoom()
         {
             goalZoomActive = false;
             goalZoomBlend = 0f;
+            teeterZoomBlend = 0f;
+            teeterTimeoutTimer = 0f;
+            fovPunchOffset = 0f;
         }
 
         private void Awake()
@@ -142,14 +163,35 @@ namespace GeometryBoxMaze
             float baseDist = CurrentHalfHeight / Mathf.Tan(halfRad);
 
             goalZoomBlend = Mathf.MoveTowards(goalZoomBlend, goalZoomActive ? 1f : 0f, dt * 2.4f);
-            float dist = Mathf.Lerp(baseDist, baseDist * 0.78f, goalZoomBlend);
 
-            Vector3 pivot = Vector3.Lerp(trayFocusOrigin, new Vector3(goalZoomTarget.x, goalZoomTarget.y, 0f), goalZoomBlend * 0.36f);
+            if (teeterTimeoutTimer > 0f)
+            {
+                teeterTimeoutTimer = Mathf.Max(0f, teeterTimeoutTimer - dt);
+                teeterZoomBlend = Mathf.MoveTowards(teeterZoomBlend, 1f, dt * 4.5f);
+            }
+            else
+            {
+                teeterZoomBlend = Mathf.MoveTowards(teeterZoomBlend, 0f, dt * 3.2f);
+            }
+
+            float motionScale = GeometryMazeCosmetics.CameraTiltMultiplier;
+            fovPunchOffset = Mathf.Lerp(fovPunchOffset, 0f, 1f - Mathf.Exp(-6.5f * dt));
+            if (cam != null)
+            {
+                cam.fieldOfView = perspectiveFov + fovPunchOffset * motionScale;
+            }
+
+            float dist = Mathf.Lerp(baseDist, baseDist * 0.89f, teeterZoomBlend * (0.45f + 0.55f * motionScale));
+            dist = Mathf.Lerp(dist, baseDist * 0.78f, goalZoomBlend);
+
+            Vector3 pivot = Vector3.Lerp(trayFocusOrigin, new Vector3(teeterZoomTarget.x, teeterZoomTarget.y, 0f), teeterZoomBlend * 0.22f * motionScale);
+            pivot = Vector3.Lerp(pivot, new Vector3(goalZoomTarget.x, goalZoomTarget.y, 0f), goalZoomBlend * 0.36f);
 
             // Negative camera offset places the tilted-down edge further away for authentic 3D tray depth
-            float yawDeg = -smoothedTilt.x * maxOrbitDeg * (1f - goalZoomBlend * 0.7f);
-            float pitchDeg = smoothedTilt.y * maxOrbitDeg * (1f - goalZoomBlend * 0.7f);
-            float rollDeg = -smoothedTilt.x * maxRollDeg * (1f - goalZoomBlend * 0.8f);
+            float tiltGain = motionScale * (1f - goalZoomBlend * 0.7f);
+            float yawDeg = -smoothedTilt.x * maxOrbitDeg * tiltGain;
+            float pitchDeg = smoothedTilt.y * maxOrbitDeg * tiltGain;
+            float rollDeg = -smoothedTilt.x * maxRollDeg * motionScale * (1f - goalZoomBlend * 0.8f);
 
             Quaternion orbitRot = Quaternion.Euler(pitchDeg, yawDeg, rollDeg);
             Vector3 desiredPos = pivot + orbitRot * new Vector3(0f, 0f, -dist);

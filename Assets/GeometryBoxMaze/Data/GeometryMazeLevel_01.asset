@@ -17,25 +17,22 @@ MonoBehaviour:
   difficultyLabel: EASY
   modeLabel: 5x7 MAZE
   trayInnerSize: {x: 7.6, y: 11.6}
-  trayColor: {r: 0.79, g: 0.91, b: 0.98, a: 1}
-  outerFrameColor: {r: 0.18, g: 0.47, b: 0.76, a: 1}
-  wallColor: {r: 0.95, g: 0.98, b: 1, a: 1}
+  trayColor: {r: 0.82, g: 0.92, b: 0.98, a: 1}
+  outerFrameColor: {r: 0.16, g: 0.45, b: 0.78, a: 1}
+  wallColor: {r: 0.96, g: 0.98, b: 1, a: 1}
   threeStarTime: 18
-  twoStarTime: 34
+  twoStarTime: 31
   timeTrialLimit: 0
   startPosition: {x: -3.04, y: -4.971429}
-  goalPosition: {x: -1.52, y: 3.3142858}
+  goalPosition: {x: 1.52, y: 4.9714284}
   ballRadius: 0.25
   hasSecondBall: 0
   requireColorMatchedGoals: 0
   secondStartPosition: {x: 2.4, y: -4.6}
   secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
-  - position: {x: -2.28, y: -4.971429}
-    size: {x: 0.19, y: 1.8471429}
-    rotationDeg: 0
-  - position: {x: -2.28, y: -1.657143}
-    size: {x: 0.19, y: 1.8471429}
+  - position: {x: -2.28, y: -3.3142858}
+    size: {x: 0.19, y: 5.1614285}
     rotationDeg: 0
   - position: {x: -2.28, y: 1.6571428}
     size: {x: 0.19, y: 1.8471429}
@@ -46,32 +43,29 @@ MonoBehaviour:
   - position: {x: -0.76, y: 3.3142858}
     size: {x: 0.19, y: 1.8471429}
     rotationDeg: 0
-  - position: {x: 0.76, y: -2.4857144}
-    size: {x: 0.19, y: 3.5042858}
+  - position: {x: 0.76, y: -4.971429}
+    size: {x: 0.19, y: 1.8471429}
+    rotationDeg: 0
+  - position: {x: 0.76, y: -1.657143}
+    size: {x: 0.19, y: 1.8471429}
     rotationDeg: 0
   - position: {x: 0.76, y: 4.9714284}
     size: {x: 0.19, y: 1.8471429}
     rotationDeg: 0
-  - position: {x: 2.28, y: -4.1428576}
-    size: {x: 0.19, y: 3.5042858}
+  - position: {x: 2.28, y: -0.82857156}
+    size: {x: 0.19, y: 6.8185716}
     rotationDeg: 0
-  - position: {x: 2.28, y: 1.6571428}
-    size: {x: 0.19, y: 5.1614285}
-    rotationDeg: 0
-  - position: {x: -1.52, y: -4.1428576}
+  - position: {x: 0, y: -4.1428576}
     size: {x: 1.71, y: 0.19}
     rotationDeg: 0
-  - position: {x: -1.52, y: -2.4857144}
-    size: {x: 4.75, y: 0.19}
+  - position: {x: -0.76, y: -2.4857144}
+    size: {x: 3.23, y: 0.19}
     rotationDeg: 0
   - position: {x: 1.52, y: -0.82857156}
     size: {x: 1.71, y: 0.19}
     rotationDeg: 0
-  - position: {x: -0.76, y: 0.8285713}
-    size: {x: 3.23, y: 0.19}
-    rotationDeg: 0
-  - position: {x: -3.04, y: 2.4857142}
-    size: {x: 1.71, y: 0.19}
+  - position: {x: -1.52, y: 0.8285713}
+    size: {x: 4.75, y: 0.19}
     rotationDeg: 0
   - position: {x: 0.76, y: 2.4857142}
     size: {x: 3.23, y: 0.19}
@@ -79,14 +73,17 @@ MonoBehaviour:
   - position: {x: -1.52, y: 4.142857}
     size: {x: 1.71, y: 0.19}
     rotationDeg: 0
+  - position: {x: 1.52, y: 4.142857}
+    size: {x: 1.71, y: 0.19}
+    rotationDeg: 0
   holes:
-  - position: {x: -3.04, y: -1.900343}
+  - position: {x: -3.04, y: 1.4139428}
     radius: 0.29
   obstacles: []
   bonusPins:
-  - {x: -3.04, y: 1.6571428}
-  - {x: 3.04, y: -4.971429}
-  - {x: -1.52, y: -4.971429}
+  - {x: 0, y: -4.971429}
+  - {x: 1.52, y: -1.657143}
+  - {x: -1.52, y: -3.3142858}
   eraserBumpers: []
   switchGates: []
   magnets: []

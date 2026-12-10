@@ -49,6 +49,7 @@ namespace GeometryBoxMaze
         private Vector2 keyboardTilt;
         private Vector2 dragTilt;
         private Vector2 dragStartScreenPos;
+        private Vector2 dragCurrentScreenPos;
         private bool isDraggingTilt;
         private float gyroTwistAccumX;
         private float sensitivity = GeometryMazeRuntimeTuning.DEFAULT_SENSITIVITY;
@@ -57,6 +58,10 @@ namespace GeometryBoxMaze
         private readonly List<RaycastResult> uiRaycastHits = new List<RaycastResult>(8);
 
         public Vector2 CurrentTilt => filteredTilt;
+        public bool IsDraggingTilt => isDraggingTilt;
+        public Vector2 DragStartScreenPosition => dragStartScreenPos;
+        public Vector2 DragCurrentScreenPosition => dragCurrentScreenPos;
+        public Vector2 DragTiltVector => dragTilt;
         public Vector3 LastRawAcceleration { get; private set; }
         public Vector3 LastGyroRate { get; private set; }
         public Vector2 TiltAngleDegrees { get; private set; }
@@ -652,6 +657,7 @@ namespace GeometryBoxMaze
                     {
                         isDraggingTilt = true;
                         dragStartScreenPos = touchPos;
+                        dragCurrentScreenPos = touchPos;
                     }
                     else
                     {
@@ -660,6 +666,7 @@ namespace GeometryBoxMaze
                 }
                 else if (isDraggingTilt)
                 {
+                    dragCurrentScreenPos = touchPos;
                     dragTilt = Vector2.ClampMagnitude((touchPos - dragStartScreenPos) / 140f, 1f);
                 }
                 return dragTilt;
@@ -683,11 +690,14 @@ namespace GeometryBoxMaze
                 {
                     isDraggingTilt = true;
                     dragStartScreenPos = mousePos;
+                    dragCurrentScreenPos = mousePos;
                 }
             }
             else if (Mouse.current.leftButton.isPressed && isDraggingTilt)
             {
-                Vector2 delta = Mouse.current.position.ReadValue() - dragStartScreenPos;
+                Vector2 mousePos = Mouse.current.position.ReadValue();
+                dragCurrentScreenPos = mousePos;
+                Vector2 delta = mousePos - dragStartScreenPos;
                 dragTilt = Vector2.ClampMagnitude(delta / 140f, 1f);
             }
             else if (Mouse.current.leftButton.wasReleasedThisFrame || !Mouse.current.leftButton.isPressed)

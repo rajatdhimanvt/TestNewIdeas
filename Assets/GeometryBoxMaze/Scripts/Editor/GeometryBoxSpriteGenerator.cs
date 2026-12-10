@@ -24,11 +24,11 @@ namespace GeometryBoxMaze.Editor
             WriteAndConfigure("Desk_Wood_Bg.png", CreateWoodDeskTexture(512), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Tray_Plastic_Base.png", CreateTrayTexture(256), new Vector4(28, 28, 28, 28), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Maze_Wall_Segment.png", CreateWallTexture(128), new Vector4(22, 22, 22, 22), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
-            WriteAndConfigure("Hole_Pit.png", CreateHoleTexture(128), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("Goal_Pocket.png", CreateGoalTexture(128), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Hole_Pit.png", CreateHoleTexture(192), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Goal_Pocket.png", CreateGoalTexture(160), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Obstacle_Bar.png", CreateObstacleTexture(128), new Vector4(20, 20, 20, 20), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
-            WriteAndConfigure("Eraser_Bumper.png", CreateEraserTexture(128, 64), new Vector4(16, 16, 16, 16), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
-            WriteAndConfigure("Gold_Pin.png", CreateGoldPinTexture(96), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Eraser_Bumper.png", CreateEraserTexture(192, 96), new Vector4(22, 22, 22, 22), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
+            WriteAndConfigure("Gold_Pin.png", CreateGoldPinTexture(128), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Switch_Plate.png", CreateSwitchTexture(96), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Locked_Gate.png", CreateLockedGateTexture(128), new Vector4(20, 20, 20, 20), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Box_Hinge.png", CreateHingeTexture(96, 64), Vector4.zero, FilterMode.Bilinear);
@@ -36,12 +36,12 @@ namespace GeometryBoxMaze.Editor
             WriteAndConfigure("Protractor_Watermark.png", CreateProtractorTexture(256), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Ruler_Edge.png", CreateRulerTexture(512, 64), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Star_Icon.png", CreateStarTexture(64), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("Circle_Soft.png", CreateCircleTexture(96), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Circle_Soft.png", CreateCircleTexture(128), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("UI_Card_9Slice.png", CreateUICardTexture(128, 26f, false), new Vector4(28, 28, 28, 28), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("UI_Button_9Slice.png", CreateUICardTexture(128, 26f, true), new Vector4(26, 26, 26, 26), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Acrylic_Lid_Glare.png", CreateAcrylicLidTexture(512), Vector4.zero, FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Magnet_Tile.png", CreateMagnetTexture(128), Vector4.zero, FilterMode.Bilinear);
-            WriteAndConfigure("Compass_Pendulum.png", CreateCompassPendulumTexture(96, 256), Vector4.zero, FilterMode.Bilinear);
+            WriteAndConfigure("Compass_Pendulum.png", CreateCompassPendulumTexture(128, 320), Vector4.zero, FilterMode.Bilinear);
             WriteAndConfigure("Speed_Strip.png", CreateSpeedStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
             WriteAndConfigure("Sticky_Strip.png", CreateStickyStripTexture(128), new Vector4(18, 18, 18, 18), FilterMode.Bilinear, spriteMeshType: SpriteMeshType.FullRect);
 
@@ -206,19 +206,31 @@ namespace GeometryBoxMaze.Editor
                     float v = y / (float)size;
 
                     int plank = Mathf.FloorToInt(u * 4f);
-                    float plankEdge = Mathf.Abs((u * 4f) - Mathf.Round(u * 4f));
-                    float seam = plankEdge < 0.014f ? 0.62f : 1f;
+                    float localU = (u * 4f) - plank;
+                    float seamDist = Mathf.Min(localU, 1f - localU);
+                    float plankBevel = seamDist < 0.025f ? Mathf.Lerp(0.56f, 0.96f, seamDist / 0.025f) : (seamDist < 0.045f ? 1.03f : 1f);
+                    float plankVar = 0.94f + 0.08f * Mathf.Sin(plank * 2.3f + 0.6f);
 
-                    // Organic vertical wood grain fibers
-                    float wave = Mathf.Sin(v * 14f + plank * 2.1f) * 0.08f + Mathf.Sin(v * 37f + u * 22f) * 0.04f;
-                    float grain = Mathf.Sin((u * 38f + plank * 3.7f + wave * 12f) * Mathf.PI);
-                    float fineGrain = Mathf.Sin((u * 110f + v * 6f) * Mathf.PI) * 0.03f;
+                    // Knot center per plank + organic wood ring distortion
+                    float knotX = 0.35f + 0.30f * Mathf.Abs(Mathf.Sin(plank * 3.1f));
+                    float knotY = 0.25f + 0.50f * Mathf.Abs(Mathf.Cos(plank * 1.9f));
+                    float knotDist = Vector2.Distance(new Vector2(localU, v), new Vector2(knotX, knotY));
+                    float knotWarp = Mathf.Exp(-knotDist * knotDist * 28f) * 0.42f;
 
-                    float shade = (0.86f + grain * 0.06f + fineGrain) * seam;
-                    float vig = 1f - 0.28f * Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f));
+                    float wave = Mathf.Sin(v * 11f + plank * 2.1f) * 0.08f + Mathf.Sin(v * 29f + u * 18f) * 0.04f + knotWarp;
+                    float grain = Mathf.Sin((u * 36f + plank * 4.3f + wave * 11f) * Mathf.PI);
+                    float fineFiber = Mathf.Sin((u * 140f + v * 9f + wave * 16f) * Mathf.PI) * 0.035f;
+                    float microNoise = (Mathf.PerlinNoise(u * 64f, v * 12f) - 0.5f) * 0.06f;
 
-                    // Warm classroom walnut/oak study table tint
-                    Color col = new Color(0.28f * shade * vig, 0.19f * shade * vig, 0.13f * shade * vig, 1f);
+                    float lampGlow = 1.06f - 0.30f * Vector2.Distance(new Vector2(u, v), new Vector2(0.46f, 0.56f));
+                    float shade = (0.86f + grain * 0.075f + fineFiber + microNoise) * plankBevel * plankVar * lampGlow;
+
+                    // Rich classroom walnut/oak study desk warmth
+                    Color col = new Color(
+                        Mathf.Clamp01(0.32f * shade),
+                        Mathf.Clamp01(0.21f * shade),
+                        Mathf.Clamp01(0.135f * shade),
+                        1f);
                     tex.SetPixel(x, y, col);
                 }
             }
@@ -229,7 +241,7 @@ namespace GeometryBoxMaze.Editor
         private static Texture2D CreateEraserTexture(int width, int height)
         {
             Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            float r = 10f;
+            float r = Mathf.Min(width, height) * 0.16f;
             Vector2 ext = new Vector2(width * 0.5f - r - 2f, height * 0.5f - r - 2f);
             Vector2 center = new Vector2(width * 0.5f, height * 0.5f);
 
@@ -248,16 +260,22 @@ namespace GeometryBoxMaze.Editor
                         continue;
                     }
 
-                    // Iconic classic two-tone Coral-Pink & Royal-Blue childhood rubber eraser!
+                    // Two-tone Coral-Pink & Sapphire-Blue classic rubber eraser with matte stipple grain & slanted ink border
                     float u = x / (float)(width - 1);
                     float v = y / (float)(height - 1);
-                    Color baseCol = u < 0.64f ? new Color(0.95f, 0.42f, 0.48f, 1f) : new Color(0.22f, 0.50f, 0.88f, 1f);
-                    if (Mathf.Abs(u - 0.64f) < 0.02f) baseCol = new Color(0.96f, 0.96f, 0.98f, 1f);
+                    float splitU = 0.62f + (v - 0.5f) * 0.12f;
+                    Color baseCol = u < splitU ? new Color(0.95f, 0.40f, 0.48f, 1f) : new Color(0.20f, 0.48f, 0.88f, 1f);
+                    if (Mathf.Abs(u - splitU) < 0.022f) baseCol = new Color(0.96f, 0.96f, 0.98f, 1f);
 
-                    float bevel = v > 0.78f ? 1.12f : (v < 0.18f ? 0.76f : 1f);
-                    baseCol.r = Mathf.Clamp01(baseCol.r * bevel);
-                    baseCol.g = Mathf.Clamp01(baseCol.g * bevel);
-                    baseCol.b = Mathf.Clamp01(baseCol.b * bevel);
+                    float rubberGrain = (Mathf.PerlinNoise(u * 42f, v * 24f) - 0.5f) * 0.09f;
+                    float topRim = Mathf.SmoothStep(0.72f, 0.96f, v) * 0.16f;
+                    float botBevel = Mathf.SmoothStep(0.24f, 0.02f, v) * 0.24f;
+                    float sideRim = sdf > -4.5f ? 0.90f : 1f;
+                    float light = Mathf.Clamp01((1f + topRim - botBevel + rubberGrain) * sideRim);
+
+                    baseCol.r = Mathf.Clamp01(baseCol.r * light);
+                    baseCol.g = Mathf.Clamp01(baseCol.g * light);
+                    baseCol.b = Mathf.Clamp01(baseCol.b * light);
                     baseCol.a = alpha;
                     tex.SetPixel(x, y, baseCol);
                 }
@@ -471,13 +489,15 @@ namespace GeometryBoxMaze.Editor
                     float v = y / (float)(size - 1);
                     float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
 
-                    // Faint molded grid & slight bevel border
-                    float gridX = (x % 32 == 0) ? 0.025f : 0f;
-                    float gridY = (y % 32 == 0) ? 0.025f : 0f;
-                    float bevel = edge < 0.05f ? Mathf.Lerp(0.84f, 1.04f, edge / 0.05f) : 1f;
+                    // Faint molded grid + Camlin brushed anodized sheen + outer tin chamfered rim
+                    float gridX = (x % 32 == 0) ? 0.022f : 0f;
+                    float gridY = (y % 32 == 0) ? 0.022f : 0f;
+                    float brush = (Mathf.PerlinNoise(u * 6f, v * 110f) - 0.5f) * 0.032f;
+                    float diagHighlight = Mathf.Clamp01(1f - Mathf.Abs((u + v) - 1.12f) * 1.4f) * 0.055f;
+                    float bevel = edge < 0.055f ? Mathf.Lerp(0.80f, 1.05f, edge / 0.055f) : (edge < 0.075f ? 0.96f : 1f);
                     float centerSheen = 1f - 0.08f * Vector2.Distance(new Vector2(u, v), new Vector2(0.42f, 0.62f));
 
-                    float shade = Mathf.Clamp01((0.92f + gridX + gridY) * bevel * centerSheen);
+                    float shade = Mathf.Clamp01((0.91f + gridX + gridY + brush + diagHighlight) * bevel * centerSheen);
                     float alpha = edge < 0.008f ? 0f : 1f;
                     tex.SetPixel(x, y, new Color(shade, shade, shade, alpha));
                 }
@@ -497,12 +517,13 @@ namespace GeometryBoxMaze.Editor
                     float v = y / (float)(size - 1);
                     float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
 
-                    // Molded plastic rib: bright top/left catchlight, shaded bottom/right drop shadow
-                    float topLight = Mathf.SmoothStep(0.65f, 1f, v) * 0.14f + Mathf.SmoothStep(0.35f, 0f, u) * 0.06f;
-                    float botShade = Mathf.SmoothStep(0.28f, 0f, v) * 0.24f + Mathf.SmoothStep(0.75f, 1f, u) * 0.10f;
-                    float rimDark = edge < 0.06f ? 0.85f : 1f;
+                    // Molded plastic rib: specular bevel lip + brushed grain + lower AO seam
+                    float topLight = Mathf.SmoothStep(0.66f, 0.98f, v) * 0.16f + Mathf.SmoothStep(0.35f, 0.02f, u) * 0.07f;
+                    float botShade = Mathf.SmoothStep(0.30f, 0f, v) * 0.26f + Mathf.SmoothStep(0.75f, 1f, u) * 0.11f;
+                    float centerRib = Mathf.Abs(v - 0.5f) < 0.10f ? 0.03f : 0f;
+                    float rimDark = edge < 0.06f ? 0.84f : 1f;
 
-                    float lum = Mathf.Clamp01((0.88f + topLight - botShade) * rimDark);
+                    float lum = Mathf.Clamp01((0.88f + topLight + centerRib - botShade) * rimDark);
                     tex.SetPixel(x, y, new Color(lum, lum, lum, 1f));
                 }
             }
@@ -532,32 +553,36 @@ namespace GeometryBoxMaze.Editor
 
                     float t = dist / outerR;
                     float ang = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                    // Light comes from upper-left (-1, +1), so inner bottom-right crater wall catches soft bounced light while top-left wall casts deep AO shadow
+                    float innerWallLight = Mathf.Clamp01((dx - dy) / outerR * 0.52f + 0.36f);
                     Color col;
-                    if (t < 0.66f)
+                    if (t < 0.56f)
                     {
-                        // Deep sunken pitch-black void (zero metallic sheen so it never resembles the steel ball)
-                        float edgeRecess = Mathf.SmoothStep(0.45f, 0.66f, t);
-                        float directionalRim = Mathf.Clamp01((-dx + dy) / outerR * 0.35f + 0.5f);
-                        float depth = Mathf.Lerp(0.02f, 0.08f, edgeRecess * directionalRim);
-                        col = new Color(depth, depth * 0.85f, depth * 0.95f, alpha);
+                        // Deep sunken pitch-black pit void
+                        float depthAO = Mathf.SmoothStep(0.36f, 0.56f, t);
+                        float d = Mathf.Lerp(0.015f, 0.065f, depthAO * innerWallLight);
+                        col = new Color(d, d * 0.86f, d * 0.94f, alpha);
                     }
-                    else if (t < 0.80f)
+                    else if (t < 0.78f)
                     {
-                        // Inner dark charcoal cutout lip
-                        col = new Color(0.16f, 0.08f, 0.10f, alpha);
+                        // Sloped conical inner wall with 3D rim depth gradient
+                        float wallU = (t - 0.56f) / 0.22f;
+                        float grad = Mathf.Lerp(0.07f, 0.28f, wallU) * (0.55f + 0.70f * innerWallLight);
+                        col = new Color(grad, grad * 0.72f, grad * 0.76f, alpha);
                     }
-                    else if (t < 0.94f)
+                    else if (t < 0.93f)
                     {
-                        // Distinct crimson-red hazard warning collar with 8 caution notches
+                        // Distinct crimson hazard collar with beveled 8-notch ring
                         bool cautionNotch = Mathf.Repeat(ang + 360f, 45f) < 16f;
+                        float rimLit = 0.82f + 0.22f * Mathf.Clamp01((-dx + dy) / outerR);
                         col = cautionNotch
-                            ? new Color(0.95f, 0.30f, 0.22f, alpha)
-                            : new Color(0.66f, 0.12f, 0.14f, alpha);
+                            ? new Color(Mathf.Clamp01(0.95f * rimLit), Mathf.Clamp01(0.30f * rimLit), Mathf.Clamp01(0.22f * rimLit), alpha)
+                            : new Color(Mathf.Clamp01(0.66f * rimLit), Mathf.Clamp01(0.12f * rimLit), Mathf.Clamp01(0.14f * rimLit), alpha);
                     }
                     else
                     {
-                        // Subtle dark ring shadow against plastic tray floor
-                        col = new Color(0.20f, 0.06f, 0.08f, alpha * 0.85f);
+                        // Subtle dark contact AO shadow on tray floor
+                        col = new Color(0.16f, 0.05f, 0.07f, alpha * 0.82f);
                     }
                     tex.SetPixel(x, y, col);
                 }
@@ -663,13 +688,16 @@ namespace GeometryBoxMaze.Editor
                     bool isMidTick = ((x % 32) == 16) && y < height * 0.22f;
 
                     if (isBorder)
-                        tex.SetPixel(x, y, new Color(0.18f, 0.30f, 0.45f, 0.55f));
+                        tex.SetPixel(x, y, new Color(0.16f, 0.28f, 0.44f, 0.62f));
                     else if (isMajorTick)
-                        tex.SetPixel(x, y, new Color(0.15f, 0.26f, 0.42f, 0.85f));
+                        tex.SetPixel(x, y, new Color(0.14f, 0.24f, 0.40f, 0.90f));
                     else if (isMinorTick || isMidTick)
-                        tex.SetPixel(x, y, new Color(0.18f, 0.30f, 0.46f, 0.52f));
+                        tex.SetPixel(x, y, new Color(0.18f, 0.30f, 0.46f, 0.56f));
                     else
-                        tex.SetPixel(x, y, new Color(0.88f, 0.94f, 1f, 0.14f));
+                    {
+                        float specBand = 0.14f + Mathf.Clamp01(1f - Mathf.Abs((x / (float)width) - 0.38f) * 3.2f) * 0.14f;
+                        tex.SetPixel(x, y, new Color(0.88f, 0.94f, 1f, specBand));
+                    }
                 }
             }
             tex.Apply();
@@ -895,35 +923,39 @@ namespace GeometryBoxMaze.Editor
 
                     if (v > 0.78f)
                     {
-                        float r = w * 0.30f;
+                        float r = w * 0.31f;
                         float dist = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, h * 0.88f));
                         float a = Mathf.Clamp01(0.5f - (dist - r) * 0.85f);
                         if (a > 0.001f)
                         {
                             float hi = Mathf.Clamp01(1f - ((x + 0.5f) - (cx - r * 0.4f)) / w);
-                            px = Color.Lerp(new Color(0.12f, 0.46f, 0.86f, a), new Color(0.45f, 0.82f, 1f, a), hi * 0.55f);
-                            if (dist < w * 0.11f) px = new Color(0.86f, 0.91f, 0.96f, a);
+                            px = Color.Lerp(new Color(0.10f, 0.42f, 0.82f, a), new Color(0.45f, 0.84f, 1f, a), hi * 0.58f);
+                            if (dist < w * 0.13f && dist > w * 0.09f) px = new Color(0.95f, 0.82f, 0.34f, a); // brass collar
+                            else if (dist <= w * 0.09f) px = new Color(0.88f, 0.92f, 0.97f, a);
                             px.a = a;
                         }
                     }
-                    else if (v < 0.16f)
+                    else if (v < 0.17f)
                     {
-                        float r = w * 0.24f;
+                        float r = w * 0.25f;
                         float dist = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, h * 0.10f));
                         float a = Mathf.Clamp01(0.5f - (dist - r) * 0.85f);
                         if (a > 0.001f)
                         {
-                            px = new Color(1f, 0.56f, 0.16f, a);
+                            float hi = Mathf.Clamp01(1f - (dx / r) * 0.5f);
+                            px = new Color(Mathf.Clamp01(1f * hi), Mathf.Clamp01(0.48f * hi + 0.12f), 0.14f, a);
                         }
                     }
                     else
                     {
-                        float halfLeg = Mathf.Lerp(w * 0.13f, w * 0.21f, (v - 0.16f) / 0.62f);
+                        float halfLeg = Mathf.Lerp(w * 0.13f, w * 0.21f, (v - 0.17f) / 0.61f);
                         float a = Mathf.Clamp01(0.5f - (dx - halfLeg) * 0.85f);
                         if (a > 0.001f)
                         {
-                            float spec = Mathf.Clamp01(1f - Mathf.Abs((x + 0.5f) - (cx - halfLeg * 0.35f)) / (halfLeg + 1f));
-                            px = Color.Lerp(new Color(0.62f, 0.68f, 0.76f, a), new Color(0.95f, 0.98f, 1f, a), spec * 0.75f);
+                            float flute = Mathf.Abs((x + 0.5f) - cx) < halfLeg * 0.28f ? 0.82f : 1f;
+                            float spec = Mathf.Clamp01(1f - Mathf.Abs((x + 0.5f) - (cx - halfLeg * 0.38f)) / (halfLeg + 1f));
+                            float brush = (Mathf.PerlinNoise((x + 0.5f) * 0.25f, v * 50f) - 0.5f) * 0.06f;
+                            px = Color.Lerp(new Color(0.56f * flute, 0.64f * flute, 0.74f * flute, a), new Color(0.96f, 0.99f, 1f, a), Mathf.Clamp01(spec * 0.75f + brush));
                             px.a = a;
                         }
                     }

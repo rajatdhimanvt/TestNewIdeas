@@ -243,12 +243,14 @@ namespace GeometryBoxMaze
         public Vector2 anchorA;
         public Vector2 anchorB;
         public float launchForce;
+        public bool isPitJumpCatapult;
 
-        public MazeSlingshotDefinition(Vector2 a, Vector2 b, float launchForce = 11.5f)
+        public MazeSlingshotDefinition(Vector2 a, Vector2 b, float launchForce = 11.5f, bool isPitJumpCatapult = false)
         {
             this.anchorA = a;
             this.anchorB = b;
             this.launchForce = launchForce;
+            this.isPitJumpCatapult = isPitJumpCatapult;
         }
     }
 

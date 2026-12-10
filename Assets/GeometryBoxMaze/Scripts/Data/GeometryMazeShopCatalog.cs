@@ -21,11 +21,19 @@ namespace GeometryBoxMaze
         [Header("Level Map & Game UI Themes (Default Blue + Cyber)")]
         public List<UiThemeDefinition> uiThemes = new List<UiThemeDefinition>();
 
+        [Header("Unlockable Marble Trails (Shop Tab)")]
+        public List<TrailDefinition> trails = new List<TrailDefinition>();
+
+        [Header("3-Star Milestone Notebook Stickers")]
+        public List<StickerBadgeDefinition> milestoneStickers = new List<StickerBadgeDefinition>();
+
         public void PopulateDefaultsIfEmpty()
         {
             if (marbleSkins == null) marbleSkins = new List<MarbleSkinDefinition>();
             if (boxThemes == null) boxThemes = new List<BoxThemeDefinition>();
             if (uiThemes == null) uiThemes = new List<UiThemeDefinition>();
+            if (trails == null) trails = new List<TrailDefinition>();
+            if (milestoneStickers == null) milestoneStickers = new List<StickerBadgeDefinition>();
 
             if (marbleSkins.Count == 0)
             {
@@ -39,6 +47,14 @@ namespace GeometryBoxMaze
             {
                 uiThemes.AddRange(GeometryMazeCosmetics.DefaultUiThemes);
             }
+            if (trails.Count == 0)
+            {
+                trails.AddRange(GeometryMazeCosmetics.DefaultTrails);
+            }
+            if (milestoneStickers.Count == 0)
+            {
+                milestoneStickers.AddRange(GeometryMazeCosmetics.DefaultMilestoneStickers);
+            }
         }
 
         [ContextMenu("Reset Shop Catalog to Defaults")]
@@ -47,6 +63,8 @@ namespace GeometryBoxMaze
             marbleSkins = new List<MarbleSkinDefinition>(GeometryMazeCosmetics.DefaultMarbleSkins);
             boxThemes = new List<BoxThemeDefinition>(GeometryMazeCosmetics.DefaultBoxThemes);
             uiThemes = new List<UiThemeDefinition>(GeometryMazeCosmetics.DefaultUiThemes);
+            trails = new List<TrailDefinition>(GeometryMazeCosmetics.DefaultTrails);
+            milestoneStickers = new List<StickerBadgeDefinition>(GeometryMazeCosmetics.DefaultMilestoneStickers);
 #if UNITY_EDITOR
             UnityEditor.EditorUtility.SetDirty(this);
 #endif
@@ -140,6 +158,29 @@ namespace GeometryBoxMaze
                         changed = true;
                     }
                     if (changed) uiThemes[i] = u;
+                }
+            }
+
+            if (trails != null)
+            {
+                for (int i = 0; i < trails.Count; i++)
+                {
+                    TrailDefinition tr = trails[i];
+                    bool changed = false;
+                    if (string.IsNullOrWhiteSpace(tr.id))
+                    {
+                        string raw = string.IsNullOrWhiteSpace(tr.displayName) ? $"trail_{i + 1}" : tr.displayName;
+                        tr.id = SanitizeId(raw, $"trail_{i + 1}");
+                        changed = true;
+                    }
+                    if (string.IsNullOrWhiteSpace(tr.displayName))
+                    {
+                        tr.displayName = $"TRAIL {i + 1}";
+                        changed = true;
+                    }
+                    if (tr.price < 0) { tr.price = 0; changed = true; }
+                    if (tr.widthMultiplier <= 0.05f) { tr.widthMultiplier = 1f; changed = true; }
+                    if (changed) trails[i] = tr;
                 }
             }
         }

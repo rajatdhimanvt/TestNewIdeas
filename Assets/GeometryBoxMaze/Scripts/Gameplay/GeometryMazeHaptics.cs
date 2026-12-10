@@ -2,6 +2,13 @@ using UnityEngine;
 
 namespace GeometryBoxMaze
 {
+    public enum HapticStrengthMode
+    {
+        Off = 0,
+        Light = 1,
+        Strong = 2
+    }
+
     /// <summary>
     /// Crisp, throttled mobile tactile haptics for Android & iOS without external plugins.
     /// Uses Android's native Vibrator / VibrationEffect (12-55ms micro pulses) with a safe
@@ -10,6 +17,7 @@ namespace GeometryBoxMaze
     public static class GeometryMazeHaptics
     {
         private const string PREF_HAPTICS_ENABLED = "GeometryMaze_HapticsEnabled";
+        private const string PREF_HAPTIC_STRENGTH = "GeometryMaze_HapticStrength";
         private static float lastHapticTime = -10f;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -20,10 +28,50 @@ namespace GeometryBoxMaze
         private static AndroidJavaClass vibrationEffectClass;
 #endif
 
+        public static HapticStrengthMode Strength
+        {
+            get
+            {
+                if (!PlayerPrefs.HasKey(PREF_HAPTIC_STRENGTH))
+                {
+                    bool legacyOn = PlayerPrefs.GetInt(PREF_HAPTICS_ENABLED, 1) == 1;
+                    return legacyOn ? HapticStrengthMode.Strong : HapticStrengthMode.Off;
+                }
+                return (HapticStrengthMode)Mathf.Clamp(PlayerPrefs.GetInt(PREF_HAPTIC_STRENGTH, (int)HapticStrengthMode.Strong), 0, 2);
+            }
+            set
+            {
+                int clamped = Mathf.Clamp((int)value, 0, 2);
+                PlayerPrefs.SetInt(PREF_HAPTIC_STRENGTH, clamped);
+                PlayerPrefs.SetInt(PREF_HAPTICS_ENABLED, clamped > 0 ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
         public static bool IsEnabled
         {
-            get => PlayerPrefs.GetInt(PREF_HAPTICS_ENABLED, 1) == 1;
-            set => PlayerPrefs.SetInt(PREF_HAPTICS_ENABLED, value ? 1 : 0);
+            get => Strength != HapticStrengthMode.Off;
+            set => Strength = value ? HapticStrengthMode.Strong : HapticStrengthMode.Off;
+        }
+
+        public static void CycleStrength()
+        {
+            switch (Strength)
+            {
+                case HapticStrengthMode.Strong: Strength = HapticStrengthMode.Light; break;
+                case HapticStrengthMode.Light: Strength = HapticStrengthMode.Off; break;
+                default: Strength = HapticStrengthMode.Strong; break;
+            }
+        }
+
+        public static string GetStrengthLabel()
+        {
+            switch (Strength)
+            {
+                case HapticStrengthMode.Light: return "LIGHT";
+                case HapticStrengthMode.Off: return "OFF";
+                default: return "STRONG";
+            }
         }
 
         public static void TriggerLightImpact()
@@ -48,14 +96,19 @@ namespace GeometryBoxMaze
 
         private static void TriggerPulse(long durationMs, int amplitude, float minCooldownSec, bool allowFallback)
         {
-            if (!IsEnabled || !Application.isMobilePlatform) return;
+            HapticStrengthMode mode = Strength;
+            if (mode == HapticStrengthMode.Off || !Application.isMobilePlatform) return;
+
+            float scale = mode == HapticStrengthMode.Light ? 0.55f : 1.0f;
+            long scaledMs = (long)Mathf.Max(8, Mathf.RoundToInt(durationMs * scale));
+            int scaledAmp = Mathf.Clamp(Mathf.RoundToInt(amplitude * scale), 15, 255);
 
             float now = Time.unscaledTime;
             if (now - lastHapticTime < minCooldownSec) return;
             lastHapticTime = now;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (TryAndroidVibrate(durationMs, amplitude)) return;
+            if (TryAndroidVibrate(scaledMs, scaledAmp)) return;
             if (allowFallback)
             {
                 Handheld.Vibrate();

@@ -180,15 +180,31 @@ namespace GeometryBoxMaze
             return PlayerPrefs.GetFloat($"{PREF_BESTTIME_PREFIX}{levelNumber}", 0f);
         }
 
+        private const string PREF_TOTAL_STARS_CACHE = "GeometryMaze_TotalStarsCache";
+
+        public static int TotalStarsEarnedQuick
+        {
+            get
+            {
+                int cached = PlayerPrefs.GetInt(PREF_TOTAL_STARS_CACHE, -1);
+                if (cached >= 0) return cached;
+                int sum = 0;
+                for (int i = 1; i <= 60; i++) sum += GetSavedStars(i);
+                PlayerPrefs.SetInt(PREF_TOTAL_STARS_CACHE, sum);
+                return sum;
+            }
+        }
+
         public static int GetTotalStarsEarned(GeometryMazeLevelCatalog catalog)
         {
-            if (catalog == null) return 0;
+            if (catalog == null) return TotalStarsEarnedQuick;
             int total = 0;
             for (int i = 0; i < catalog.LevelCount; i++)
             {
                 GeometryMazeLevelData lvl = catalog.GetLevelByIndex(i);
                 if (lvl != null) total += GetSavedStars(lvl.levelNumber);
             }
+            PlayerPrefs.SetInt(PREF_TOTAL_STARS_CACHE, total);
             return total;
         }
 
@@ -198,6 +214,8 @@ namespace GeometryBoxMaze
             if (stars > prevStars)
             {
                 PlayerPrefs.SetInt($"{PREF_STARS_PREFIX}{levelNumber}", stars);
+                int prevTotal = TotalStarsEarnedQuick;
+                PlayerPrefs.SetInt(PREF_TOTAL_STARS_CACHE, Mathf.Max(0, prevTotal + (stars - prevStars)));
             }
 
             float prevBest = GetBestTime(levelNumber);
@@ -216,6 +234,14 @@ namespace GeometryBoxMaze
             PlayerPrefs.Save();
             OnProgressChanged?.Invoke();
             return earned;
+        }
+
+        public enum DailyMedalRank
+        {
+            None = 0,
+            Bronze = 1,
+            Silver = 2,
+            Gold = 3
         }
 
         public static string TodayUtcKey => DateTime.UtcNow.ToString("yyyyMMdd");
@@ -238,7 +264,60 @@ namespace GeometryBoxMaze
             return PlayerPrefs.GetFloat(PREF_DAILY_BEST_SEC + TodayUtcKey, 0f);
         }
 
-        public static int CompleteDailyChallenge(float timeTaken)
+        public static void GetDailyTargetTimes(GeometryMazeLevelData dailyLvl, out float goldSec, out float silverSec)
+        {
+            goldSec = dailyLvl != null && dailyLvl.threeStarTime > 1f ? dailyLvl.threeStarTime : 16f;
+            silverSec = Mathf.Max(goldSec + 4f, Mathf.Round(goldSec * 1.45f));
+        }
+
+        public static DailyMedalRank GetDailyRankForTime(float timeTaken, float goldSec, float silverSec)
+        {
+            if (timeTaken <= 0.01f) return DailyMedalRank.None;
+            if (timeTaken <= goldSec) return DailyMedalRank.Gold;
+            if (timeTaken <= silverSec) return DailyMedalRank.Silver;
+            return DailyMedalRank.Bronze;
+        }
+
+        public static DailyMedalRank GetTodayDailyBestRank(GeometryMazeLevelData dailyLvl)
+        {
+            float best = GetTodayDailyBestTime();
+            if (best <= 0.01f) return DailyMedalRank.None;
+            GetDailyTargetTimes(dailyLvl, out float goldSec, out float silverSec);
+            return GetDailyRankForTime(best, goldSec, silverSec);
+        }
+
+        public static string GetDailyRankLabel(DailyMedalRank rank)
+        {
+            switch (rank)
+            {
+                case DailyMedalRank.Gold: return "GOLD";
+                case DailyMedalRank.Silver: return "SILVER";
+                case DailyMedalRank.Bronze: return "BRONZE";
+                default: return "UNRANKED";
+            }
+        }
+
+        public static string FormatDailyShareText(GeometryMazeLevelData dailyLvl, float runTimeTaken)
+        {
+            GetDailyTargetTimes(dailyLvl, out float goldSec, out float silverSec);
+            float best = GetTodayDailyBestTime();
+            if (best <= 0.01f || (runTimeTaken > 0.01f && runTimeTaken < best)) best = runTimeTaken;
+            DailyMedalRank rank = GetDailyRankForTime(best, goldSec, silverSec);
+            return $"GEOMETRY BOX MAZE • DAILY CHALLENGE #{GetDailySeed()}\n"
+                 + $"Medal Tier: {GetDailyRankLabel(rank)} MEDAL\n"
+                 + $"Run: {runTimeTaken:0.0}s | Best Today: {best:0.0}s\n"
+                 + $"Cutoffs: Gold <= {goldSec:0}s | Silver <= {silverSec:0}s\n"
+                 + $"Daily Streak: {DailyStreak}d";
+        }
+
+        private const string PREF_DAILY_BEST_RANK = "GeometryMaze_DailyBestRank_";
+
+        public static DailyMedalRank GetTodayDailySavedRank()
+        {
+            return (DailyMedalRank)Mathf.Clamp(PlayerPrefs.GetInt(PREF_DAILY_BEST_RANK + TodayUtcKey, 0), 0, 3);
+        }
+
+        public static int CompleteDailyChallenge(float timeTaken, float goldSec = 16f, float silverSec = 24f)
         {
             string today = TodayUtcKey;
             string prevDay = PlayerPrefs.GetString(PREF_DAILY_DONE_DATE, string.Empty);
@@ -256,6 +335,8 @@ namespace GeometryBoxMaze
             if (prevBest <= 0.01f || timeTaken < prevBest)
             {
                 PlayerPrefs.SetFloat(PREF_DAILY_BEST_SEC + today, timeTaken);
+                DailyMedalRank rank = GetDailyRankForTime(timeTaken, goldSec, silverSec);
+                PlayerPrefs.SetInt(PREF_DAILY_BEST_RANK + today, (int)rank);
             }
 
             int reward = firstToday ? 150 : 30;

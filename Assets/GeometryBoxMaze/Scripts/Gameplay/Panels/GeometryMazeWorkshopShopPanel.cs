@@ -27,7 +27,9 @@ namespace GeometryBoxMaze
         {
             MarbleSkin = 0,
             BoardTheme = 1,
-            UiTheme = 2
+            UiTheme = 2,
+            Trail = 3,
+            Sticker = 4
         }
 
         private const int TRAIL_DOT_COUNT = 7;
@@ -44,12 +46,18 @@ namespace GeometryBoxMaze
         [SerializeField] private Button tabMarblesBtn;
         [SerializeField] private Button tabThemesBtn;
         [SerializeField] private Button tabUiThemesBtn;
+        [SerializeField] private Button tabTrailsBtn;
+        [SerializeField] private Button tabStickersBtn;
         [SerializeField] private TMP_Text tabMarblesLabel;
         [SerializeField] private TMP_Text tabThemesLabel;
         [SerializeField] private TMP_Text tabUiThemesLabel;
+        [SerializeField] private TMP_Text tabTrailsLabel;
+        [SerializeField] private TMP_Text tabStickersLabel;
         [SerializeField] private GameObject marblesSectionRoot;
         [SerializeField] private GameObject themesSectionRoot;
         [SerializeField] private GameObject uiThemesSectionRoot;
+        [SerializeField] private GameObject trailsSectionRoot;
+        [SerializeField] private GameObject stickersSectionRoot;
         [SerializeField] private ScrollRect shopScrollRect;
         [SerializeField] private RectTransform shopScrollViewport;
         [SerializeField] private RectTransform shopScrollContent;
@@ -72,6 +80,8 @@ namespace GeometryBoxMaze
         [SerializeField] private RectTransform stageBallShadowRt;
         [SerializeField] private Image stageBallImage;
         [SerializeField] private Image[] stageTrailDots = new Image[TRAIL_DOT_COUNT];
+        [SerializeField] private Image stageStickerBadgeBg;
+        [SerializeField] private Image stageStickerBadgeStar;
 
         [Header("Footer CTA")]
         [SerializeField] private TMP_Text footerSelTitleText;
@@ -107,6 +117,20 @@ namespace GeometryBoxMaze
         [SerializeField] private List<TMP_Text> uiThemeTrialLabels = new List<TMP_Text>();
         [SerializeField] private List<TMP_Text> uiThemeSubLabels = new List<TMP_Text>();
 
+        [SerializeField] private List<Button> trailSelectButtons = new List<Button>();
+        [SerializeField] private List<Image> trailOutlineImages = new List<Image>();
+        [SerializeField] private List<Button> trailButtons = new List<Button>();
+        [SerializeField] private List<TMP_Text> trailButtonLabels = new List<TMP_Text>();
+        [SerializeField] private List<Button> trailTrialButtons = new List<Button>();
+        [SerializeField] private List<TMP_Text> trailTrialLabels = new List<TMP_Text>();
+        [SerializeField] private List<TMP_Text> trailSubLabels = new List<TMP_Text>();
+
+        [SerializeField] private List<Button> stickerSelectButtons = new List<Button>();
+        [SerializeField] private List<Image> stickerOutlineImages = new List<Image>();
+        [SerializeField] private List<Button> stickerButtons = new List<Button>();
+        [SerializeField] private List<TMP_Text> stickerButtonLabels = new List<TMP_Text>();
+        [SerializeField] private List<TMP_Text> stickerSubLabels = new List<TMP_Text>();
+
         private readonly List<Material> skinPreviewMaterials = new List<Material>();
         private Material stageBallMaterial;
         private Sprite cachedChromeBallSprite;
@@ -115,10 +139,12 @@ namespace GeometryBoxMaze
         private Action onWatchAdCoinsCb;
         private Action onPlayWithTrial;
 
-        private int activeShopTab; // 0 = Marbles, 1 = Board Skins, 2 = UI Themes
+        private int activeShopTab; // 0=Marbles, 1=Trails, 2=Boards, 3=UI Themes, 4=Stickers
         private int previewSkinIndex;
         private int previewThemeIndex;
         private int previewUiThemeIndex;
+        private int previewTrailIndex;
+        private int previewStickerIndex;
         private ShopItemKind lastSelectionKind = ShopItemKind.MarbleSkin;
 
         private float stageAnimTime;
@@ -252,7 +278,7 @@ namespace GeometryBoxMaze
         public void Open()
         {
             SyncEquippedIndicesToPreview();
-            lastSelectionKind = (ShopItemKind)Mathf.Clamp(activeShopTab, 0, 2);
+            lastSelectionKind = ResolveKindForTab(activeShopTab);
             ResetStageBallMotion();
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
@@ -360,8 +386,10 @@ namespace GeometryBoxMaze
             }
 
             if (marblesSectionRoot != null) marblesSectionRoot.SetActive(activeShopTab == 0);
-            if (themesSectionRoot != null) themesSectionRoot.SetActive(activeShopTab == 1);
-            if (uiThemesSectionRoot != null) uiThemesSectionRoot.SetActive(activeShopTab == 2);
+            if (trailsSectionRoot != null) trailsSectionRoot.SetActive(activeShopTab == 1);
+            if (themesSectionRoot != null) themesSectionRoot.SetActive(activeShopTab == 2);
+            if (uiThemesSectionRoot != null) uiThemesSectionRoot.SetActive(activeShopTab == 3);
+            if (stickersSectionRoot != null) stickersSectionRoot.SetActive(activeShopTab == 4);
             if (shopScrollContent != null)
             {
                 shopScrollContent.sizeDelta = new Vector2(0f, GetShopSectionContentHeight(activeShopTab));
@@ -376,29 +404,50 @@ namespace GeometryBoxMaze
                 tabMarblesLabel.text = $"MARBLES ({GeometryMazeCosmetics.SkinCount})";
                 tabMarblesLabel.color = activeShopTab == 0 ? Color.white : GeometryMazeUIKit.InkMuted;
             }
+            if (tabTrailsBtn != null && tabTrailsBtn.targetGraphic is Image trTabBg)
+            {
+                trTabBg.color = activeShopTab == 1 ? new Color(0.54f, 0.24f, 0.86f, 1f) : GeometryMazeUIKit.PaperChip;
+            }
+            if (tabTrailsLabel != null)
+            {
+                tabTrailsLabel.text = $"TRAILS ({GeometryMazeCosmetics.TrailCount})";
+                tabTrailsLabel.color = activeShopTab == 1 ? Color.white : GeometryMazeUIKit.InkMuted;
+            }
             if (tabThemesBtn != null && tabThemesBtn.targetGraphic is Image tTabBg)
             {
-                tTabBg.color = activeShopTab == 1 ? GeometryMazeUIKit.AmberSwitch : GeometryMazeUIKit.PaperChip;
+                tTabBg.color = activeShopTab == 2 ? GeometryMazeUIKit.AmberSwitch : GeometryMazeUIKit.PaperChip;
             }
             if (tabThemesLabel != null)
             {
                 tabThemesLabel.text = $"BOARDS ({GeometryMazeCosmetics.ThemeCount})";
-                tabThemesLabel.color = activeShopTab == 1 ? Color.white : GeometryMazeUIKit.InkMuted;
+                tabThemesLabel.color = activeShopTab == 2 ? Color.white : GeometryMazeUIKit.InkMuted;
             }
             if (tabUiThemesBtn != null && tabUiThemesBtn.targetGraphic is Image uTabBg)
             {
-                uTabBg.color = activeShopTab == 2 ? new Color(0.18f, 0.34f, 0.78f, 1f) : GeometryMazeUIKit.PaperChip;
+                uTabBg.color = activeShopTab == 3 ? new Color(0.18f, 0.34f, 0.78f, 1f) : GeometryMazeUIKit.PaperChip;
             }
             if (tabUiThemesLabel != null)
             {
-                tabUiThemesLabel.text = $"UI THEMES ({GeometryMazeCosmetics.UiThemeCount})";
-                tabUiThemesLabel.color = activeShopTab == 2 ? Color.white : GeometryMazeUIKit.InkMuted;
+                tabUiThemesLabel.text = $"THEMES ({GeometryMazeCosmetics.UiThemeCount})";
+                tabUiThemesLabel.color = activeShopTab == 3 ? Color.white : GeometryMazeUIKit.InkMuted;
+            }
+            if (tabStickersBtn != null && tabStickersBtn.targetGraphic is Image stTabBg)
+            {
+                stTabBg.color = activeShopTab == 4 ? GeometryMazeUIKit.EmeraldPlay : GeometryMazeUIKit.PaperChip;
+            }
+            if (tabStickersLabel != null)
+            {
+                int unlCount = GeometryMazeCosmetics.GetUnlockedStickerCount(GeometryMazeProgress.TotalStarsEarnedQuick);
+                tabStickersLabel.text = $"STICKERS ({unlCount}/{GeometryMazeCosmetics.StickerCount})";
+                tabStickersLabel.color = activeShopTab == 4 ? Color.white : GeometryMazeUIKit.InkMuted;
             }
 
             Color trialTeal = new Color(0.08f, 0.62f, 0.50f, 1f);
             RefreshSkinTiles(trialTeal);
+            RefreshTrailTiles(trialTeal);
             RefreshThemeTiles(trialTeal);
             RefreshUiThemeTiles(trialTeal);
+            RefreshStickerTiles();
             ApplyLiveBoardAndMarblePreview();
             RefreshFooterCta();
         }
@@ -413,12 +462,20 @@ namespace GeometryBoxMaze
             tabMarblesBtn = null;
             tabThemesBtn = null;
             tabUiThemesBtn = null;
+            tabTrailsBtn = null;
+            tabStickersBtn = null;
             tabMarblesLabel = null;
             tabThemesLabel = null;
             tabUiThemesLabel = null;
+            tabTrailsLabel = null;
+            tabStickersLabel = null;
             marblesSectionRoot = null;
             themesSectionRoot = null;
             uiThemesSectionRoot = null;
+            trailsSectionRoot = null;
+            stickersSectionRoot = null;
+            stageStickerBadgeBg = null;
+            stageStickerBadgeStar = null;
             shopScrollRect = null;
             shopScrollViewport = null;
             shopScrollContent = null;
@@ -469,6 +526,18 @@ namespace GeometryBoxMaze
             uiThemeTrialButtons.Clear();
             uiThemeTrialLabels.Clear();
             uiThemeSubLabels.Clear();
+            trailSelectButtons.Clear();
+            trailOutlineImages.Clear();
+            trailButtons.Clear();
+            trailButtonLabels.Clear();
+            trailTrialButtons.Clear();
+            trailTrialLabels.Clear();
+            trailSubLabels.Clear();
+            stickerSelectButtons.Clear();
+            stickerOutlineImages.Clear();
+            stickerButtons.Clear();
+            stickerButtonLabels.Clear();
+            stickerSubLabels.Clear();
         }
 
         private bool NeedsWorkshopUpgrade()
@@ -478,17 +547,23 @@ namespace GeometryBoxMaze
             if (shell.Find("LiveBoardStage") == null) return true;
             if (shell.Find("WorkshopFooter/FooterTrialBtn") == null) return true;
             if (shell.Find("TabBar/TabUiThemesBtn") == null) return true;
+            if (shell.Find("TabBar/TabTrailsBtn") == null) return true;
+            if (shell.Find("TabBar/TabStickersBtn") == null) return true;
             if ((shell.Find("WorkshopHeader") as RectTransform)?.sizeDelta.y < 120f) return true;
 
             Transform content = shell.Find("CatalogViewport/CatalogContent");
             if (content == null) return true;
             Transform mRoot = content.Find("MarblesSection");
+            Transform trRoot = content.Find("TrailsSection");
             Transform tRoot = content.Find("ThemesSection");
             Transform uRoot = content.Find("UiThemesSection");
-            if (mRoot == null || tRoot == null || uRoot == null) return true;
+            Transform sRoot = content.Find("StickersSection");
+            if (mRoot == null || trRoot == null || tRoot == null || uRoot == null || sRoot == null) return true;
             return mRoot.childCount != GeometryMazeCosmetics.SkinCount
+                || trRoot.childCount != GeometryMazeCosmetics.TrailCount
                 || tRoot.childCount != GeometryMazeCosmetics.ThemeCount
-                || uRoot.childCount != GeometryMazeCosmetics.UiThemeCount;
+                || uRoot.childCount != GeometryMazeCosmetics.UiThemeCount
+                || sRoot.childCount != GeometryMazeCosmetics.StickerCount;
         }
 
         private void BuildWorkshopHeader(Transform shellParent, Sprite pillSprite, TMP_FontAsset font, GeometryMazeShopPreviewSprites ps)
@@ -539,29 +614,45 @@ namespace GeometryBoxMaze
             tabRt.anchoredPosition = new Vector2(0f, -688f);
             tabRt.sizeDelta = new Vector2(-40f, 84f);
 
-            tabMarblesBtn = GeometryMazeUIKit.CreateButton(tabBar.transform, "TabMarblesBtn", $"MARBLES ({GeometryMazeCosmetics.SkinCount})", Vector2.zero, Vector2.zero, pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 24f, font, out tabMarblesLabel);
-            ConfigureAutoSizeLabel(tabMarblesLabel, 17f, 25f);
+            tabMarblesBtn = GeometryMazeUIKit.CreateButton(tabBar.transform, "TabMarblesBtn", $"MARBLES ({GeometryMazeCosmetics.SkinCount})", Vector2.zero, Vector2.zero, pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 20f, font, out tabMarblesLabel);
+            ConfigureAutoSizeLabel(tabMarblesLabel, 13f, 21f);
             RectTransform tmRt = tabMarblesBtn.GetComponent<RectTransform>();
             tmRt.anchorMin = new Vector2(0f, 0f);
-            tmRt.anchorMax = new Vector2(0.324f, 1f);
+            tmRt.anchorMax = new Vector2(0.190f, 1f);
             tmRt.offsetMin = Vector2.zero;
             tmRt.offsetMax = Vector2.zero;
 
-            tabThemesBtn = GeometryMazeUIKit.CreateButton(tabBar.transform, "TabThemesBtn", $"BOARDS ({GeometryMazeCosmetics.ThemeCount})", Vector2.zero, Vector2.zero, pillSprite, GeometryMazeUIKit.PaperChip, GeometryMazeUIKit.InkMuted, 24f, font, out tabThemesLabel);
-            ConfigureAutoSizeLabel(tabThemesLabel, 17f, 25f);
+            tabTrailsBtn = GeometryMazeUIKit.CreateButton(tabBar.transform, "TabTrailsBtn", $"TRAILS ({GeometryMazeCosmetics.TrailCount})", Vector2.zero, Vector2.zero, pillSprite, GeometryMazeUIKit.PaperChip, GeometryMazeUIKit.InkMuted, 20f, font, out tabTrailsLabel);
+            ConfigureAutoSizeLabel(tabTrailsLabel, 13f, 21f);
+            RectTransform trRt = tabTrailsBtn.GetComponent<RectTransform>();
+            trRt.anchorMin = new Vector2(0.202f, 0f);
+            trRt.anchorMax = new Vector2(0.392f, 1f);
+            trRt.offsetMin = Vector2.zero;
+            trRt.offsetMax = Vector2.zero;
+
+            tabThemesBtn = GeometryMazeUIKit.CreateButton(tabBar.transform, "TabThemesBtn", $"BOARDS ({GeometryMazeCosmetics.ThemeCount})", Vector2.zero, Vector2.zero, pillSprite, GeometryMazeUIKit.PaperChip, GeometryMazeUIKit.InkMuted, 20f, font, out tabThemesLabel);
+            ConfigureAutoSizeLabel(tabThemesLabel, 13f, 21f);
             RectTransform ttRt = tabThemesBtn.GetComponent<RectTransform>();
-            ttRt.anchorMin = new Vector2(0.338f, 0f);
-            ttRt.anchorMax = new Vector2(0.662f, 1f);
+            ttRt.anchorMin = new Vector2(0.404f, 0f);
+            ttRt.anchorMax = new Vector2(0.594f, 1f);
             ttRt.offsetMin = Vector2.zero;
             ttRt.offsetMax = Vector2.zero;
 
-            tabUiThemesBtn = GeometryMazeUIKit.CreateButton(tabBar.transform, "TabUiThemesBtn", $"UI THEMES ({GeometryMazeCosmetics.UiThemeCount})", Vector2.zero, Vector2.zero, pillSprite, GeometryMazeUIKit.PaperChip, GeometryMazeUIKit.InkMuted, 24f, font, out tabUiThemesLabel);
-            ConfigureAutoSizeLabel(tabUiThemesLabel, 17f, 25f);
+            tabUiThemesBtn = GeometryMazeUIKit.CreateButton(tabBar.transform, "TabUiThemesBtn", $"THEMES ({GeometryMazeCosmetics.UiThemeCount})", Vector2.zero, Vector2.zero, pillSprite, GeometryMazeUIKit.PaperChip, GeometryMazeUIKit.InkMuted, 20f, font, out tabUiThemesLabel);
+            ConfigureAutoSizeLabel(tabUiThemesLabel, 13f, 21f);
             RectTransform tuRt = tabUiThemesBtn.GetComponent<RectTransform>();
-            tuRt.anchorMin = new Vector2(0.676f, 0f);
-            tuRt.anchorMax = new Vector2(1f, 1f);
+            tuRt.anchorMin = new Vector2(0.606f, 0f);
+            tuRt.anchorMax = new Vector2(0.796f, 1f);
             tuRt.offsetMin = Vector2.zero;
             tuRt.offsetMax = Vector2.zero;
+
+            tabStickersBtn = GeometryMazeUIKit.CreateButton(tabBar.transform, "TabStickersBtn", $"STICKERS (0/{GeometryMazeCosmetics.StickerCount})", Vector2.zero, Vector2.zero, pillSprite, GeometryMazeUIKit.PaperChip, GeometryMazeUIKit.InkMuted, 20f, font, out tabStickersLabel);
+            ConfigureAutoSizeLabel(tabStickersLabel, 12f, 20f);
+            RectTransform stRt = tabStickersBtn.GetComponent<RectTransform>();
+            stRt.anchorMin = new Vector2(0.808f, 0f);
+            stRt.anchorMax = new Vector2(1f, 1f);
+            stRt.offsetMin = Vector2.zero;
+            stRt.offsetMax = Vector2.zero;
         }
 
         private void BuildLiveBoardStage(Transform shellParent, Sprite pillSprite, TMP_FontAsset font, GeometryMazeShopPreviewSprites ps)
@@ -694,6 +785,11 @@ namespace GeometryBoxMaze
                 GeometryMazeUIKit.CreateImage(miniBoardRig, "StageAcrylicSheen", Vector2.zero, new Vector2(436f, 356f), ps.acrylicLid, new Color(1f, 1f, 1f, 0.22f), false, false);
             }
 
+            stageStickerBadgeBg = GeometryMazeUIKit.CreateImage(miniBoardRig, "StageStickerBadge", new Vector2(182f, 138f), new Vector2(44f, 44f), ps.circle, GeometryMazeUIKit.SkyAccent, true, false);
+            stageStickerBadgeBg.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+            stageStickerBadgeStar = GeometryMazeUIKit.CreateImage(stageStickerBadgeBg.transform, "Star", Vector2.zero, new Vector2(30f, 30f), GeometryMazeRuntimeSprites.GetSparkStarSprite(), GeometryMazeUIKit.GoldStar, true, false);
+            stageStickerBadgeBg.gameObject.SetActive(false);
+
             GameObject boardBadge = GeometryMazeUIKit.CreateCard(stage.transform, "PreviewBoardPill", Vector2.zero, new Vector2(360f, 38f), pillSprite, GeometryMazeUIKit.FloatHudDark, false);
             GeometryMazeUIKit.PinTopLeft(boardBadge.GetComponent<RectTransform>(), new Vector2(14f, -12f));
             previewBoardPillText = GeometryMazeUIKit.CreateText(boardBadge.transform, "Txt", "BOARD: CLASSIC GEOMETRY", Vector2.zero, new Vector2(336f, 32f), 16f, Color.white, TextAlignmentOptions.Center, font);
@@ -761,10 +857,14 @@ namespace GeometryBoxMaze
             if (hitImg.canvasRenderer != null) hitImg.canvasRenderer.cullTransparentMesh = false;
 
             BuildMarbleTilesSection(cardSprite, pillSprite, font, ps);
+            BuildTrailTilesSection(cardSprite, pillSprite, font, ps);
             BuildThemeTilesSection(cardSprite, pillSprite, font, ps);
             BuildUiThemeTilesSection(cardSprite, pillSprite, font, ps);
+            BuildStickerTilesSection(cardSprite, pillSprite, font, ps);
+            trailsSectionRoot.SetActive(false);
             themesSectionRoot.SetActive(false);
             uiThemesSectionRoot.SetActive(false);
+            stickersSectionRoot.SetActive(false);
         }
 
         private void BuildMarbleTilesSection(Sprite cardSprite, Sprite pillSprite, TMP_FontAsset font, GeometryMazeShopPreviewSprites ps)
@@ -1022,6 +1122,127 @@ namespace GeometryBoxMaze
             }
         }
 
+        private void BuildTrailTilesSection(Sprite cardSprite, Sprite pillSprite, TMP_FontAsset font, GeometryMazeShopPreviewSprites ps)
+        {
+            var trails = GeometryMazeCosmetics.MarbleTrails;
+            int rows = Mathf.Max(1, Mathf.CeilToInt(trails.Count / 2f));
+            float secHeight = rows * 294f + 36f;
+
+            trailsSectionRoot = new GameObject("TrailsSection");
+            trailsSectionRoot.transform.SetParent(shopScrollContent, false);
+            RectTransform trsRt = trailsSectionRoot.AddComponent<RectTransform>();
+            trsRt.anchorMin = new Vector2(0.5f, 1f);
+            trsRt.anchorMax = new Vector2(0.5f, 1f);
+            trsRt.pivot = new Vector2(0.5f, 1f);
+            trsRt.anchoredPosition = Vector2.zero;
+            trsRt.sizeDelta = new Vector2(960f, secHeight);
+
+            for (int i = 0; i < trails.Count; i++)
+            {
+                var tr = trails[i];
+                int col = i % 2;
+                int row = i / 2;
+                float px = col == 0 ? -240f : 240f;
+                float py = -150f - row * 294f;
+
+                GameObject outline = GeometryMazeUIKit.CreateCard(trailsSectionRoot.transform, $"TrailTile_{i}", new Vector2(px, py), new Vector2(462f, 274f), cardSprite, new Color(0.54f, 0.24f, 0.86f, 1f), raycastTarget: true);
+                RectTransform tRt = outline.GetComponent<RectTransform>();
+                tRt.anchorMin = new Vector2(0.5f, 1f);
+                tRt.anchorMax = new Vector2(0.5f, 1f);
+                tRt.pivot = new Vector2(0.5f, 0.5f);
+                tRt.anchoredPosition = new Vector2(px, py);
+
+                Button selBtn = outline.AddComponent<Button>();
+                selBtn.targetGraphic = outline.GetComponent<Image>();
+                trailSelectButtons.Add(selBtn);
+                trailOutlineImages.Add(outline.GetComponent<Image>());
+
+                GameObject inner = GeometryMazeUIKit.CreateCard(outline.transform, "InnerCard", Vector2.zero, Vector2.zero, cardSprite, GeometryMazeUIKit.PaperChip, raycastTarget: false);
+                GeometryMazeUIKit.StretchRect(inner.GetComponent<RectTransform>(), 5f, 5f, 5f, 5f);
+
+                // Mini curved trail swatch strip with 6 graduating beads + marble head
+                GameObject trackBg = GeometryMazeUIKit.CreateCard(inner.transform, "TrailSwatchBg", new Vector2(0f, 64f), new Vector2(400f, 92f), pillSprite, new Color(0.11f, 0.14f, 0.22f, 1f), raycastTarget: false);
+                for (int d = 0; d < 6; d++)
+                {
+                    float u = d / 5f;
+                    Color beadCol = tr.particleStyle == 4
+                        ? Color.HSVToRGB(u * 0.82f, 0.85f, 1f)
+                        : Color.Lerp(tr.endColor, tr.startColor, u);
+                    beadCol.a = Mathf.Lerp(0.32f, 0.96f, u);
+                    float sz = Mathf.Lerp(14f, 34f, u);
+                    float bx = Mathf.Lerp(-120f, 65f, u);
+                    float by = Mathf.Sin(u * Mathf.PI * 1.4f) * 14f;
+                    GeometryMazeUIKit.CreateImage(trackBg.transform, $"Bead_{d}", new Vector2(bx, by), new Vector2(sz, sz), ps.circle, beadCol, true, false);
+                }
+                GeometryMazeUIKit.CreateImage(trackBg.transform, "HeadBall", new Vector2(110f, -4f), new Vector2(46f, 46f), ps.chromeBall, Color.white, true, false);
+
+                GeometryMazeUIKit.CreateText(inner.transform, "Name", tr.displayName, new Vector2(0f, -6f), new Vector2(420f, 38f), 24f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Center, font);
+                trailSubLabels.Add(GeometryMazeUIKit.CreateText(inner.transform, "Sub", string.IsNullOrWhiteSpace(tr.subtitle) ? "MARBLE TRAIL" : tr.subtitle.ToUpperInvariant(), new Vector2(0f, -38f), new Vector2(420f, 28f), 18f, GeometryMazeUIKit.InkMuted, TextAlignmentOptions.Center, font));
+
+                Button btn = GeometryMazeUIKit.CreateButton(inner.transform, "ActionBtn", "EQUIP", new Vector2(0f, -88f), new Vector2(386f, 62f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 24f, font, out TMP_Text lbl);
+                ConfigureAutoSizeLabel(lbl, 15f, 24f);
+                trailButtons.Add(btn);
+                trailButtonLabels.Add(lbl);
+
+                Button trialBtn = GeometryMazeUIKit.CreateButton(inner.transform, "TrialBtn", "AD: TRY FREE\n1 LEVEL", new Vector2(98f, -88f), new Vector2(186f, 62f), pillSprite, new Color(0.08f, 0.62f, 0.50f, 1f), Color.white, 17f, font, out TMP_Text trialLbl);
+                ConfigureAutoSizeLabel(trialLbl, 13f, 19f);
+                trailTrialButtons.Add(trialBtn);
+                trailTrialLabels.Add(trialLbl);
+            }
+        }
+
+        private void BuildStickerTilesSection(Sprite cardSprite, Sprite pillSprite, TMP_FontAsset font, GeometryMazeShopPreviewSprites ps)
+        {
+            var stickers = GeometryMazeCosmetics.MilestoneStickers;
+            int rows = Mathf.Max(1, Mathf.CeilToInt(stickers.Count / 2f));
+            float secHeight = rows * 254f + 36f;
+
+            stickersSectionRoot = new GameObject("StickersSection");
+            stickersSectionRoot.transform.SetParent(shopScrollContent, false);
+            RectTransform ssRt = stickersSectionRoot.AddComponent<RectTransform>();
+            ssRt.anchorMin = new Vector2(0.5f, 1f);
+            ssRt.anchorMax = new Vector2(0.5f, 1f);
+            ssRt.pivot = new Vector2(0.5f, 1f);
+            ssRt.anchoredPosition = Vector2.zero;
+            ssRt.sizeDelta = new Vector2(960f, secHeight);
+
+            Sprite starSpr = GeometryMazeRuntimeSprites.GetSparkStarSprite();
+            for (int i = 0; i < stickers.Count; i++)
+            {
+                var st = stickers[i];
+                int col = i % 2;
+                int row = i / 2;
+                float px = col == 0 ? -240f : 240f;
+                float py = -132f - row * 254f;
+
+                GameObject outline = GeometryMazeUIKit.CreateCard(stickersSectionRoot.transform, $"StickerTile_{i}", new Vector2(px, py), new Vector2(462f, 234f), cardSprite, st.accentColor, raycastTarget: true);
+                RectTransform tRt = outline.GetComponent<RectTransform>();
+                tRt.anchorMin = new Vector2(0.5f, 1f);
+                tRt.anchorMax = new Vector2(0.5f, 1f);
+                tRt.pivot = new Vector2(0.5f, 0.5f);
+                tRt.anchoredPosition = new Vector2(px, py);
+
+                Button selBtn = outline.AddComponent<Button>();
+                selBtn.targetGraphic = outline.GetComponent<Image>();
+                stickerSelectButtons.Add(selBtn);
+                stickerOutlineImages.Add(outline.GetComponent<Image>());
+
+                GameObject inner = GeometryMazeUIKit.CreateCard(outline.transform, "InnerCard", Vector2.zero, Vector2.zero, cardSprite, GeometryMazeUIKit.PaperChip, raycastTarget: false);
+                GeometryMazeUIKit.StretchRect(inner.GetComponent<RectTransform>(), 5f, 5f, 5f, 5f);
+
+                Image disc = GeometryMazeUIKit.CreateImage(inner.transform, "StickerDisc", new Vector2(-136f, 28f), new Vector2(96f, 96f), ps.circle, st.secondaryColor, true, false);
+                GeometryMazeUIKit.CreateImage(disc.transform, "StarCore", Vector2.zero, new Vector2(62f, 62f), starSpr, st.accentColor, true, false);
+
+                GeometryMazeUIKit.CreateText(inner.transform, "Name", st.displayName, new Vector2(54f, 44f), new Vector2(280f, 38f), 23f, GeometryMazeUIKit.InkDark, TextAlignmentOptions.Left, font);
+                stickerSubLabels.Add(GeometryMazeUIKit.CreateText(inner.transform, "Sub", $"EARN {st.requiredStars}★ TO UNLOCK", new Vector2(54f, 8f), new Vector2(280f, 32f), 18f, GeometryMazeUIKit.InkMuted, TextAlignmentOptions.Left, font));
+
+                Button btn = GeometryMazeUIKit.CreateButton(inner.transform, "ActionBtn", "EQUIP STICKER", new Vector2(0f, -66f), new Vector2(396f, 60f), pillSprite, GeometryMazeUIKit.SkyAccent, Color.white, 22f, font, out TMP_Text lbl);
+                ConfigureAutoSizeLabel(lbl, 15f, 23f);
+                stickerButtons.Add(btn);
+                stickerButtonLabels.Add(lbl);
+            }
+        }
+
         private void BuildShopFooterBar(Transform shellParent, Sprite pillSprite, TMP_FontAsset font)
         {
             GameObject footer = GeometryMazeUIKit.CreateCard(shellParent, "WorkshopFooter", Vector2.zero, Vector2.zero, null, new Color(0.985f, 0.972f, 0.935f, 0.98f), raycastTarget: true);
@@ -1118,6 +1339,8 @@ namespace GeometryBoxMaze
                     {
                         if (stageTrailDots[d] == null) stageTrailDots[d] = rig.Find($"StageTrailDot_{d}")?.GetComponent<Image>();
                     }
+                    if (stageStickerBadgeBg == null) stageStickerBadgeBg = rig.Find("StageStickerBadge")?.GetComponent<Image>();
+                    if (stageStickerBadgeStar == null && stageStickerBadgeBg != null) stageStickerBadgeStar = stageStickerBadgeBg.transform.Find("Star")?.GetComponent<Image>();
                 }
             }
 
@@ -1125,11 +1348,15 @@ namespace GeometryBoxMaze
             if (tabBar != null)
             {
                 if (tabMarblesBtn == null) tabMarblesBtn = tabBar.Find("TabMarblesBtn")?.GetComponent<Button>();
+                if (tabTrailsBtn == null) tabTrailsBtn = tabBar.Find("TabTrailsBtn")?.GetComponent<Button>();
                 if (tabThemesBtn == null) tabThemesBtn = tabBar.Find("TabThemesBtn")?.GetComponent<Button>();
                 if (tabUiThemesBtn == null) tabUiThemesBtn = tabBar.Find("TabUiThemesBtn")?.GetComponent<Button>();
+                if (tabStickersBtn == null) tabStickersBtn = tabBar.Find("TabStickersBtn")?.GetComponent<Button>();
                 if (tabMarblesLabel == null && tabMarblesBtn != null) tabMarblesLabel = tabMarblesBtn.GetComponentInChildren<TMP_Text>(true);
+                if (tabTrailsLabel == null && tabTrailsBtn != null) tabTrailsLabel = tabTrailsBtn.GetComponentInChildren<TMP_Text>(true);
                 if (tabThemesLabel == null && tabThemesBtn != null) tabThemesLabel = tabThemesBtn.GetComponentInChildren<TMP_Text>(true);
                 if (tabUiThemesLabel == null && tabUiThemesBtn != null) tabUiThemesLabel = tabUiThemesBtn.GetComponentInChildren<TMP_Text>(true);
+                if (tabStickersLabel == null && tabStickersBtn != null) tabStickersLabel = tabStickersBtn.GetComponentInChildren<TMP_Text>(true);
             }
 
             Transform vp = shell.Find("CatalogViewport");
@@ -1142,8 +1369,10 @@ namespace GeometryBoxMaze
                 {
                     shopScrollContent = content as RectTransform;
                     if (marblesSectionRoot == null) marblesSectionRoot = content.Find("MarblesSection")?.gameObject;
+                    if (trailsSectionRoot == null) trailsSectionRoot = content.Find("TrailsSection")?.gameObject;
                     if (themesSectionRoot == null) themesSectionRoot = content.Find("ThemesSection")?.gameObject;
                     if (uiThemesSectionRoot == null) uiThemesSectionRoot = content.Find("UiThemesSection")?.gameObject;
+                    if (stickersSectionRoot == null) stickersSectionRoot = content.Find("StickersSection")?.gameObject;
                 }
             }
 
@@ -1172,6 +1401,18 @@ namespace GeometryBoxMaze
             {
                 CacheTileRefsFromSection(uiThemesSectionRoot.transform, "UiThemeTile_", GeometryMazeCosmetics.UiThemeCount,
                     uiThemeSelectButtons, uiThemeOutlineImages, uiThemeButtons, uiThemeButtonLabels, uiThemeTrialButtons, uiThemeTrialLabels, uiThemeSubLabels, null);
+            }
+            if (trailsSectionRoot != null && trailButtons.Count != GeometryMazeCosmetics.TrailCount)
+            {
+                CacheTileRefsFromSection(trailsSectionRoot.transform, "TrailTile_", GeometryMazeCosmetics.TrailCount,
+                    trailSelectButtons, trailOutlineImages, trailButtons, trailButtonLabels, trailTrialButtons, trailTrialLabels, trailSubLabels, null);
+            }
+            if (stickersSectionRoot != null && stickerButtons.Count != GeometryMazeCosmetics.StickerCount)
+            {
+                List<Button> unusedTrialBtns = new List<Button>();
+                List<TMP_Text> unusedTrialLbls = new List<TMP_Text>();
+                CacheTileRefsFromSection(stickersSectionRoot.transform, "StickerTile_", GeometryMazeCosmetics.StickerCount,
+                    stickerSelectButtons, stickerOutlineImages, stickerButtons, stickerButtonLabels, unusedTrialBtns, unusedTrialLbls, stickerSubLabels, null);
             }
         }
 
@@ -1257,15 +1498,25 @@ namespace GeometryBoxMaze
                 tabMarblesBtn.onClick.RemoveAllListeners();
                 tabMarblesBtn.onClick.AddListener(() => SwitchShopTab(0));
             }
+            if (tabTrailsBtn != null)
+            {
+                tabTrailsBtn.onClick.RemoveAllListeners();
+                tabTrailsBtn.onClick.AddListener(() => SwitchShopTab(1));
+            }
             if (tabThemesBtn != null)
             {
                 tabThemesBtn.onClick.RemoveAllListeners();
-                tabThemesBtn.onClick.AddListener(() => SwitchShopTab(1));
+                tabThemesBtn.onClick.AddListener(() => SwitchShopTab(2));
             }
             if (tabUiThemesBtn != null)
             {
                 tabUiThemesBtn.onClick.RemoveAllListeners();
-                tabUiThemesBtn.onClick.AddListener(() => SwitchShopTab(2));
+                tabUiThemesBtn.onClick.AddListener(() => SwitchShopTab(3));
+            }
+            if (tabStickersBtn != null)
+            {
+                tabStickersBtn.onClick.RemoveAllListeners();
+                tabStickersBtn.onClick.AddListener(() => SwitchShopTab(4));
             }
 
             if (footerActionBtn != null)
@@ -1280,8 +1531,10 @@ namespace GeometryBoxMaze
             }
 
             BindTileList(ShopItemKind.MarbleSkin, GeometryMazeCosmetics.SkinCount, skinSelectButtons, skinButtons, skinTrialButtons);
+            BindTileList(ShopItemKind.Trail, GeometryMazeCosmetics.TrailCount, trailSelectButtons, trailButtons, trailTrialButtons);
             BindTileList(ShopItemKind.BoardTheme, GeometryMazeCosmetics.ThemeCount, themeSelectButtons, themeButtons, themeTrialButtons);
             BindTileList(ShopItemKind.UiTheme, GeometryMazeCosmetics.UiThemeCount, uiThemeSelectButtons, uiThemeButtons, uiThemeTrialButtons);
+            BindTileList(ShopItemKind.Sticker, GeometryMazeCosmetics.StickerCount, stickerSelectButtons, stickerButtons, new List<Button>());
 
             if (liveBoardStageRt != null && Application.isPlaying)
             {
@@ -1323,12 +1576,26 @@ namespace GeometryBoxMaze
             GeometryMazeProgress.OnProgressChanged += HandleExternalProgressChanged;
         }
 
+        private static ShopItemKind ResolveKindForTab(int tabIdx)
+        {
+            switch (tabIdx)
+            {
+                case 1: return ShopItemKind.Trail;
+                case 2: return ShopItemKind.BoardTheme;
+                case 3: return ShopItemKind.UiTheme;
+                case 4: return ShopItemKind.Sticker;
+                default: return ShopItemKind.MarbleSkin;
+            }
+        }
+
         private int GetPreviewIndexForKind(ShopItemKind kind)
         {
             switch (kind)
             {
                 case ShopItemKind.BoardTheme: return previewThemeIndex;
                 case ShopItemKind.UiTheme: return previewUiThemeIndex;
+                case ShopItemKind.Trail: return previewTrailIndex;
+                case ShopItemKind.Sticker: return previewStickerIndex;
                 default: return previewSkinIndex;
             }
         }
@@ -1393,6 +1660,34 @@ namespace GeometryBoxMaze
                     shopStatusText.color = tri ? GeometryMazeUIKit.EmeraldPlay : GeometryMazeUIKit.InkDark;
                 }
             }
+            else if (kind == ShopItemKind.Trail)
+            {
+                previewTrailIndex = idx;
+                if (shopStatusText != null)
+                {
+                    var tr = GeometryMazeCosmetics.MarbleTrails[idx];
+                    bool unl = GeometryMazeCosmetics.IsTrailUnlocked(idx);
+                    bool tri = GeometryMazeCosmetics.IsTrailTrialActive(idx);
+                    shopStatusText.text = unl
+                        ? $"Previewing Trail: {tr.displayName} (Owned)"
+                        : (tri ? $"Previewing Trail: {tr.displayName} (1-Level Trial Armed!)" : $"Previewing {tr.displayName} — {tr.price} Coins or Watch Ad to Try!");
+                    shopStatusText.color = tri ? GeometryMazeUIKit.EmeraldPlay : GeometryMazeUIKit.InkDark;
+                }
+            }
+            else if (kind == ShopItemKind.Sticker)
+            {
+                previewStickerIndex = idx;
+                if (shopStatusText != null)
+                {
+                    var st = GeometryMazeCosmetics.MilestoneStickers[idx];
+                    int totalStars = GeometryMazeProgress.TotalStarsEarnedQuick;
+                    bool unl = GeometryMazeCosmetics.IsStickerUnlocked(idx, totalStars);
+                    shopStatusText.text = unl
+                        ? $"Sticker Ready: {st.displayName} ({st.requiredStars}★ Milestone Unlocked!)"
+                        : $"{st.displayName} — Earn {st.requiredStars}★ Total Stars to Unlock ({totalStars}/{st.requiredStars}★)";
+                    shopStatusText.color = unl ? GeometryMazeUIKit.EmeraldPlay : GeometryMazeUIKit.InkDark;
+                }
+            }
             else
             {
                 previewSkinIndex = idx;
@@ -1433,11 +1728,13 @@ namespace GeometryBoxMaze
         private void SwitchShopTab(int tabIdx)
         {
             GeometryMazeAudio.PlayTabSwitch();
-            activeShopTab = Mathf.Clamp(tabIdx, 0, 2);
-            lastSelectionKind = (ShopItemKind)activeShopTab;
+            activeShopTab = Mathf.Clamp(tabIdx, 0, 4);
+            lastSelectionKind = ResolveKindForTab(activeShopTab);
             if (marblesSectionRoot != null) marblesSectionRoot.SetActive(activeShopTab == 0);
-            if (themesSectionRoot != null) themesSectionRoot.SetActive(activeShopTab == 1);
-            if (uiThemesSectionRoot != null) uiThemesSectionRoot.SetActive(activeShopTab == 2);
+            if (trailsSectionRoot != null) trailsSectionRoot.SetActive(activeShopTab == 1);
+            if (themesSectionRoot != null) themesSectionRoot.SetActive(activeShopTab == 2);
+            if (uiThemesSectionRoot != null) uiThemesSectionRoot.SetActive(activeShopTab == 3);
+            if (stickersSectionRoot != null) stickersSectionRoot.SetActive(activeShopTab == 4);
             if (shopScrollContent != null)
             {
                 shopScrollContent.sizeDelta = new Vector2(0f, GetShopSectionContentHeight(activeShopTab));
@@ -1453,6 +1750,12 @@ namespace GeometryBoxMaze
         {
             GeometryMazeAudio.PlayClick();
             lastSelectionKind = kind;
+            if (kind == ShopItemKind.Sticker)
+            {
+                ExecuteBuyOrEquip(kind, idx);
+                return;
+            }
+
             int clampedIdx;
             bool unlocked;
             bool trialActive;
@@ -1470,6 +1773,13 @@ namespace GeometryBoxMaze
                 previewUiThemeIndex = clampedIdx;
                 unlocked = GeometryMazeCosmetics.IsUiThemeUnlocked(clampedIdx);
                 trialActive = GeometryMazeCosmetics.IsUiThemeTrialActive(clampedIdx);
+            }
+            else if (kind == ShopItemKind.Trail)
+            {
+                clampedIdx = Mathf.Clamp(idx, 0, Mathf.Max(0, GeometryMazeCosmetics.TrailCount - 1));
+                previewTrailIndex = clampedIdx;
+                unlocked = GeometryMazeCosmetics.IsTrailUnlocked(clampedIdx);
+                trialActive = GeometryMazeCosmetics.IsTrailTrialActive(clampedIdx);
             }
             else
             {
@@ -1508,6 +1818,7 @@ namespace GeometryBoxMaze
                 bool granted;
                 if (kind == ShopItemKind.BoardTheme) granted = GeometryMazeCosmetics.GrantTrialThemeForOneLevel(clampedIdx, out msg);
                 else if (kind == ShopItemKind.UiTheme) granted = GeometryMazeCosmetics.GrantTrialUiThemeForOneLevel(clampedIdx, out msg);
+                else if (kind == ShopItemKind.Trail) granted = GeometryMazeCosmetics.GrantTrialTrailForOneLevel(clampedIdx, out msg);
                 else granted = GeometryMazeCosmetics.GrantTrialSkinForOneLevel(clampedIdx, out msg);
                 if (!granted) return;
 
@@ -1542,6 +1853,18 @@ namespace GeometryBoxMaze
                 clampedIdx = Mathf.Clamp(idx, 0, Mathf.Max(0, GeometryMazeCosmetics.UiThemeCount - 1));
                 previewUiThemeIndex = clampedIdx;
                 ok = GeometryMazeCosmetics.TryBuyOrEquipUiTheme(clampedIdx, out msg);
+            }
+            else if (kind == ShopItemKind.Trail)
+            {
+                clampedIdx = Mathf.Clamp(idx, 0, Mathf.Max(0, GeometryMazeCosmetics.TrailCount - 1));
+                previewTrailIndex = clampedIdx;
+                ok = GeometryMazeCosmetics.TryBuyOrEquipTrail(clampedIdx, out msg);
+            }
+            else if (kind == ShopItemKind.Sticker)
+            {
+                clampedIdx = Mathf.Clamp(idx, 0, Mathf.Max(0, GeometryMazeCosmetics.StickerCount - 1));
+                previewStickerIndex = clampedIdx;
+                ok = GeometryMazeCosmetics.TryEquipSticker(clampedIdx, GeometryMazeProgress.TotalStarsEarnedQuick, out msg);
             }
             else
             {
@@ -1764,6 +2087,107 @@ namespace GeometryBoxMaze
             }
         }
 
+        private void RefreshTrailTiles(Color trialTeal)
+        {
+            var trails = GeometryMazeCosmetics.MarbleTrails;
+            string eqTrail = GeometryMazeCosmetics.EquippedTrailId;
+            Color purpleAccent = new Color(0.54f, 0.24f, 0.86f, 1f);
+            for (int i = 0; i < trailButtons.Count && i < trails.Count; i++)
+            {
+                var tr = trails[i];
+                bool unlocked = GeometryMazeCosmetics.IsTrailUnlocked(i);
+                bool trialActive = GeometryMazeCosmetics.IsTrailTrialActive(i);
+                bool equipped = unlocked && tr.id == eqTrail;
+                bool isPreview = i == previewTrailIndex;
+
+                if (i < trailOutlineImages.Count && trailOutlineImages[i] != null)
+                {
+                    trailOutlineImages[i].color = isPreview
+                        ? purpleAccent
+                        : ((equipped || trialActive) ? GeometryMazeUIKit.EmeraldPlay : new Color(0.84f, 0.80f, 0.72f, 1f));
+                }
+                if (i < trailSubLabels.Count && trailSubLabels[i] != null)
+                {
+                    string baseSub = string.IsNullOrWhiteSpace(tr.subtitle) ? "MARBLE TRAIL" : tr.subtitle.ToUpperInvariant();
+                    trailSubLabels[i].text = trialActive
+                        ? $"TRIAL ON (1 LVL) • {baseSub}"
+                        : (equipped ? $"ACTIVE • {baseSub}" : (isPreview ? $"PREVIEWING • {baseSub}" : baseSub));
+                    trailSubLabels[i].color = trialActive ? trialTeal : (equipped ? GeometryMazeUIKit.EmeraldPlay : GeometryMazeUIKit.InkMuted);
+                }
+
+                if (trailButtons[i] != null)
+                {
+                    RectTransform actRt = trailButtons[i].GetComponent<RectTransform>();
+                    if (actRt != null)
+                    {
+                        actRt.anchoredPosition = unlocked ? new Vector2(0f, -88f) : new Vector2(-98f, -88f);
+                        actRt.sizeDelta = unlocked ? new Vector2(386f, 62f) : new Vector2(182f, 62f);
+                    }
+                    Image bg = trailButtons[i].GetComponent<Image>();
+                    if (bg != null)
+                    {
+                        bg.color = equipped ? GeometryMazeUIKit.EmeraldPlay : (unlocked ? purpleAccent : new Color(0.24f, 0.34f, 0.78f, 1f));
+                    }
+                }
+                if (i < trailButtonLabels.Count && trailButtonLabels[i] != null)
+                {
+                    trailButtonLabels[i].text = equipped ? "EQUIPPED" : (unlocked ? "EQUIP" : $"{tr.price} COINS");
+                }
+                if (i < trailTrialButtons.Count && trailTrialButtons[i] != null)
+                {
+                    trailTrialButtons[i].gameObject.SetActive(!unlocked);
+                    Image tbg = trailTrialButtons[i].GetComponent<Image>();
+                    if (tbg != null) tbg.color = trialActive ? GeometryMazeUIKit.EmeraldPlay : trialTeal;
+                }
+                if (i < trailTrialLabels.Count && trailTrialLabels[i] != null)
+                {
+                    trailTrialLabels[i].text = trialActive ? "TRIAL ON ✓\nPLAY NOW ▶" : "AD: TRY FREE\n1 LEVEL";
+                }
+            }
+        }
+
+        private void RefreshStickerTiles()
+        {
+            var stickers = GeometryMazeCosmetics.MilestoneStickers;
+            int totalStars = GeometryMazeProgress.TotalStarsEarnedQuick;
+            bool hasEq = GeometryMazeCosmetics.TryGetEquippedSticker(totalStars, out StickerBadgeDefinition eqSticker);
+            for (int i = 0; i < stickerButtons.Count && i < stickers.Count; i++)
+            {
+                var st = stickers[i];
+                bool unlocked = GeometryMazeCosmetics.IsStickerUnlocked(i, totalStars);
+                bool equipped = unlocked && hasEq && eqSticker.id == st.id;
+                bool isPreview = i == previewStickerIndex;
+
+                if (i < stickerOutlineImages.Count && stickerOutlineImages[i] != null)
+                {
+                    stickerOutlineImages[i].color = isPreview
+                        ? st.accentColor
+                        : (equipped ? GeometryMazeUIKit.EmeraldPlay : new Color(0.84f, 0.80f, 0.72f, 1f));
+                }
+                if (i < stickerSubLabels.Count && stickerSubLabels[i] != null)
+                {
+                    stickerSubLabels[i].text = unlocked
+                        ? (equipped ? "STUCK ON BOX & NOTEBOOK" : $"UNLOCKED AT {st.requiredStars}★")
+                        : $"PROGRESS: {totalStars}/{st.requiredStars}★";
+                    stickerSubLabels[i].color = equipped ? GeometryMazeUIKit.EmeraldPlay : GeometryMazeUIKit.InkMuted;
+                }
+                if (stickerButtons[i] != null)
+                {
+                    Image bg = stickerButtons[i].GetComponent<Image>();
+                    if (bg != null)
+                    {
+                        bg.color = equipped
+                            ? GeometryMazeUIKit.EmeraldPlay
+                            : (unlocked ? GeometryMazeUIKit.SkyAccent : new Color(0.72f, 0.76f, 0.82f, 1f));
+                    }
+                }
+                if (i < stickerButtonLabels.Count && stickerButtonLabels[i] != null)
+                {
+                    stickerButtonLabels[i].text = equipped ? "ON BOX ✓" : (unlocked ? "STICK ON BOX" : $"NEED {st.requiredStars}★");
+                }
+            }
+        }
+
         private void ApplyLiveBoardAndMarblePreview()
         {
             var themes = GeometryMazeCosmetics.BoxThemes;
@@ -1812,13 +2236,54 @@ namespace GeometryBoxMaze
                 stageBallImage.color = Color.Lerp(skin.baseColor, skin.accentColor, 0.35f);
             }
 
+            var trails = GeometryMazeCosmetics.MarbleTrails;
+            TrailDefinition previewTrail = trails.Count > 0 ? trails[Mathf.Clamp(previewTrailIndex, 0, trails.Count - 1)] : default;
+            bool useSkinColors = string.IsNullOrEmpty(previewTrail.id) || previewTrail.id == "default_glow";
+            float widthScale = useSkinColors ? 1f : Mathf.Max(0.75f, previewTrail.widthMultiplier);
+
             for (int d = 0; d < stageTrailDots.Length; d++)
             {
                 if (stageTrailDots[d] == null) continue;
                 float u = d / (float)Mathf.Max(1, TRAIL_DOT_COUNT - 1);
-                Color tc = Color.Lerp(skin.trailStartColor, skin.trailEndColor, u);
-                tc.a = Mathf.Lerp(Mathf.Max(0.55f, skin.trailStartColor.a), 0.08f, u);
+                Color tc;
+                if (!useSkinColors && previewTrail.particleStyle == 4)
+                {
+                    tc = Color.HSVToRGB(u * 0.85f, 0.90f, 1f);
+                }
+                else
+                {
+                    Color sc = useSkinColors ? skin.trailStartColor : previewTrail.startColor;
+                    Color ec = useSkinColors ? skin.trailEndColor : previewTrail.endColor;
+                    tc = Color.Lerp(sc, ec, u);
+                }
+                tc.a = Mathf.Lerp(0.84f, 0.14f, u);
                 stageTrailDots[d].color = tc;
+                float dotSz = Mathf.Lerp(26f * widthScale, 8f, u);
+                stageTrailDots[d].rectTransform.sizeDelta = new Vector2(dotSz, dotSz);
+            }
+
+            if (stageStickerBadgeBg != null)
+            {
+                int totalStars = GeometryMazeProgress.TotalStarsEarnedQuick;
+                var stickers = GeometryMazeCosmetics.MilestoneStickers;
+                bool showBadge = false;
+                StickerBadgeDefinition badgeDef = default;
+                if (activeShopTab == 4 && stickers.Count > 0)
+                {
+                    badgeDef = stickers[Mathf.Clamp(previewStickerIndex, 0, stickers.Count - 1)];
+                    showBadge = true;
+                }
+                else if (GeometryMazeCosmetics.TryGetEquippedSticker(totalStars, out badgeDef))
+                {
+                    showBadge = true;
+                }
+
+                stageStickerBadgeBg.gameObject.SetActive(showBadge);
+                if (showBadge)
+                {
+                    stageStickerBadgeBg.color = badgeDef.secondaryColor;
+                    if (stageStickerBadgeStar != null) stageStickerBadgeStar.color = badgeDef.accentColor;
+                }
             }
         }
 
@@ -1866,6 +2331,33 @@ namespace GeometryBoxMaze
                 lockedSub = trialActive ? "FREE TRIAL ARMED • PLAY NEXT LEVEL!" : $"LOCKED • {price} COINS OR FREE AD TRIAL";
                 equipText = "APPLY UI";
             }
+            else if (lastSelectionKind == ShopItemKind.Trail)
+            {
+                var trails = GeometryMazeCosmetics.MarbleTrails;
+                var tr = trails[Mathf.Clamp(previewTrailIndex, 0, trails.Count - 1)];
+                unlocked = GeometryMazeCosmetics.IsTrailUnlocked(previewTrailIndex);
+                trialActive = GeometryMazeCosmetics.IsTrailTrialActive(previewTrailIndex);
+                equipped = unlocked && tr.id == GeometryMazeCosmetics.EquippedTrailId;
+                price = tr.price;
+                itemTitle = tr.displayName;
+                unlockedSub = equipped ? "MARBLE TRAIL • EQUIPPED IN GAME" : "MARBLE TRAIL • OWNED (TAP TO EQUIP)";
+                lockedSub = trialActive ? "FREE TRIAL ARMED • PLAY NEXT LEVEL!" : $"LOCKED • {price} COINS OR FREE AD TRIAL";
+                equipText = "EQUIP TRAIL";
+            }
+            else if (lastSelectionKind == ShopItemKind.Sticker)
+            {
+                var stickers = GeometryMazeCosmetics.MilestoneStickers;
+                var st = stickers[Mathf.Clamp(previewStickerIndex, 0, stickers.Count - 1)];
+                int totalStars = GeometryMazeProgress.TotalStarsEarnedQuick;
+                unlocked = GeometryMazeCosmetics.IsStickerUnlocked(previewStickerIndex, totalStars);
+                trialActive = false;
+                equipped = unlocked && GeometryMazeCosmetics.TryGetEquippedSticker(totalStars, out StickerBadgeDefinition eqSt) && eqSt.id == st.id;
+                price = 0;
+                itemTitle = st.displayName;
+                unlockedSub = equipped ? "NOTEBOOK & BOX STICKER • ACTIVE" : $"MILESTONE REWARD ({st.requiredStars}★) • READY TO EQUIP";
+                lockedSub = $"EARN {st.requiredStars}★ ON CAMPAIGN LEVELS ({totalStars}/{st.requiredStars}★)";
+                equipText = "STICK ON BOX";
+            }
             else
             {
                 var skins = GeometryMazeCosmetics.MarbleSkins;
@@ -1883,7 +2375,7 @@ namespace GeometryBoxMaze
             if (footerSelTitleText != null) footerSelTitleText.text = itemTitle;
             if (footerSelSubText != null) footerSelSubText.text = unlocked ? unlockedSub : lockedSub;
 
-            bool showTrialBtn = !unlocked && footerTrialBtn != null;
+            bool showTrialBtn = !unlocked && lastSelectionKind != ShopItemKind.Sticker && footerTrialBtn != null;
             if (footerTrialBtn != null)
             {
                 footerTrialBtn.gameObject.SetActive(showTrialBtn);
@@ -1900,10 +2392,20 @@ namespace GeometryBoxMaze
                 ctaRt.anchoredPosition = new Vector2(-24f, 0f);
             }
 
-            footerActionLabel.text = equipped ? "EQUIPPED" : (unlocked ? equipText : $"BUY\n{price} COINS");
-            if (ctaBg != null)
+            if (lastSelectionKind == ShopItemKind.Sticker && !unlocked)
             {
-                ctaBg.color = equipped ? GeometryMazeUIKit.EmeraldPlay : (unlocked ? GeometryMazeUIKit.SkyAccent : GeometryMazeUIKit.AmberSwitch);
+                var stickers = GeometryMazeCosmetics.MilestoneStickers;
+                var st = stickers[Mathf.Clamp(previewStickerIndex, 0, stickers.Count - 1)];
+                footerActionLabel.text = $"NEED {st.requiredStars}★";
+                if (ctaBg != null) ctaBg.color = new Color(0.68f, 0.72f, 0.78f, 1f);
+            }
+            else
+            {
+                footerActionLabel.text = equipped ? "EQUIPPED" : (unlocked ? equipText : $"BUY\n{price} COINS");
+                if (ctaBg != null)
+                {
+                    ctaBg.color = equipped ? GeometryMazeUIKit.EmeraldPlay : (unlocked ? GeometryMazeUIKit.SkyAccent : GeometryMazeUIKit.AmberSwitch);
+                }
             }
         }
 
@@ -2179,6 +2681,25 @@ namespace GeometryBoxMaze
             {
                 if (uiThemes[i].id == eqUiTheme) { previewUiThemeIndex = i; break; }
             }
+
+            var trails = GeometryMazeCosmetics.MarbleTrails;
+            string eqTrail = GeometryMazeCosmetics.EffectiveTrailId;
+            previewTrailIndex = 0;
+            for (int i = 0; i < trails.Count; i++)
+            {
+                if (trails[i].id == eqTrail) { previewTrailIndex = i; break; }
+            }
+
+            var stickers = GeometryMazeCosmetics.MilestoneStickers;
+            previewStickerIndex = 0;
+            int totalStars = GeometryMazeProgress.TotalStarsEarnedQuick;
+            if (GeometryMazeCosmetics.TryGetEquippedSticker(totalStars, out StickerBadgeDefinition eqSticker))
+            {
+                for (int i = 0; i < stickers.Count; i++)
+                {
+                    if (stickers[i].id == eqSticker.id) { previewStickerIndex = i; break; }
+                }
+            }
         }
 
         private static float GetShopSectionContentHeight(int tabIdx)
@@ -2188,10 +2709,20 @@ namespace GeometryBoxMaze
                 int rows = Mathf.Max(1, Mathf.CeilToInt(GeometryMazeCosmetics.SkinCount / 2f));
                 return rows * 224f + 40f;
             }
-            if (tabIdx == 2)
+            if (tabIdx == 1)
+            {
+                int trRows = Mathf.Max(1, Mathf.CeilToInt(GeometryMazeCosmetics.TrailCount / 2f));
+                return trRows * 294f + 36f;
+            }
+            if (tabIdx == 3)
             {
                 int uiRows = Mathf.Max(1, Mathf.CeilToInt(GeometryMazeCosmetics.UiThemeCount / 2f));
                 return uiRows * 314f + 36f;
+            }
+            if (tabIdx == 4)
+            {
+                int stRows = Mathf.Max(1, Mathf.CeilToInt(GeometryMazeCosmetics.StickerCount / 2f));
+                return stRows * 254f + 36f;
             }
             int themeRows = Mathf.Max(1, Mathf.CeilToInt(GeometryMazeCosmetics.ThemeCount / 2f));
             return themeRows * 314f + 36f;

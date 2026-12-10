@@ -28,6 +28,8 @@ namespace GeometryBoxMaze
         private static Sprite cachedPitShieldIcon;
         private static Sprite cachedSchoolPencil;
         private static Sprite cachedSchoolSharpener;
+        private static Sprite cachedCrownIcon;
+        private static Sprite cachedPinIcon;
 
         public static Sprite GetGraphPaperSprite()
         {
@@ -1094,6 +1096,104 @@ namespace GeometryBoxMaze
             tex.SetPixels32(pixels);
             tex.Apply(false, false);
             return tex;
+        }
+
+        public static Sprite GetCrownIconSprite()
+        {
+            if (cachedCrownIcon != null) return cachedCrownIcon;
+            const int s = 64;
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            for (int y = 0; y < s; y++)
+            {
+                float v = y / (float)(s - 1);
+                for (int x = 0; x < s; x++)
+                {
+                    float u = x / (float)(s - 1);
+                    bool inside = false;
+                    // Base band (v: 0.18..0.34, u: 0.14..0.86)
+                    if (v >= 0.18f && v <= 0.34f && u >= 0.14f && u <= 0.86f)
+                    {
+                        inside = true;
+                    }
+                    // Three crown spikes peaking at u = 0.22, 0.50, 0.78
+                    else if (v > 0.34f && v <= 0.78f && u >= 0.14f && u <= 0.86f)
+                    {
+                        float hLeft = 0.70f - Mathf.Abs(u - 0.22f) * 2.1f;
+                        float hMid = 0.78f - Mathf.Abs(u - 0.50f) * 2.1f;
+                        float hRight = 0.70f - Mathf.Abs(u - 0.78f) * 2.1f;
+                        float ridge = Mathf.Max(hLeft, Mathf.Max(hMid, hRight));
+                        inside = v <= ridge;
+                    }
+
+                    // Crown top jewel spheres
+                    float j1 = Vector2.Distance(new Vector2(u, v), new Vector2(0.22f, 0.74f));
+                    float j2 = Vector2.Distance(new Vector2(u, v), new Vector2(0.50f, 0.82f));
+                    float j3 = Vector2.Distance(new Vector2(u, v), new Vector2(0.78f, 0.74f));
+                    if (j1 < 0.065f || j2 < 0.072f || j3 < 0.065f) inside = true;
+
+                    if (!inside)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                    }
+                    else
+                    {
+                        bool centerGem = Vector2.Distance(new Vector2(u, v), new Vector2(0.50f, 0.40f)) < 0.065f;
+                        Color c = centerGem
+                            ? new Color(0.18f, 0.90f, 1f, 1f)
+                            : Color.Lerp(new Color(0.92f, 0.62f, 0.08f, 1f), new Color(1f, 0.92f, 0.42f, 1f), v);
+                        tex.SetPixel(x, y, c);
+                    }
+                }
+            }
+            tex.Apply();
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            cachedCrownIcon = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+            cachedCrownIcon.name = "Runtime_CrownIcon";
+            return cachedCrownIcon;
+        }
+
+        public static Sprite GetPinIconSprite()
+        {
+            if (cachedPinIcon != null) return cachedPinIcon;
+            const int s = 64;
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            Vector2 c = new Vector2(0.5f, 0.5f);
+            for (int y = 0; y < s; y++)
+            {
+                float v = (y + 0.5f) / s;
+                for (int x = 0; x < s; x++)
+                {
+                    float u = (x + 0.5f) / s;
+                    Vector2 p = new Vector2(u, v);
+                    float headDist = Vector2.Distance(p, new Vector2(0.50f, 0.64f));
+                    float rimDist = Vector2.Distance(p, new Vector2(0.50f, 0.46f));
+                    bool inNeedle = v >= 0.12f && v < 0.44f && Mathf.Abs(u - 0.50f) < Mathf.Lerp(0.018f, 0.055f, (v - 0.12f) / 0.32f);
+                    bool inRim = rimDist < 0.20f && v >= 0.42f && v <= 0.56f;
+                    bool inCap = headDist < 0.17f;
+
+                    if (inCap || inRim)
+                    {
+                        float spec = Mathf.Clamp01(1f - Vector2.Distance(p, new Vector2(0.43f, 0.70f)) * 4f);
+                        Color col = Color.Lerp(new Color(0.96f, 0.68f, 0.10f, 1f), new Color(1f, 0.96f, 0.62f, 1f), spec);
+                        tex.SetPixel(x, y, col);
+                    }
+                    else if (inNeedle)
+                    {
+                        tex.SetPixel(x, y, new Color(0.84f, 0.88f, 0.95f, 1f));
+                    }
+                    else
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                    }
+                }
+            }
+            tex.Apply();
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            cachedPinIcon = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+            cachedPinIcon.name = "Runtime_PinIcon";
+            return cachedPinIcon;
         }
     }
 }

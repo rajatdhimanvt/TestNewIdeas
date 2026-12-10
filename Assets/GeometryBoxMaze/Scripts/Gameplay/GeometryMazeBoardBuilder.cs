@@ -56,6 +56,8 @@ namespace GeometryBoxMaze
         private Vector2 smoothedParallaxTilt;
         private GameObject spawnedBoardRoot;
         private SpriteRenderer acrylicLidRenderer;
+        private SpriteRenderer trayStickerBackingSr;
+        private SpriteRenderer trayStickerCoreSr;
         private Material acrylicMaterial;
         private MaterialPropertyBlock acrylicPropBlock;
         private Transform tiltCompassDot;
@@ -70,11 +72,14 @@ namespace GeometryBoxMaze
         private readonly List<TiltShadowEntry> tiltReactiveShadows = new List<TiltShadowEntry>();
         private readonly List<SpriteRenderer> mazeWallTopRenderers = new List<SpriteRenderer>();
         private readonly List<SpriteRenderer> mazeWallExtrudeRenderers = new List<SpriteRenderer>();
+        private readonly List<Vector2> cornerCapScratch = new List<Vector2>();
         private readonly List<LineRenderer> pathGuideLines = new List<LineRenderer>();
         private readonly List<List<Vector2>> solvedSegmentsScratch = new List<List<Vector2>>();
         private readonly Material[] pathGuideMaterials = new Material[2];
         private GameObject pathGuideRoot;
         private Transform pathSwitchBeacon;
+        private Vector3 lidBaseScale = Vector3.one;
+        private float lidIntroTimer;
         private bool pathGuideActive;
         private float pathGuideRefreshTimer;
         private float pathGuideScrollPhase;
@@ -244,6 +249,7 @@ namespace GeometryBoxMaze
             mazeWallTopRenderers.Clear();
             mazeWallExtrudeRenderers.Clear();
             acrylicLidRenderer = null;
+            lidIntroTimer = 0f;
             tiltCompassDot = null;
             tiltCompassDotSr = null;
             innerTrayFloorSr = null;
@@ -340,13 +346,33 @@ namespace GeometryBoxMaze
                 }
             }
 
-            // 4. Acrylic glass glare shader sweep
-            if (acrylicLidRenderer != null && acrylicMaterial != null)
+            // 4. Box-Opening acrylic lid intro + glass glare shader sweep
+            if (acrylicLidRenderer != null)
             {
-                if (acrylicPropBlock == null) acrylicPropBlock = new MaterialPropertyBlock();
-                acrylicLidRenderer.GetPropertyBlock(acrylicPropBlock);
-                acrylicPropBlock.SetVector(PropTiltXY, new Vector4(smoothedParallaxTilt.x, smoothedParallaxTilt.y, 0f, 0f));
-                acrylicLidRenderer.SetPropertyBlock(acrylicPropBlock);
+                if (lidIntroTimer > 0f)
+                {
+                    lidIntroTimer = Mathf.Max(0f, lidIntroTimer - dt);
+                    float u = 1f - (lidIntroTimer / 0.42f);
+                    float eased = 1f - Mathf.Pow(1f - u, 3f);
+                    acrylicLidRenderer.transform.localPosition = Vector3.Lerp(new Vector3(-0.34f, 0.58f, -0.44f), new Vector3(0f, 0f, -0.26f), eased);
+                    acrylicLidRenderer.transform.localScale = Vector3.Lerp(lidBaseScale * 1.05f, lidBaseScale, eased);
+                    acrylicLidRenderer.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.95f, 0.72f, eased));
+
+                    if (acrylicMaterial != null)
+                    {
+                        if (acrylicPropBlock == null) acrylicPropBlock = new MaterialPropertyBlock();
+                        acrylicLidRenderer.GetPropertyBlock(acrylicPropBlock);
+                        acrylicPropBlock.SetVector(PropTiltXY, new Vector4(Mathf.Lerp(-0.9f, smoothedParallaxTilt.x, eased), Mathf.Lerp(0.9f, smoothedParallaxTilt.y, eased), 0f, 0f));
+                        acrylicLidRenderer.SetPropertyBlock(acrylicPropBlock);
+                    }
+                }
+                else if (acrylicMaterial != null)
+                {
+                    if (acrylicPropBlock == null) acrylicPropBlock = new MaterialPropertyBlock();
+                    acrylicLidRenderer.GetPropertyBlock(acrylicPropBlock);
+                    acrylicPropBlock.SetVector(PropTiltXY, new Vector4(smoothedParallaxTilt.x, smoothedParallaxTilt.y, 0f, 0f));
+                    acrylicLidRenderer.SetPropertyBlock(acrylicPropBlock);
+                }
             }
 
             // 5. Flowing animated imaginary line for active Path Guide Booster
@@ -517,11 +543,98 @@ namespace GeometryBoxMaze
         private void BuildMazeWalls(GeometryMazeLevelData levelData)
         {
             if (levelData.walls == null) return;
+            cornerCapScratch.Clear();
+            float capThick = levelData.trayInnerSize.x > 0f && levelData.walls.Count > 0
+                ? Mathf.Max(0.14f, Mathf.Min(levelData.walls[0].size.x, levelData.walls[0].size.y))
+                : 0.18f;
+
             for (int i = 0; i < levelData.walls.Count; i++)
             {
                 MazeWallDefinition w = levelData.walls[i];
                 CreateWallObject($"MazeWall_{i + 1}", spawnedBoardRoot.transform, w.position, w.size, w.rotationDeg, levelData.wallColor, true);
+
+                float thick = Mathf.Min(w.size.x, w.size.y);
+                float major = Mathf.Max(w.size.x, w.size.y);
+                if (thick > 0.05f && major > thick * 1.15f)
+                {
+                    capThick = thick;
+                    Vector2 localAxis = w.size.x >= w.size.y ? Vector2.right : Vector2.up;
+                    float rad = w.rotationDeg * Mathf.Deg2Rad;
+                    float cs = Mathf.Cos(rad);
+                    float sn = Mathf.Sin(rad);
+                    Vector2 worldAxis = new Vector2(localAxis.x * cs - localAxis.y * sn, localAxis.x * sn + localAxis.y * cs);
+                    float half = major * 0.5f - thick * 0.48f;
+                    AddUniqueCornerCap(w.position - worldAxis * half, thick);
+                    AddUniqueCornerCap(w.position + worldAxis * half, thick);
+                }
             }
+
+            if (circleSprite != null)
+            {
+                for (int i = 0; i < cornerCapScratch.Count; i++)
+                {
+                    SpawnMoldedWallCap($"WallCap_{i + 1}", cornerCapScratch[i], capThick, levelData.wallColor);
+                }
+            }
+        }
+
+        private void AddUniqueCornerCap(Vector2 pos, float wallThickness)
+        {
+            float mergeSq = (wallThickness * 0.44f) * (wallThickness * 0.44f);
+            for (int i = 0; i < cornerCapScratch.Count; i++)
+            {
+                if ((cornerCapScratch[i] - pos).sqrMagnitude <= mergeSq)
+                {
+                    return;
+                }
+            }
+            cornerCapScratch.Add(pos);
+        }
+
+        private void SpawnMoldedWallCap(string capName, Vector2 pos, float wallThickness, Color tint)
+        {
+            Transform parent = spawnedBoardRoot.transform;
+            Vector3 baseShPos = new Vector3(pos.x + 0.09f, pos.y - 0.10f, 0.005f);
+            float capDiameter = wallThickness * 1.06f;
+
+            GameObject sh = new GameObject($"{capName}_Shadow");
+            sh.transform.SetParent(parent, false);
+            sh.transform.localPosition = baseShPos;
+            sh.transform.localScale = new Vector3(capDiameter, capDiameter, 1f);
+            SpriteRenderer shSr = sh.AddComponent<SpriteRenderer>();
+            shSr.sprite = circleSprite;
+            shSr.color = new Color(0.04f, 0.08f, 0.16f, 0.28f);
+            shSr.sortingOrder = 4;
+            tiltReactiveShadows.Add(new TiltShadowEntry { tf = sh.transform, baseLocalPos = baseShPos });
+
+            GameObject ext = new GameObject($"{capName}_Extrude");
+            ext.transform.SetParent(parent, false);
+            ext.transform.localPosition = new Vector3(pos.x, pos.y, -0.05f);
+            ext.transform.localScale = new Vector3(capDiameter * 1.03f, capDiameter * 1.03f, 1f);
+            SpriteRenderer extSr = ext.AddComponent<SpriteRenderer>();
+            extSr.sprite = circleSprite;
+            extSr.color = Color.Lerp(tint, new Color(0.18f, 0.28f, 0.42f, 1f), 0.38f);
+            extSr.sortingOrder = 5;
+            mazeWallExtrudeRenderers.Add(extSr);
+
+            GameObject top = new GameObject(capName);
+            top.transform.SetParent(parent, false);
+            top.transform.localPosition = new Vector3(pos.x, pos.y, -0.142f);
+            top.transform.localScale = new Vector3(capDiameter, capDiameter, 1f);
+            SpriteRenderer topSr = top.AddComponent<SpriteRenderer>();
+            topSr.sprite = circleSprite;
+            topSr.color = tint;
+            topSr.sortingOrder = 6;
+            mazeWallTopRenderers.Add(topSr);
+
+            GameObject moldPin = new GameObject($"{capName}_MoldDot");
+            moldPin.transform.SetParent(top.transform, false);
+            moldPin.transform.localPosition = new Vector3(0f, 0f, -0.004f);
+            moldPin.transform.localScale = new Vector3(0.32f, 0.32f, 1f);
+            SpriteRenderer pinSr = moldPin.AddComponent<SpriteRenderer>();
+            pinSr.sprite = circleSprite;
+            pinSr.color = new Color(1f, 1f, 1f, 0.26f);
+            pinSr.sortingOrder = 7;
         }
 
         private void CreateWallObject(string name, Transform parent, Vector2 pos, Vector2 size, float rotDeg, Color tint, bool isInnerMazeWall)
@@ -841,6 +954,7 @@ namespace GeometryBoxMaze
             ball1.SetBallIdentity(0, Color.white, colorMatch);
             ball1.SetActiveHoles(activeHoles);
             ball1.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.startPosition.x, levelData.startPosition.y, 0f));
+            ball1.PlayDropIntro(0.05f);
             if (onWallHit != null) ball1.OnWallHit += onWallHit;
             if (onCloseCallSaved != null) ball1.OnCloseCallSaved += onCloseCallSaved;
             activeBalls.Add(ball1);
@@ -852,6 +966,7 @@ namespace GeometryBoxMaze
                 ball2.SetBallIdentity(1, new Color(1.0f, 0.84f, 0.48f, 1f), colorMatch);
                 ball2.SetActiveHoles(activeHoles);
                 ball2.Initialize(tiltInput, levelData.ballRadius, new Vector3(levelData.secondStartPosition.x, levelData.secondStartPosition.y, 0f));
+                ball2.PlayDropIntro(0.11f);
                 if (onWallHit != null) ball2.OnWallHit += onWallHit;
                 if (onCloseCallSaved != null) ball2.OnCloseCallSaved += onCloseCallSaved;
                 activeBalls.Add(ball2);
@@ -864,16 +979,18 @@ namespace GeometryBoxMaze
 
             GameObject lidObj = new GameObject("AcrylicLidGlare");
             lidObj.transform.SetParent(spawnedBoardRoot.transform, false);
-            lidObj.transform.localPosition = new Vector3(0f, 0f, -0.26f);
+            lidObj.transform.localPosition = new Vector3(-0.34f, 0.58f, -0.44f);
 
             Vector2 size = levelData.trayInnerSize + new Vector2(0.55f, 0.55f);
             float sx = size.x / Mathf.Max(0.1f, acrylicLidSprite.bounds.size.x);
             float sy = size.y / Mathf.Max(0.1f, acrylicLidSprite.bounds.size.y);
-            lidObj.transform.localScale = new Vector3(sx, sy, 1f);
+            lidBaseScale = new Vector3(sx, sy, 1f);
+            lidObj.transform.localScale = lidBaseScale * 1.05f;
+            lidIntroTimer = 0.42f;
 
             acrylicLidRenderer = lidObj.AddComponent<SpriteRenderer>();
             acrylicLidRenderer.sprite = acrylicLidSprite;
-            acrylicLidRenderer.color = new Color(1f, 1f, 1f, 0.72f);
+            acrylicLidRenderer.color = new Color(1f, 1f, 1f, 0.95f);
             acrylicLidRenderer.sortingOrder = 12;
 
             Shader sweepShader = GeometryMazeCosmetics.LoadShader("GeometryBoxMaze/Shaders/GeometryMaze_AcrylicSweep", "GeometryBoxMaze/AcrylicLidSweep");
@@ -886,6 +1003,51 @@ namespace GeometryBoxMaze
                 }
                 acrylicLidRenderer.sharedMaterial = acrylicMaterial;
             }
+
+            BuildTrayCornerSticker(levelData);
+        }
+
+        private void BuildTrayCornerSticker(GeometryMazeLevelData levelData)
+        {
+            if (spawnedBoardRoot == null || levelData == null) return;
+
+            GameObject stickerRoot = new GameObject("TrayCornerSticker");
+            stickerRoot.transform.SetParent(spawnedBoardRoot.transform, false);
+            stickerRoot.transform.localPosition = new Vector3(
+                levelData.trayInnerSize.x * 0.5f - 0.34f,
+                levelData.trayInnerSize.y * 0.5f + 0.32f,
+                -0.48f);
+            stickerRoot.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+
+            GameObject backObj = new GameObject("BadgeRim");
+            backObj.transform.SetParent(stickerRoot.transform, false);
+            backObj.transform.localScale = Vector3.one * 0.44f;
+            trayStickerBackingSr = backObj.AddComponent<SpriteRenderer>();
+            trayStickerBackingSr.sprite = circleSprite != null ? circleSprite : GeometryMazeRuntimeSprites.GetCircleSprite();
+            trayStickerBackingSr.sortingOrder = 14;
+
+            GameObject coreObj = new GameObject("BadgeStar");
+            coreObj.transform.SetParent(stickerRoot.transform, false);
+            coreObj.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+            coreObj.transform.localScale = Vector3.one * 0.32f;
+            trayStickerCoreSr = coreObj.AddComponent<SpriteRenderer>();
+            trayStickerCoreSr.sprite = goldPinSprite != null ? goldPinSprite : GeometryMazeRuntimeSprites.GetSparkStarSprite();
+            trayStickerCoreSr.sortingOrder = 15;
+
+            RefreshTrayStickerVisual();
+        }
+
+        private void RefreshTrayStickerVisual()
+        {
+            if (trayStickerBackingSr == null || trayStickerCoreSr == null) return;
+            bool hasSticker = GeometryMazeCosmetics.TryGetEquippedSticker(GeometryMazeProgress.TotalStarsEarnedQuick, out StickerBadgeDefinition st);
+            trayStickerBackingSr.enabled = hasSticker;
+            trayStickerCoreSr.enabled = hasSticker;
+            if (hasSticker)
+            {
+                trayStickerBackingSr.color = new Color(st.secondaryColor.r, st.secondaryColor.g, st.secondaryColor.b, 0.94f);
+                trayStickerCoreSr.color = st.accentColor;
+            }
         }
 
         public void ApplyEquippedThemeTints()
@@ -895,7 +1057,9 @@ namespace GeometryBoxMaze
 
             if (deskBackdropRenderer != null)
             {
-                deskBackdropRenderer.color = theme.deskTint;
+                deskBackdropRenderer.color = (isClassic && currentLevel != null)
+                    ? Color.Lerp(theme.deskTint, Color.Lerp(currentLevel.outerFrameColor, Color.white, 0.52f), 0.14f)
+                    : theme.deskTint;
             }
 
             if (innerTrayFloorSr != null && currentLevel != null)
@@ -917,6 +1081,7 @@ namespace GeometryBoxMaze
             {
                 if (mazeWallExtrudeRenderers[i] != null) mazeWallExtrudeRenderers[i].color = extrudeCol;
             }
+            RefreshTrayStickerVisual();
         }
 
         private static GameObject CreateSlicedSprite(string name, Transform parent, Vector3 pos, Vector2 size, Sprite sprite, Color color, int order)

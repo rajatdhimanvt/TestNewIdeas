@@ -91,12 +91,16 @@ namespace GeometryBoxMaze
             if (badgeRect == null) return;
             GeometryMazeUIKit.GetSafeAreaTopBottomInsets(badgeRect, out float topInset, out _);
             lastAppliedTopInset = topInset;
-            Vector2 targetSize = onLevelMap ? new Vector2(128f, 42f) : new Vector2(124f, 38f);
-            badgeRect.anchoredPosition = onLevelMap ? new Vector2(-34f, -58f - topInset) : new Vector2(0f, -24f - topInset);
+            Vector2 targetSize = onLevelMap ? new Vector2(128f, 42f) : new Vector2(104f, 30f);
+            badgeRect.anchoredPosition = onLevelMap ? new Vector2(-34f, -58f - topInset) : new Vector2(0f, -16f - topInset);
             badgeRect.sizeDelta = targetSize;
-            if (fpsText != null && fpsText.fontSize < 21f) fpsText.fontSize = 21f;
+            if (fpsText != null) fpsText.fontSize = onLevelMap ? 21f : 17f;
             Image bg = badgeRect.GetComponent<Image>();
-            if (bg != null) GeometryMazeUIKit.ConfigureSlicedImage(bg, bg.sprite, targetSize);
+            if (bg != null)
+            {
+                GeometryMazeUIKit.ConfigureSlicedImage(bg, bg.sprite, targetSize);
+                bg.color = onLevelMap ? new Color(0.10f, 0.15f, 0.24f, 0.86f) : new Color(0.10f, 0.15f, 0.24f, 0.62f);
+            }
         }
 
         private void Awake()

@@ -350,6 +350,8 @@ namespace GeometryBoxMaze
                 pausePanel.UpdateMuteLabel();
                 pausePanel.UpdateMusicLabel();
                 pausePanel.UpdateHapticsLabel();
+                pausePanel.UpdateCameraMotionLabel();
+                pausePanel.UpdateHandSwapLabel();
             }
             else if (state == GeometryMazeManager.GameState.LevelComplete)
             {
@@ -586,7 +588,9 @@ namespace GeometryBoxMaze
                     tutorial?.OpenFullOnboardingGuide(openedFromMap);
                 },
                 onSensitivityChanged: OnSensitivityChanged,
-                onToggleMusic: ToggleMusicMute);
+                onToggleMusic: ToggleMusicMute,
+                onCycleCameraMotion: CycleCameraMotion,
+                onToggleHandSwap: ToggleHandSwap);
 
             winPanel?.RestyleAndBind(
                 sharedFont,
@@ -601,7 +605,9 @@ namespace GeometryBoxMaze
                 },
                 onNextLevel: () => manager?.LoadNextLevel(),
                 onReplay: () => manager?.RetryLevel(),
-                onOpenLevelsMap: () => manager?.OpenLevelMap());
+                onOpenLevelsMap: () => manager?.OpenLevelMap(),
+                preserveExistingLayout: false,
+                onShareCopied: msg => ShowBannerToast(msg));
 
             gameOverPanel?.RestyleAndBind(
                 sharedFont,
@@ -677,13 +683,30 @@ namespace GeometryBoxMaze
 
         private void ToggleHaptics()
         {
-            GeometryMazeHaptics.IsEnabled = !GeometryMazeHaptics.IsEnabled;
+            GeometryMazeHaptics.CycleStrength();
             pausePanel?.UpdateHapticsLabel();
             GeometryMazeAudio.PlayClick();
             if (GeometryMazeHaptics.IsEnabled)
             {
                 GeometryMazeHaptics.TriggerMediumImpact();
             }
+        }
+
+        private void CycleCameraMotion()
+        {
+            int next = ((int)GeometryMazeCosmetics.CameraMotion + 1) % 3;
+            GeometryMazeCosmetics.CameraMotion = (CameraMotionMode)next;
+            pausePanel?.UpdateCameraMotionLabel();
+            GeometryMazeAudio.PlayClick();
+        }
+
+        private void ToggleHandSwap()
+        {
+            GeometryMazeCosmetics.LeftHandedHud = !GeometryMazeCosmetics.LeftHandedHud;
+            pausePanel?.UpdateHandSwapLabel();
+            gameplayHudPanel?.ApplyHandednessLayout();
+            GeometryMazeAudio.PlayClick();
+            ShowBannerToast(GeometryMazeCosmetics.LeftHandedHud ? "LEFT-HANDED HUD ACTIVE" : "RIGHT-HANDED HUD ACTIVE");
         }
 
         private void EnsureFallbackSprites()

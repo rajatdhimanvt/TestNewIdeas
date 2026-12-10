@@ -17,8 +17,8 @@ Assets/GeometryBoxMaze/
 │   ├── GeometryMazeLevelCatalog.asset     # Master ordered Campaign Catalog (Chapters + Levels)
 │   ├── GeometryMazeMapConfig.asset        # Zigzag map spacing, node scale, PLAY button & ribbon config
 │   ├── Chapters/
-│   │   └── GeometryMazeChapter_01..04.asset
-│   └── GeometryMazeLevel_01..20.asset
+│   │   └── GeometryMazeChapter_01..05.asset
+│   └── GeometryMazeLevel_01..50.asset
 ├── Prefabs/
 │   ├── GeometryBall.prefab
 │   ├── Map/                               # LevelNode.prefab, ChapterDivider.prefab, MilestoneGift.prefab
@@ -40,18 +40,25 @@ Assets/Resources/GeometryBoxMaze/Shaders/
 
 ## ✨ 2. Implemented Features (Kya-Kya Is Game Me Built Hai)
 
-### 🎮 A. Core Physics, Controls & 2.5D Physical Box Feel
+### 🎮 A. Core Physics, Streamlined HUD & 2.5D Physical Box Feel
 - **3 Tilt Control Modes ([GeometryMazeTiltInput.cs](Scripts/Gameplay/GeometryMazeTiltInput.cs)):**
   - `Gyro3DFull` (Gyroscope gravity + rate-lead), `HandHeld45`, `TabletopFlat`, plus automatic accelerometer fallback and Desktop WASD / Arrow / Drag joystick fallback.
-  - **Auto-Center Calibration:** Optional tap-settled re-center jab koi level start hota hai (`PAUSE -> AUTO-CTR: ON/OFF` via `GeometryMazeCosmetics.AutoCenterOnLevelStart`), plus live Spirit-Level bubble & `CALIBRATE TILT` button on HUD.
-- **2.5D Perspective Board & Desk Parallax Depth ([GeometryMazeBoardBuilder.cs](Scripts/Gameplay/GeometryMazeBoardBuilder.cs), [GeometryMazeCameraRig.cs](Scripts/Gameplay/GeometryMazeCameraRig.cs)):**
-  - Planar Box2D physics (`z = 0`) paired with subtle perspective camera orbit (`maxOrbitDeg = 6.8f`), wall extrusion bevels, tilt-reactive inner shadows, acrylic glare shader sweep, and live gravity compass dot.
-  - **Desk & Box Drop Shadow Parallax:** Tilt ke saath tray ke peeche `ClassroomDeskBackdrop` aur dual drop shadow layers (`BoxDeskShadow`, `BoxDeskSoftShadow`) smoothed tilt ke according shift hote hain — real physical handheld box feel ke liye (Workshop ke interactive `LiveBoardStage` me bhi synced).
+  - **Drag Mode Virtual Joystick Ring & Tap-to-Zero Spirit Level:** Touch ya mouse se drag karte waqt screen par subtle translucent virtual joystick ring (`DragJoystickRing`) show hoti hai; bottom HUD ke Spirit-Level bubble par crosshair ke saath tap karne par seedha calibrate ho jaata hai (`TAP ZERO`).
+- **Streamlined Gameplay HUD ([GeometryMazeGameplayHudPanel.cs](Scripts/Gameplay/Panels/GeometryMazeGameplayHudPanel.cs)):**
+  - Bottom bar ab sirf **1 compact ergonomic thumb row** hai: left circular **BRAKE** pad (radial energy ring), center **Tap-to-Zero Spirit Level**, **PATH GUIDE** pill, aur right circular **HOP** pad (radial cooldown ring).
+  - Top bar par **Live Star Cutoff Progress Bar** (`3* <18s` -> `2*` -> `1*` pips) aur mini `RETRY`, `TUNE`, `Pause` buttons shift kiye gaye hain taaki central labyrinth 20–25% zyada open rahe.
+- **High-Craft Toyetic Visuals, Wall Junction Caps & Box-Opening Intro ([GeometryMazeBoardBuilder.cs](Scripts/Gameplay/GeometryMazeBoardBuilder.cs), [GeometryBoxSpriteGenerator.cs](Scripts/Editor/GeometryBoxSpriteGenerator.cs)):**
+  - Planar Box2D physics (`z = 0`) paired with subtle perspective camera orbit (`maxOrbitDeg = 6.8f`), wall extrusion bevels, **molded rounded Wall Junction Corner Caps**, tilt-reactive inner shadows, brushed-oak/tin/eraser/compass/sunken-pit textures, acrylic glare shader sweep, aur **0.42s Box-Opening acrylic lid + marble drop micro-animation** level start par.
+  - **50 Curated Campaign Levels across 5 Chapters & 10 Signature Boss Trays ([GeometryMazeGenerator.cs](Scripts/Gameplay/GeometryMazeGenerator.cs)):** Ch. I–V har chapter me tray theme palette badalta hai; har 5th level (`5, 10, ..., 50`) hand-crafted 45° diagonal funnel / Pit-Jump Catapult / Pinball / Mirror Twin Boss Tray hai (`VerifyLevelSolvable` verified), aur map level nodes par **Clean Run Crown + All Pins** completionist badges dikhte hain.
+- **Slingshot Catapult vs Bank-Shot Pinball ([GeometryMazeSlingshot.cs](Scripts/Gameplay/GeometryMazeSlingshot.cs)):**
+  - Hopping marbles (`ball.IsHopping`) safely slingshot ke upar se vault karti hain; unidirectional **Pit-Jump Catapults** (`isPitJumpCatapult`) forward launch + temporary pit immunity deti hain aur angled `45°` Pinball slingshots open corners par billiard reflect karti hain.
 - **Marble Active Powers, Path Guide Booster & Goal Capture FX ([GeometryMazeBallController.cs](Scripts/Gameplay/GeometryMazeBallController.cs), [GeometryMazeGenerator.cs](Scripts/Gameplay/GeometryMazeGenerator.cs), [GeometryMazeGoal.cs](Scripts/Gameplay/GeometryMazeGoal.cs)):**
   - **Hold Brake (`Space`):** Magnetic braking aura with regenerating energy bar; freezes momentum cleanly before pit rims.
   - **Path Guide Booster (`HudGuideBtn` — `PATH GUIDE`):** Live runtime BFS + line-of-sight smoother (`GeometryMazePathSolver` inside `GeometryMazeGenerator.cs`) jo har ball ki current position se uske Goal (aur unpressed Switch Plates / Portals) tak ek animated **flowing dashed imaginary guide line** draw karta hai (`2` free starter uses + Watch Ad fallback).
   - **Precision Hop (`Shift` / `E`):** Micro-hop arc over Pit Holes & Sticky Glue and smashes Breakable Chalk walls.
   - **Goal Capture Suction + Victory Spark:** Pocket ke paas aane (`goalRadius * 2.08f`) par distance-ramped magnetic suction (`4.2f..13.5f`) + cup rim damping lagti hai, capture par golden halo pulse + **rim-pop → sink & shrink micro-bounce** (`GoalCaptureRoutine`) ke saath pooled `GetSparkStarSprite()` compass sparks aur flutter karti school-confetti ribbons (`GetConfettiSlipSprite()`, `FX_POOL_SIZE = 72`) burst hoti hain.
+  - **Pit-Hole Edge Teeter Tension & Surface Tactile FX:** Pit rim ke paas aane par `GeometryMazeCameraRig` subtle micro zoom-in aur double `lub-dub` heartbeat tick deta hai; bach nikalne (`CLOSE CALL! +15`) par `0.06s` unscaled slow-mo recovery punch milta hai. Chalk wall tootne par **7 rotating chalk chunks + dust puffs**, Speed Strip par **wind streaks + speed FOV pulse**, aur Sticky Glue par **viscous amber rings + squish SFX** chalte hain.
+  - **Accessibility & Comfort (`GeometryMazePausePanel` / Map Settings):** **3-Level Haptic Strength** (`STRONG / LIGHT / OFF` via `GeometryMazeHaptics`), **Camera Motion Intensity** (`FULL 3D / GENTLE / STILL`), aur **Left / Right Hand HUD Swap** (Brake <-> Hop & Guide <-> Spirit symmetrically mirror swap) persisted across sessions.
   - **Twin-Ball & Color-Match Support:** 2 marbles + 2 pockets (`Blue -> Blue`, `Gold -> Gold`); pehli ball pocket hone ke baad intermediate seated confetti pop + camera reset hota hai aur doosri ball ke baad win flow chalta hai.
 
 ---
@@ -67,7 +74,7 @@ Managed by [`GeometryMazeZigzagMapView.cs`](Scripts/Gameplay/GeometryMazeZigzagM
 - **4 Playable Modes:**
   1. **Level 0 Practice Tray (`PlayMode.TutorialPractice`):** First-time onboarding tray (map me hidden rehta hai); reward `50` coins on first clear.
   2. **Campaign Mode (`PlayMode.Campaign`):** Chapter-grouped Zigzag Progression Map (`Levels 1–20` across Chapters `01–04` by default) with 1–3 Star ratings, Clean Run Crowns (`+25` coins), All-Pins Badges (`+25` first / `+15` repeat), Close Call rim saves (`+15` coins), Gold Pins (`+10` coins each), aur Chapter Milestone Gift Chests.
-  3. **Daily Challenge (`PlayMode.DailyChallenge`):** Deterministic UTC date seed (`TodayUtcKey`) + daily streak tracker + personal best Ghost runner (`GeometryMazeGhostRunner.cs`).
+  3. **Daily Challenge (`PlayMode.DailyChallenge`):** Deterministic UTC date seed (`TodayUtcKey`) + **Gold / Silver / Bronze** target medal tiers, daily streak tracker, personal best Ghost runner (`GeometryMazeGhostRunner.cs`), map badge display, aur `WinPanel` par one-tap **`SHARE BEST TIME CARD`** clipboard export.
   4. **Endless Streak (`PlayMode.EndlessStreak`):** Continuous procedural waves jisme har wave par cols/rows & hazards scale hote hain (`Twin-Ball`, `Color-Match`, `45s Blitz`).
 
 ---
@@ -84,10 +91,12 @@ Managed by [`GeometryMazeTutorial.cs`](Scripts/Gameplay/GeometryMazeTutorial.cs)
 ### 🛒 D. Full-Screen Workshop Shop + "Watch Ad: Try Free This Level"
 Managed by [`GeometryMazeWorkshopShopPanel.cs`](Scripts/Gameplay/Panels/GeometryMazeWorkshopShopPanel.cs), [`GeometryMazeSpinnerPanel.cs`](Scripts/Gameplay/Panels/GeometryMazeSpinnerPanel.cs), [`GeometryMazeShieldPanel.cs`](Scripts/Gameplay/Panels/GeometryMazeShieldPanel.cs), [`GeometryMazeShopCatalog.cs`](Scripts/Data/GeometryMazeShopCatalog.cs) & [`GeometryMazeCosmetics.cs`](Scripts/Data/GeometryMazeCosmetics.cs):
 - **Live 2.5D Preview Stage:** Full figure-8 marble animation with drag-to-tilt, real-time 3D `BallRoll3D` shader preview, trail swatches, aur board theme desk/frame/tray/wall preview.
-- **6 Marble Shader Modes (`0–5`) + 4 Gameplay Board Skins + 2 UI Map Themes:**
+- **5 Workshop Tabs (`MARBLES` / `TRAILS` / `BOARDS` / `THEMES` / `STICKERS`) + `GeometryMazeShopCatalog`:**
   - **`MARBLES`:** Chrome Steel, Cat's-Eye Glass, Neon Plasma, Golden Brass, Lava Core, Cosmic Prism.
+  - **`TRAILS`:** Default Glow, Ink Ribbon, Neon Spark, Chalk Dust, aur Rainbow Prism (`TrailDefinition` + live particle ribbons on `LiveBoardStage` & marble gameplay + 1-level Free Ad Trial).
   - **`BOARDS` (Gameplay Tray):** `CLASSIC GEOMETRY`, `VINTAGE WOODBOX`, `DARK BLUEPRINT`, `FROST CORAL ACRYLIC` (sabhi 4 preserved + Inspector se expandable).
-  - **`UI THEMES` (Level Map UI):** `CLASSIC BLUE UI` (default free) aur `CYBER THEME UI` (`500` coins / Free Ad Trial — `#0E1D36` cyber grid, glowing cyan capsules & banners).
+  - **`THEMES` (UI Themes):** `CLASSIC BLUE UI` (default free) aur `CYBER THEME UI` (`500` coins / Free Ad Trial — `#0E1D36` cyber grid, glowing cyan capsules & banners).
+  - **`STICKERS` (3-Star Milestones):** `3★, 9★, 18★, 30★, 45★, 75★, 100★` par unlock hone wale school box badges jo dono **Zigzag Map Header** (`HeaderStickerBadge`) aur **Tray Lid Corner** (`TrayCornerSticker`) par dikhte hain.
 - **"WATCH AD: TRY FREE THIS LEVEL" (1-Level Free Trial):**
   - Har locked Marble Skin card (`AD: TRY 1 LEVEL`), locked Board Theme card (`AD: TRY FREE 1 LEVEL`), aur Workshop Footer (`FooterTrialBtn`) par Rewarded Ad (`AdPlacement.ShopCosmeticTrial`) dekhkar skin/board ko **1 live level** ke liye free try karne ka option milta hai.
   - Trial state **in-memory** (`trialSkinId`, `trialThemeId`) rehta hai (permanent `PlayerPrefs` me save nahi hota), level play aur Victory celebration tak live chalta hai, aur level complete hone ke baad Next/Replay ya Map wapas aane par (`ExpireWorkshopTrialIfActive`) cleanly reset ho jaata hai.
@@ -156,7 +165,7 @@ Yeh module **data-driven ScriptableObjects aur reusable builders** par bana hai,
    - Level Designer me place karne ke liye [`GeometryMazeLevelGeneratorWindow.cs`](Scripts/Editor/GeometryMazeLevelGeneratorWindow.cs) ke `PaintTool` enum me tool add karein.
 
 ### 5️⃣ Procedural Studio Audio, Lo-Fi Music & Custom Clip Overrides ([`GeometryMazeAudio.cs`](Scripts/Gameplay/GeometryMazeAudio.cs))
-- **44.1 kHz Polyphonic SFX + Music Engine:** Zero external audio assets ke bina hi full studio-grade sound chalta hai (`6`-channel polyphonic `sfxChannels` pool taaki simultaneous impacts/chimes ek dusre ka pitch na tod sakein, steel-marble rolling loop, aur calm `16s` seamless Lo-Fi Felt-Piano / Music-Box background loop with auto-ducking on Pause / Win / Game Over).
+- **44.1 kHz Polyphonic SFX + Stereo Chillout Music Engine:** Zero external audio assets ke bina hi full studio-grade sound chalta hai (`6`-channel polyphonic `sfxChannels` pool taaki simultaneous impacts/chimes ek dusre ka pitch na tod sakein, steel-marble rolling loop, aur soothing `24s` seamless stereo Felt-Rhodes / Acoustic Pad & Kalimba chillout loop (`Fmaj9 -> Dm9 -> Bbmaj9 -> C6sus4`, `@80 BPM`) with wrap-around stereo reverb & auto-ducking on Pause / Win / Game Over).
 - **Gameplay & UI Sound Cues:** Wall taps, continuous tray roll, pentatonic gold-pin combos, magnetic goal suction (`GeometryMazeGoal`), one-way valve pass/block (`GeometryMazeOneWayGate`), spinner wheel peg ticks (`PlayWheelTick`), urgent countdown stopwatch ticks (last 5s), Path Guide booster shimmer (`PlayBoosterActivate`), Pit-Hole Shield revive surge (`PlayReviveShield`), staggered 3-star win fanfare (`PlayVictoryFanfare` + `PlayStarAward`), shop purchase/error chimes, aur gift open sparkles.
 - **Independent Pause & Map Settings Toggles:** [`GeometryMazePausePanel.cs`](Scripts/Gameplay/Panels/GeometryMazePausePanel.cs) me `SOUND: ON/OFF` (`GeometryMaze_AudioMuted`) aur `MUSIC: ON/OFF` (`GeometryMaze_MusicMuted`) alag-alag toggle hote hain.
 - **Custom `.wav` / `.ogg` Drag-and-Drop:** Scene ke `[GeometryMaze_Systems]` object par **`GeometryMazeAudio`** Inspector me **Optional Custom SFX Overrides** & **Custom Music Loop Override** fields maujood hain — koi bhi real clip drag karte hi procedural clip automatic override ho jaata hai bina koi code badle!

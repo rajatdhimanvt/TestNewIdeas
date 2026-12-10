@@ -25,6 +25,9 @@ namespace GeometryBoxMaze
         public Image[] compactStars;
         public Button compactBtn;
         public GameObject compactPinBadge;
+        public GameObject compactCrownBadge;
+        public GameObject heroPinBadge;
+        public GameObject heroCrownBadge;
 
         [Header("Active Hero Pop-Up Box Elements")]
         public RectTransform heroRoot;
@@ -127,19 +130,22 @@ namespace GeometryBoxMaze
             }
 
             bool allPinsDone = unlocked && GeometryMazeProgress.HasAllPinsBadge(lvl.levelNumber);
+            bool cleanCrownDone = unlocked && GeometryMazeProgress.HasCleanRunCrown(lvl.levelNumber);
+
+            Sprite circle = GeometryMazeRuntimeSprites.GetCircleSprite();
+            Transform compactParent = compactRoot != null ? (Transform)compactRoot : transform;
+
             if (allPinsDone && compactPinBadge == null)
             {
-                Transform parentTr = compactRoot != null ? (Transform)compactRoot : transform;
-                Transform existing = parentTr.Find("AllPinsBadge");
+                Transform existing = compactParent.Find("AllPinsBadge");
                 if (existing != null)
                 {
                     compactPinBadge = existing.gameObject;
                 }
                 else
                 {
-                    Sprite circle = GeometryMazeRuntimeSprites.GetCircleSprite();
-                    GameObject badge = GeometryMazeUIKit.CreateCard(parentTr, "AllPinsBadge", new Vector2(44f, 44f), new Vector2(30f, 30f), circle, new Color(0.96f, 0.72f, 0.12f, 1f), false);
-                    GeometryMazeUIKit.CreateImage(badge.transform, "Inner", Vector2.zero, new Vector2(18f, 18f), circle, new Color(1f, 0.94f, 0.62f, 1f), true, false);
+                    GameObject badge = GeometryMazeUIKit.CreateCard(compactParent, "AllPinsBadge", new Vector2(46f, 44f), new Vector2(34f, 34f), circle, new Color(0.96f, 0.68f, 0.10f, 1f), false);
+                    GeometryMazeUIKit.CreateImage(badge.transform, "Inner", Vector2.zero, new Vector2(24f, 24f), GeometryMazeRuntimeSprites.GetPinIconSprite(), Color.white, true, false);
                     compactPinBadge = badge;
                 }
             }
@@ -147,6 +153,61 @@ namespace GeometryBoxMaze
             {
                 bool showOnCompact = allPinsDone && !selected;
                 if (compactPinBadge.activeSelf != showOnCompact) compactPinBadge.SetActive(showOnCompact);
+            }
+
+            if (cleanCrownDone && compactCrownBadge == null)
+            {
+                Transform existing = compactParent.Find("CleanCrownBadge");
+                if (existing != null)
+                {
+                    compactCrownBadge = existing.gameObject;
+                }
+                else
+                {
+                    GameObject badge = GeometryMazeUIKit.CreateCard(compactParent, "CleanCrownBadge", new Vector2(-46f, 44f), new Vector2(34f, 34f), circle, new Color(0.10f, 0.64f, 0.44f, 1f), false);
+                    GeometryMazeUIKit.CreateImage(badge.transform, "Crown", Vector2.zero, new Vector2(24f, 24f), GeometryMazeRuntimeSprites.GetCrownIconSprite(), Color.white, true, false);
+                    compactCrownBadge = badge;
+                }
+            }
+            if (compactCrownBadge != null)
+            {
+                bool showOnCompact = cleanCrownDone && !selected;
+                if (compactCrownBadge.activeSelf != showOnCompact) compactCrownBadge.SetActive(showOnCompact);
+            }
+
+            Transform heroBadgeParent = heroRim != null ? heroRim.transform : (heroRoot != null ? (Transform)heroRoot : transform);
+            if (allPinsDone && heroPinBadge == null)
+            {
+                Transform existing = heroBadgeParent.Find("HeroAllPinsBadge");
+                if (existing != null) heroPinBadge = existing.gameObject;
+                else
+                {
+                    GameObject badge = GeometryMazeUIKit.CreateCard(heroBadgeParent, "HeroAllPinsBadge", new Vector2(72f, 58f), new Vector2(34f, 34f), circle, new Color(0.96f, 0.68f, 0.10f, 1f), false);
+                    GeometryMazeUIKit.CreateImage(badge.transform, "Inner", Vector2.zero, new Vector2(24f, 24f), GeometryMazeRuntimeSprites.GetPinIconSprite(), Color.white, true, false);
+                    heroPinBadge = badge;
+                }
+            }
+            if (heroPinBadge != null)
+            {
+                bool showOnHero = allPinsDone && selected;
+                if (heroPinBadge.activeSelf != showOnHero) heroPinBadge.SetActive(showOnHero);
+            }
+
+            if (cleanCrownDone && heroCrownBadge == null)
+            {
+                Transform existing = heroBadgeParent.Find("HeroCleanCrownBadge");
+                if (existing != null) heroCrownBadge = existing.gameObject;
+                else
+                {
+                    GameObject badge = GeometryMazeUIKit.CreateCard(heroBadgeParent, "HeroCleanCrownBadge", new Vector2(-72f, 58f), new Vector2(34f, 34f), circle, new Color(0.10f, 0.64f, 0.44f, 1f), false);
+                    GeometryMazeUIKit.CreateImage(badge.transform, "Crown", Vector2.zero, new Vector2(24f, 24f), GeometryMazeRuntimeSprites.GetCrownIconSprite(), Color.white, true, false);
+                    heroCrownBadge = badge;
+                }
+            }
+            if (heroCrownBadge != null)
+            {
+                bool showOnHero = cleanCrownDone && selected;
+                if (heroCrownBadge.activeSelf != showOnHero) heroCrownBadge.SetActive(showOnHero);
             }
         }
 

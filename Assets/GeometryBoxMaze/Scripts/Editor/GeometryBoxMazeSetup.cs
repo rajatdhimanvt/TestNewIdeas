@@ -45,8 +45,8 @@ namespace GeometryBoxMaze.Editor
         private static void AutoBuildInitialAssetsAndSceneOnce()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-            if (SessionState.GetBool("GeometryBoxMaze_InitialBuildV19", false)) return;
-            SessionState.SetBool("GeometryBoxMaze_InitialBuildV19", true);
+            if (SessionState.GetBool("GeometryBoxMaze_InitialBuildV21", false)) return;
+            SessionState.SetBool("GeometryBoxMaze_InitialBuildV21", true);
 
             EnsureBuildSettingsScenes();
 
@@ -69,7 +69,7 @@ namespace GeometryBoxMaze.Editor
                                     || !File.Exists("Assets/GeometryBoxMaze/Sprites/Geometry_SpinWheel.png")
                                     || !File.Exists("Assets/GeometryBoxMaze/Sprites/UI_DottedRing.png")
                                     || !File.Exists("Assets/GeometryBoxMaze/Sprites/UI_RulerDock.png")
-                                    || !File.Exists($"{CHAPTERS_FOLDER}/GeometryMazeChapter_04.asset")
+                                    || !File.Exists($"{CHAPTERS_FOLDER}/GeometryMazeChapter_05.asset")
                                     || !File.Exists(SHOP_CATALOG_PATH)
                                     || !File.Exists(MAP_CONFIG_PATH)
                                     || !File.Exists(LEVEL_NODE_PREFAB_PATH)
@@ -87,7 +87,7 @@ namespace GeometryBoxMaze.Editor
             {
                 GeometryMazeLevelCatalog existingCat = AssetDatabase.LoadAssetAtPath<GeometryMazeLevelCatalog>(CATALOG_PATH);
                 GeometryMazeLevelData lvl1 = existingCat != null ? existingCat.GetLevelByIndex(0) : null;
-                if (existingCat == null || existingCat.LevelCount < 20 || !existingCat.HasChapters || lvl1 == null || lvl1.walls == null || lvl1.walls.Count < 6)
+                if (existingCat == null || existingCat.LevelCount < 50 || !existingCat.HasChapters || existingCat.chapters.Count < 5 || lvl1 == null || lvl1.walls == null || lvl1.walls.Count < 4)
                 {
                     needsMazeUpgrade = true;
                 }
@@ -107,7 +107,14 @@ namespace GeometryBoxMaze.Editor
                     && sceneRaw.Contains("HudGuideBtn")
                     && sceneRaw.Contains("HeroRescueBanner")
                     && sceneRaw.Contains("TabUiThemesBtn")
-                    && sceneRaw.Contains("MusicBtn");
+                    && sceneRaw.Contains("TabTrailsBtn")
+                    && sceneRaw.Contains("TabStickersBtn")
+                    && sceneRaw.Contains("MusicBtn")
+                    && sceneRaw.Contains("CamTiltBtn")
+                    && sceneRaw.Contains("HandSwapBtn")
+                    && sceneRaw.Contains("ShareResultBtn")
+                    && sceneRaw.Contains("BrakeRadialRing")
+                    && sceneRaw.Contains("DragJoystickRing");
                 if (!hasPerPanelScene)
                 {
                     if (sceneRaw.Contains("GameplayHUDPanel"))
@@ -132,7 +139,7 @@ namespace GeometryBoxMaze.Editor
                 {
                     GeometryBoxSpriteGenerator.GenerateAllSprites();
                     EnsureCampaignLevelsAndCatalog();
-                    Debug.LogWarning("[GeometryBoxMazeSetup] Updated sprites & 20 levels; active scene has unsaved changes — run 'Tools -> Geometry Box Maze -> 1. Build Scene & All Assets' to rebuild scene.");
+                    Debug.LogWarning("[GeometryBoxMazeSetup] Updated sprites & 50 curated levels; active scene has unsaved changes — run 'Tools -> Geometry Box Maze -> 1. Build Scene & All Assets' to rebuild scene.");
                     return;
                 }
                 bool shouldRestorePrevious = !string.IsNullOrEmpty(previousPath) && previousPath != SCENE_PATH;
@@ -636,492 +643,20 @@ namespace GeometryBoxMaze.Editor
 
         private static GeometryMazeLevelCatalog EnsureCampaignLevelsAndCatalog()
         {
-            List<GeometryMazeLevelData> levelList = new List<GeometryMazeLevelData>
+            List<GeometryMazeGenerator.GenerationConfig> configs = GeometryMazeGenerator.Build50CampaignConfigs();
+            List<GeometryMazeLevelData> levelList = new List<GeometryMazeLevelData>(configs.Count);
+            int solverWarnings = 0;
+
+            for (int i = 0; i < configs.Count; i++)
             {
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
+                GeometryMazeLevelData lvl = CreateGeneratedCampaignLevel(configs[i]);
+                if (!GeometryMazeGenerator.VerifyLevelSolvable(lvl))
                 {
-                    levelNumber = 1,
-                    levelName = "Classic Box I",
-                    difficultyLabel = "EASY",
-                    modeLabel = "5x7 MAZE",
-                    cols = 5,
-                    rows = 7,
-                    seed = 1104,
-                    holeCount = 1,
-                    pinCount = 3,
-                    includeEraserBumper = false,
-                    includeSwitchGate = false,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    threeStarTime = 18f,
-                    twoStarTime = 34f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.79f, 0.91f, 0.98f, 1f),
-                    outerFrameColor = new Color(0.18f, 0.47f, 0.76f, 1f),
-                    wallColor = new Color(0.95f, 0.98f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 2,
-                    levelName = "Speed Ruler",
-                    difficultyLabel = "EASY",
-                    modeLabel = "5x8 BOOST",
-                    cols = 5,
-                    rows = 8,
-                    seed = 2048,
-                    holeCount = 1,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includeSpeedStrip = true,
-                    threeStarTime = 22f,
-                    twoStarTime = 40f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.78f, 0.96f, 0.89f, 1f),
-                    outerFrameColor = new Color(0.12f, 0.56f, 0.42f, 1f),
-                    wallColor = new Color(0.95f, 1.0f, 0.97f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 3,
-                    levelName = "Switch & Glue",
-                    difficultyLabel = "EASY+",
-                    modeLabel = "6x8 SWITCH",
-                    cols = 6,
-                    rows = 8,
-                    seed = 3317,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = false,
-                    includeSwitchGate = true,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includeStickyStrip = true,
-                    threeStarTime = 26f,
-                    twoStarTime = 48f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.84f, 0.88f, 0.92f, 1f),
-                    outerFrameColor = new Color(0.26f, 0.32f, 0.40f, 1f),
-                    wallColor = new Color(0.96f, 0.97f, 0.99f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 4,
-                    levelName = "Eraser Bounce",
-                    difficultyLabel = "MEDIUM",
-                    modeLabel = "6x9 ERASER",
-                    cols = 6,
-                    rows = 9,
-                    seed = 4192,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includeSpeedStrip = true,
-                    threeStarTime = 28f,
-                    twoStarTime = 50f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.84f, 0.83f, 0.97f, 1f),
-                    outerFrameColor = new Color(0.32f, 0.28f, 0.64f, 1f),
-                    wallColor = new Color(0.96f, 0.96f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 5,
-                    levelName = "Slider Run",
-                    difficultyLabel = "MEDIUM",
-                    modeLabel = "6x9 SLIDER",
-                    cols = 6,
-                    rows = 9,
-                    seed = 5119,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = false,
-                    includeSwitchGate = false,
-                    includeMovingSlider = true,
-                    includeSpinner = false,
-                    includeSpeedStrip = true,
-                    threeStarTime = 28f,
-                    twoStarTime = 52f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.76f, 0.87f, 0.98f, 1f),
-                    outerFrameColor = new Color(0.14f, 0.34f, 0.62f, 1f),
-                    wallColor = new Color(0.98f, 0.98f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 6,
-                    levelName = "Magnet Alley",
-                    difficultyLabel = "MEDIUM+",
-                    modeLabel = "6x10 MAGNET",
-                    cols = 6,
-                    rows = 10,
-                    seed = 6689,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includeMagnet = true,
-                    includeSpeedStrip = true,
-                    includeStickyStrip = true,
-                    threeStarTime = 32f,
-                    twoStarTime = 56f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.98f, 0.86f, 0.82f, 1f),
-                    outerFrameColor = new Color(0.68f, 0.22f, 0.26f, 1f),
-                    wallColor = new Color(1.0f, 0.96f, 0.94f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 7,
-                    levelName = "Switch Vault",
-                    difficultyLabel = "HARD",
-                    modeLabel = "7x10 VAULT",
-                    cols = 7,
-                    rows = 10,
-                    seed = 7043,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = true,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includeMagnet = true,
-                    threeStarTime = 34f,
-                    twoStarTime = 60f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.80f, 0.94f, 0.95f, 1f),
-                    outerFrameColor = new Color(0.10f, 0.45f, 0.56f, 1f),
-                    wallColor = new Color(0.95f, 1.0f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 8,
-                    levelName = "Compass Dodge",
-                    difficultyLabel = "HARD",
-                    modeLabel = "7x10 COMPASS",
-                    cols = 7,
-                    rows = 10,
-                    seed = 7741,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includePendulum = true,
-                    includeSpeedStrip = true,
-                    threeStarTime = 34f,
-                    twoStarTime = 60f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.76f, 0.92f, 0.90f, 1f),
-                    outerFrameColor = new Color(0.08f, 0.42f, 0.46f, 1f),
-                    wallColor = new Color(0.94f, 1.0f, 0.98f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 9,
-                    levelName = "Spinner Arena",
-                    difficultyLabel = "HARD",
-                    modeLabel = "7x10 SPINNER",
-                    cols = 7,
-                    rows = 10,
-                    seed = 5593,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = true,
-                    includeMovingSlider = false,
-                    includeSpinner = true,
-                    includeStickyStrip = true,
-                    threeStarTime = 36f,
-                    twoStarTime = 64f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.86f, 0.88f, 0.98f, 1f),
-                    outerFrameColor = new Color(0.24f, 0.30f, 0.62f, 1f),
-                    wallColor = new Color(0.96f, 0.97f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 10,
-                    levelName = "Speed Rush Trial",
-                    difficultyLabel = "HARD+",
-                    modeLabel = "7x11 TRIAL",
-                    cols = 7,
-                    rows = 11,
-                    seed = 4471,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = true,
-                    includeSpinner = false,
-                    includeSpeedStrip = true,
-                    threeStarTime = 34f,
-                    twoStarTime = 54f,
-                    timeTrialLimit = 75f,
-                    trayColor = new Color(0.84f, 0.83f, 0.97f, 1f),
-                    outerFrameColor = new Color(0.32f, 0.28f, 0.64f, 1f),
-                    wallColor = new Color(0.96f, 0.96f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 11,
-                    levelName = "Pendulum Switch",
-                    difficultyLabel = "EXPERT",
-                    modeLabel = "7x11 PUZZLE",
-                    cols = 7,
-                    rows = 11,
-                    seed = 9103,
-                    holeCount = 3,
-                    pinCount = 4,
-                    includeEraserBumper = true,
-                    includeSwitchGate = true,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includePendulum = true,
-                    includeStickyStrip = true,
-                    threeStarTime = 40f,
-                    twoStarTime = 68f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.79f, 0.91f, 0.98f, 1f),
-                    outerFrameColor = new Color(0.16f, 0.42f, 0.72f, 1f),
-                    wallColor = new Color(0.96f, 0.98f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 12,
-                    levelName = "Magnet Gauntlet",
-                    difficultyLabel = "EXPERT",
-                    modeLabel = "7x11 PRO",
-                    cols = 7,
-                    rows = 11,
-                    seed = 9427,
-                    holeCount = 3,
-                    pinCount = 4,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = true,
-                    includeSpinner = true,
-                    includeMagnet = true,
-                    includeSpeedStrip = true,
-                    threeStarTime = 40f,
-                    twoStarTime = 68f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.94f, 0.86f, 0.96f, 1f),
-                    outerFrameColor = new Color(0.46f, 0.18f, 0.54f, 1f),
-                    wallColor = new Color(0.99f, 0.96f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 13,
-                    levelName = "Twin Marbles I",
-                    difficultyLabel = "2-BALL",
-                    modeLabel = "6x9 TWIN",
-                    cols = 6,
-                    rows = 9,
-                    seed = 8311,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includeSpeedStrip = true,
-                    includeSecondBall = true,
-                    threeStarTime = 36f,
-                    twoStarTime = 62f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.98f, 0.93f, 0.80f, 1f),
-                    outerFrameColor = new Color(0.64f, 0.40f, 0.14f, 1f),
-                    wallColor = new Color(1.0f, 0.98f, 0.94f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 14,
-                    levelName = "Twin Magnet Box",
-                    difficultyLabel = "2-BALL+",
-                    modeLabel = "7x10 TWIN",
-                    cols = 7,
-                    rows = 10,
-                    seed = 8657,
-                    holeCount = 2,
-                    pinCount = 4,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includeMagnet = true,
-                    includeStickyStrip = true,
-                    includeSecondBall = true,
-                    threeStarTime = 40f,
-                    twoStarTime = 70f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.84f, 0.96f, 0.88f, 1f),
-                    outerFrameColor = new Color(0.14f, 0.52f, 0.36f, 1f),
-                    wallColor = new Color(0.96f, 1.0f, 0.97f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 15,
-                    levelName = "Twin Master Finale",
-                    difficultyLabel = "MASTER",
-                    modeLabel = "7x11 COLOR MATCH",
-                    cols = 7,
-                    rows = 11,
-                    seed = 8897,
-                    holeCount = 3,
-                    pinCount = 4,
-                    includeEraserBumper = true,
-                    includeSwitchGate = false,
-                    includeMovingSlider = false,
-                    includeSpinner = false,
-                    includeMagnet = true,
-                    includePendulum = true,
-                    includeSpeedStrip = true,
-                    includeStickyStrip = true,
-                    includeSecondBall = true,
-                    requireColorMatchedGoals = true,
-                    threeStarTime = 45f,
-                    twoStarTime = 78f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.98f, 0.91f, 0.78f, 1f),
-                    outerFrameColor = new Color(0.68f, 0.36f, 0.14f, 1f),
-                    wallColor = new Color(1.0f, 0.98f, 0.94f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 16,
-                    levelName = "Ink Warp Lab",
-                    difficultyLabel = "PORTALS",
-                    modeLabel = "6x9 PORTALS",
-                    cols = 6,
-                    rows = 9,
-                    seed = 9103,
-                    holeCount = 2,
-                    pinCount = 3,
-                    includeEraserBumper = true,
-                    includePortalPair = true,
-                    threeStarTime = 30f,
-                    twoStarTime = 52f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.86f, 0.90f, 0.99f, 1f),
-                    outerFrameColor = new Color(0.32f, 0.24f, 0.72f, 1f),
-                    wallColor = new Color(0.97f, 0.98f, 1.0f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 17,
-                    levelName = "Chalk Smash Run",
-                    difficultyLabel = "CHALK",
-                    modeLabel = "6x10 BREAKABLE",
-                    cols = 6,
-                    rows = 10,
-                    seed = 9241,
-                    holeCount = 2,
-                    pinCount = 4,
-                    includeSpeedStrip = true,
-                    includeBreakableWall = true,
-                    threeStarTime = 32f,
-                    twoStarTime = 55f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.96f, 0.92f, 0.84f, 1f),
-                    outerFrameColor = new Color(0.56f, 0.38f, 0.16f, 1f),
-                    wallColor = new Color(1.0f, 0.98f, 0.94f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 18,
-                    levelName = "Protractor Bridge",
-                    difficultyLabel = "SPINNER",
-                    modeLabel = "7x10 ROTATE",
-                    cols = 7,
-                    rows = 10,
-                    seed = 9377,
-                    holeCount = 3,
-                    pinCount = 4,
-                    includeBreakableWall = true,
-                    includeRotatingBridge = true,
-                    threeStarTime = 35f,
-                    twoStarTime = 60f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.84f, 0.95f, 0.91f, 1f),
-                    outerFrameColor = new Color(0.12f, 0.50f, 0.42f, 1f),
-                    wallColor = new Color(0.96f, 1.0f, 0.98f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 19,
-                    levelName = "Valves & Slingshot",
-                    difficultyLabel = "VALVE",
-                    modeLabel = "7x10 SLINGSHOT",
-                    cols = 7,
-                    rows = 10,
-                    seed = 9511,
-                    holeCount = 3,
-                    pinCount = 4,
-                    includeSpeedStrip = true,
-                    includeOneWayGate = true,
-                    includeSlingshot = true,
-                    threeStarTime = 36f,
-                    twoStarTime = 62f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.95f, 0.87f, 0.92f, 1f),
-                    outerFrameColor = new Color(0.62f, 0.18f, 0.42f, 1f),
-                    wallColor = new Color(1.0f, 0.96f, 0.98f, 1f),
-                }),
-
-                CreateGeneratedCampaignLevel(new GeometryMazeGenerator.GenerationConfig
-                {
-                    levelNumber = 20,
-                    levelName = "Grand Lab Finale",
-                    difficultyLabel = "MASTER+",
-                    modeLabel = "7x11 ALL LAB",
-                    cols = 7,
-                    rows = 11,
-                    seed = 9787,
-                    holeCount = 3,
-                    pinCount = 4,
-                    includeEraserBumper = true,
-                    includePortalPair = true,
-                    includeBreakableWall = true,
-                    includeRotatingBridge = true,
-                    includeOneWayGate = true,
-                    includeSlingshot = true,
-                    includeSecondBall = true,
-                    requireColorMatchedGoals = true,
-                    threeStarTime = 48f,
-                    twoStarTime = 84f,
-                    timeTrialLimit = 0f,
-                    trayColor = new Color(0.88f, 0.93f, 0.99f, 1f),
-                    outerFrameColor = new Color(0.14f, 0.34f, 0.68f, 1f),
-                    wallColor = new Color(0.97f, 0.99f, 1.0f, 1f),
-                }),
-            };
+                    solverWarnings++;
+                    Debug.LogWarning($"[GeometryBoxMazeSetup] Solver flagged Level {lvl.levelNumber} ({lvl.levelName}) as obstructed — verify layout.");
+                }
+                levelList.Add(lvl);
+            }
 
             GeometryMazeLevelCatalog catalog = AssetDatabase.LoadAssetAtPath<GeometryMazeLevelCatalog>(CATALOG_PATH);
             if (catalog == null)
@@ -1130,57 +665,58 @@ namespace GeometryBoxMaze.Editor
                 AssetDatabase.CreateAsset(catalog, CATALOG_PATH);
             }
 
-            // Preserve any extra user-created levels (> 20) already added to the flat list
+            // Preserve any extra custom levels (> 50) added beyond the 50 curated campaign levels
             if (catalog.levels != null)
             {
                 for (int i = 0; i < catalog.levels.Count; i++)
                 {
                     var extra = catalog.levels[i];
-                    if (extra != null && extra.levelNumber > 20 && !levelList.Contains(extra))
+                    if (extra != null && extra.levelNumber > 50 && !levelList.Contains(extra))
                     {
                         levelList.Add(extra);
                     }
                 }
             }
 
-            // Ensure Chapters 1..4 exist cleanly; clean stray Stage 16/17 out of Chapter 1 if present
-            GeometryMazeChapterData ch1 = EnsureChapterAsset(1, "CH. I  •  CLASSROOM BASICS", GeometryMazeUIKit.SkyAccent, levelList.GetRange(0, 5), hasGift: true, new Vector2(272f, -45f), new List<ChapterStickerDefinition>
+            GeometryMazeChapterData ch1 = EnsureChapterAsset(1, "CH. I  •  CLASSROOM BASICS", GeometryMazeUIKit.SkyAccent, levelList.GetRange(0, 10), hasGift: true, new Vector2(272f, -45f), new List<ChapterStickerDefinition>
             {
                 new ChapterStickerDefinition { stickerName = "Eraser", kind = ChapterStickerDefinition.StickerKind.Eraser, chapterLocalLevelIndex = 0, offsetFromNode = new Vector2(315f, -36f), size = new Vector2(92f, 50f), rotationDeg = -14f, tint = new Color(1f, 1f, 1f, 0.78f) },
-                new ChapterStickerDefinition { stickerName = "SetSquare", kind = ChapterStickerDefinition.StickerKind.SetSquare, chapterLocalLevelIndex = 2, offsetFromNode = new Vector2(-310f, -16f), size = new Vector2(126f, 126f), rotationDeg = 12f, tint = new Color(1f, 1f, 1f, 0.72f) },
+                new ChapterStickerDefinition { stickerName = "SetSquare", kind = ChapterStickerDefinition.StickerKind.SetSquare, chapterLocalLevelIndex = 4, offsetFromNode = new Vector2(-310f, -16f), size = new Vector2(126f, 126f), rotationDeg = 12f, tint = new Color(1f, 1f, 1f, 0.72f) },
             });
-            if (ch1.levels != null && ch1.levels.Count > 5)
-            {
-                ch1.levels = new List<GeometryMazeLevelData>(levelList.GetRange(0, 5));
-                EditorUtility.SetDirty(ch1);
-            }
 
-            GeometryMazeChapterData ch2 = EnsureChapterAsset(2, "CH. II  •  MAGNETS & COMPASS", GeometryMazeUIKit.CoralSpin, levelList.GetRange(5, 5), hasGift: true, new Vector2(-265f, -45f), new List<ChapterStickerDefinition>
+            GeometryMazeChapterData ch2 = EnsureChapterAsset(2, "CH. II  •  WOODSHOP & COMPASS", new Color(0.68f, 0.40f, 0.14f, 1f), levelList.GetRange(10, 10), hasGift: true, new Vector2(-265f, -45f), new List<ChapterStickerDefinition>
             {
-                new ChapterStickerDefinition { stickerName = "Magnet", kind = ChapterStickerDefinition.StickerKind.Magnet, chapterLocalLevelIndex = 0, offsetFromNode = new Vector2(312f, 12f), size = new Vector2(88f, 88f), rotationDeg = 18f, tint = new Color(1f, 1f, 1f, 0.72f) },
+                new ChapterStickerDefinition { stickerName = "Magnet", kind = ChapterStickerDefinition.StickerKind.Magnet, chapterLocalLevelIndex = 1, offsetFromNode = new Vector2(312f, 12f), size = new Vector2(88f, 88f), rotationDeg = 18f, tint = new Color(1f, 1f, 1f, 0.74f) },
+                new ChapterStickerDefinition { stickerName = "Protractor", kind = ChapterStickerDefinition.StickerKind.Protractor, chapterLocalLevelIndex = 6, offsetFromNode = new Vector2(-270f, -20f), size = new Vector2(180f, 180f), rotationDeg = -15f, tint = new Color(0.56f, 0.34f, 0.14f, 0.22f) },
             });
-            GeometryMazeChapterData ch3 = EnsureChapterAsset(3, "CH. III  •  TWIN MARBLE FINALE", GeometryMazeUIKit.AmberSwitch, levelList.GetRange(10, 5), hasGift: true, new Vector2(272f, -45f), new List<ChapterStickerDefinition>
+
+            GeometryMazeChapterData ch3 = EnsureChapterAsset(3, "CH. III  •  BLUEPRINT DRAFTING", new Color(0.14f, 0.48f, 0.86f, 1f), levelList.GetRange(20, 10), hasGift: true, new Vector2(272f, -45f), new List<ChapterStickerDefinition>
             {
-                new ChapterStickerDefinition { stickerName = "Protractor", kind = ChapterStickerDefinition.StickerKind.Protractor, chapterLocalLevelIndex = 0, offsetFromNode = new Vector2(-265f, -30f), size = new Vector2(190f, 190f), rotationDeg = -18f, tint = new Color(0.18f, 0.42f, 0.72f, 0.22f) },
+                new ChapterStickerDefinition { stickerName = "Protractor", kind = ChapterStickerDefinition.StickerKind.Protractor, chapterLocalLevelIndex = 1, offsetFromNode = new Vector2(-265f, -30f), size = new Vector2(190f, 190f), rotationDeg = -18f, tint = new Color(0.18f, 0.52f, 0.92f, 0.24f) },
+                new ChapterStickerDefinition { stickerName = "SetSquare", kind = ChapterStickerDefinition.StickerKind.SetSquare, chapterLocalLevelIndex = 7, offsetFromNode = new Vector2(310f, -12f), size = new Vector2(120f, 120f), rotationDeg = -20f, tint = new Color(0.84f, 0.94f, 1f, 0.78f) },
             });
-            GeometryMazeChapterData ch4 = EnsureChapterAsset(4, "CH. IV  •  PORTALS & CHALK LAB", GeometryMazeUIKit.EmeraldPlay, levelList.GetRange(15, 5), hasGift: true, new Vector2(-265f, -45f), new List<ChapterStickerDefinition>
+
+            GeometryMazeChapterData ch4 = EnsureChapterAsset(4, "CH. IV  •  OPTICS & CATAPULT LAB", GeometryMazeUIKit.EmeraldPlay, levelList.GetRange(30, 10), hasGift: true, new Vector2(-265f, -45f), new List<ChapterStickerDefinition>
             {
-                new ChapterStickerDefinition { stickerName = "SetSquare", kind = ChapterStickerDefinition.StickerKind.SetSquare, chapterLocalLevelIndex = 1, offsetFromNode = new Vector2(308f, -10f), size = new Vector2(118f, 118f), rotationDeg = -18f, tint = new Color(1f, 1f, 1f, 0.74f) },
-                new ChapterStickerDefinition { stickerName = "Protractor", kind = ChapterStickerDefinition.StickerKind.Protractor, chapterLocalLevelIndex = 4, offsetFromNode = new Vector2(-260f, -20f), size = new Vector2(170f, 170f), rotationDeg = 14f, tint = new Color(0.14f, 0.58f, 0.40f, 0.24f) },
+                new ChapterStickerDefinition { stickerName = "SetSquare", kind = ChapterStickerDefinition.StickerKind.SetSquare, chapterLocalLevelIndex = 2, offsetFromNode = new Vector2(308f, -10f), size = new Vector2(118f, 118f), rotationDeg = -18f, tint = new Color(1f, 1f, 1f, 0.74f) },
+                new ChapterStickerDefinition { stickerName = "Eraser", kind = ChapterStickerDefinition.StickerKind.Eraser, chapterLocalLevelIndex = 7, offsetFromNode = new Vector2(-300f, -18f), size = new Vector2(92f, 50f), rotationDeg = 16f, tint = new Color(1f, 1f, 1f, 0.76f) },
+            });
+
+            GeometryMazeChapterData ch5 = EnsureChapterAsset(5, "CH. V  •  SOVEREIGN MASTERWORK", GeometryMazeUIKit.AmberSwitch, levelList.GetRange(40, 10), hasGift: true, new Vector2(272f, -45f), new List<ChapterStickerDefinition>
+            {
+                new ChapterStickerDefinition { stickerName = "Protractor", kind = ChapterStickerDefinition.StickerKind.Protractor, chapterLocalLevelIndex = 1, offsetFromNode = new Vector2(-260f, -20f), size = new Vector2(180f, 180f), rotationDeg = 14f, tint = new Color(0.84f, 0.64f, 0.18f, 0.26f) },
+                new ChapterStickerDefinition { stickerName = "Magnet", kind = ChapterStickerDefinition.StickerKind.Magnet, chapterLocalLevelIndex = 6, offsetFromNode = new Vector2(308f, 10f), size = new Vector2(90f, 90f), rotationDeg = -16f, tint = new Color(1f, 0.92f, 0.72f, 0.78f) },
             });
 
             if (catalog.chapters == null) catalog.chapters = new List<GeometryMazeChapterData>();
-            if (!catalog.HasChapters)
+            if (!catalog.HasChapters || catalog.chapters.Count < 5 || catalog.LevelCount < 50)
             {
                 catalog.chapters.Clear();
                 catalog.chapters.Add(ch1);
                 catalog.chapters.Add(ch2);
                 catalog.chapters.Add(ch3);
                 catalog.chapters.Add(ch4);
-            }
-            else if (!catalog.chapters.Contains(ch4))
-            {
-                catalog.chapters.Add(ch4);
+                catalog.chapters.Add(ch5);
             }
             catalog.SyncLevelsListFromChapters();
 
@@ -1188,6 +724,10 @@ namespace GeometryBoxMaze.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             AssetDatabase.ImportAsset(CATALOG_PATH, ImportAssetOptions.ForceUpdate);
+            if (solverWarnings == 0)
+            {
+                Debug.Log($"[GeometryBoxMazeSetup] Verified all {levelList.Count} campaign levels solvable across 5 Chapters.");
+            }
             return AssetDatabase.LoadAssetAtPath<GeometryMazeLevelCatalog>(CATALOG_PATH);
         }
 
@@ -1217,9 +757,18 @@ namespace GeometryBoxMaze.Editor
                 AssetDatabase.CreateAsset(ch, chPath);
                 EditorUtility.SetDirty(ch);
             }
-            else if (ch.levels == null || ch.levels.Count == 0)
+            else if (ch.levels == null || ch.levels.Count != defaultLevels.Count)
             {
+                ch.chapterNumber = chapterNum;
+                ch.chapterTitle = title;
+                ch.bannerAccentColor = accent;
+                ch.hasEndGift = hasGift;
+                ch.endGiftOffsetFromLastNode = giftOffset;
                 ch.levels = new List<GeometryMazeLevelData>(defaultLevels);
+                if (ch.stickers == null || ch.stickers.Count == 0)
+                {
+                    ch.stickers = new List<ChapterStickerDefinition>(defaultStickers);
+                }
                 EditorUtility.SetDirty(ch);
             }
             return ch;
@@ -1351,6 +900,16 @@ namespace GeometryBoxMaze.Editor
                 if (cat.uiThemes == null || cat.uiThemes.Count == 0)
                 {
                     cat.uiThemes = new System.Collections.Generic.List<UiThemeDefinition>(GeometryMazeCosmetics.DefaultUiThemes);
+                    dirty = true;
+                }
+                if (cat.trails == null || cat.trails.Count == 0)
+                {
+                    cat.trails = new System.Collections.Generic.List<TrailDefinition>(GeometryMazeCosmetics.DefaultTrails);
+                    dirty = true;
+                }
+                if (cat.milestoneStickers == null || cat.milestoneStickers.Count == 0)
+                {
+                    cat.milestoneStickers = new System.Collections.Generic.List<StickerBadgeDefinition>(GeometryMazeCosmetics.DefaultMilestoneStickers);
                     dirty = true;
                 }
             }

@@ -13,172 +13,147 @@ MonoBehaviour:
   m_Name: GeometryMazeLevel_12
   m_EditorClassIdentifier: 
   levelNumber: 12
-  levelName: Magnet Gauntlet
-  difficultyLabel: EXPERT
-  modeLabel: 7x11 PRO
+  levelName: Timber Switch
+  difficultyLabel: MEDIUM
+  modeLabel: 7x10 MAZE
   trayInnerSize: {x: 7.6, y: 11.6}
-  trayColor: {r: 0.94, g: 0.86, b: 0.96, a: 1}
-  outerFrameColor: {r: 0.46, g: 0.18, b: 0.54, a: 1}
-  wallColor: {r: 0.99, g: 0.96, b: 1, a: 1}
-  threeStarTime: 40
-  twoStarTime: 68
+  trayColor: {r: 0.94, g: 0.88, b: 0.74, a: 1}
+  outerFrameColor: {r: 0.58, g: 0.34, b: 0.14, a: 1}
+  wallColor: {r: 0.99, g: 0.96, b: 0.9, a: 1}
+  threeStarTime: 23
+  twoStarTime: 40
   timeTrialLimit: 0
-  startPosition: {x: -3.2571428, y: -5.2727275}
-  goalPosition: {x: -2.1714287, y: 5.272728}
+  startPosition: {x: -3.2571428, y: -5.2200003}
+  goalPosition: {x: 3.2571425, y: 5.2200007}
   ballRadius: 0.21
   hasSecondBall: 0
   requireColorMatchedGoals: 0
   secondStartPosition: {x: 2.4, y: -4.6}
   secondGoalPosition: {x: -2.4, y: 4.6}
   walls:
-  - position: {x: -2.7142859, y: -1.0545454}
-    size: {x: 0.16, y: 3.3236365}
+  - position: {x: -2.7142859, y: -5.2200003}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: -2.7142859, y: 3.1636367}
-    size: {x: 0.16, y: 1.2145455}
+  - position: {x: -2.7142859, y: -2.9}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: -1.6285715, y: -1.5818181}
-    size: {x: 0.16, y: 2.2690911}
+  - position: {x: -2.7142859, y: -0.5799998}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: -1.6285715, y: 1.5818185}
-    size: {x: 0.16, y: 2.2690911}
+  - position: {x: -2.7142859, y: 3.4800005}
+    size: {x: 0.16, y: 2.4800003}
     rotationDeg: 0
-  - position: {x: -1.6285715, y: 4.745455}
-    size: {x: 0.16, y: 2.2690911}
+  - position: {x: -1.6285715, y: -4.06}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: -0.5428573, y: -3.1636364}
-    size: {x: 0.16, y: 3.3236365}
+  - position: {x: -1.6285715, y: -1.7399999}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: 0.54285693, y: -5.2727275}
-    size: {x: 0.16, y: 1.2145455}
+  - position: {x: -1.6285715, y: 1.7400004}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: 0.54285693, y: -1.0545454}
-    size: {x: 0.16, y: 1.2145455}
+  - position: {x: -0.5428573, y: -2.9}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: 0.54285693, y: 1.0545456}
-    size: {x: 0.16, y: 1.2145455}
+  - position: {x: -0.5428573, y: 1.7400004}
+    size: {x: 0.16, y: 3.6400003}
     rotationDeg: 0
-  - position: {x: 0.54285693, y: 3.6909094}
-    size: {x: 0.16, y: 2.2690911}
+  - position: {x: -0.5428573, y: 5.2200007}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: 1.6285712, y: -2.1090908}
-    size: {x: 0.16, y: 1.2145455}
+  - position: {x: 0.54285693, y: -0.5799998}
+    size: {x: 0.16, y: 3.6400003}
     rotationDeg: 0
-  - position: {x: 1.6285712, y: 0.00000017881393}
-    size: {x: 0.16, y: 1.2145455}
+  - position: {x: 0.54285693, y: 4.0600004}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: 1.6285712, y: 2.636364}
-    size: {x: 0.16, y: 2.2690911}
+  - position: {x: 1.6285712, y: -2.9}
+    size: {x: 0.16, y: 3.6400003}
     rotationDeg: 0
-  - position: {x: 2.7142854, y: -1.0545454}
-    size: {x: 0.16, y: 1.2145455}
+  - position: {x: 1.6285712, y: 3.4800005}
+    size: {x: 0.16, y: 2.4800003}
     rotationDeg: 0
-  - position: {x: 2.7142854, y: 1.0545456}
-    size: {x: 0.16, y: 1.2145455}
+  - position: {x: 2.7142854, y: -4.6400003}
+    size: {x: 0.16, y: 2.4800003}
     rotationDeg: 0
-  - position: {x: -2.1714287, y: -4.745455}
-    size: {x: 3.4171426, y: 0.16}
+  - position: {x: 2.7142854, y: -0.5799998}
+    size: {x: 0.16, y: 1.32}
     rotationDeg: 0
-  - position: {x: 1.6285712, y: -4.745455}
+  - position: {x: 2.7142854, y: 4.6400003}
+    size: {x: 0.16, y: 2.4800003}
+    rotationDeg: 0
+  - position: {x: -2.1714287, y: -4.6400003}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 0.54285693, y: -4.6400003}
     size: {x: 2.3314285, y: 0.16}
     rotationDeg: 0
-  - position: {x: -2.7142859, y: -3.6909091}
+  - position: {x: -3.2571428, y: -3.48}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -0.5428573, y: -3.48}
     size: {x: 2.3314285, y: 0.16}
     rotationDeg: 0
-  - position: {x: 1.0857141, y: -3.6909091}
-    size: {x: 3.4171426, y: 0.16}
-    rotationDeg: 0
-  - position: {x: -2.1714287, y: -2.6363635}
+  - position: {x: -2.1714287, y: -2.32}
     size: {x: 1.2457142, y: 0.16}
     rotationDeg: 0
-  - position: {x: 2.1714282, y: -2.6363635}
-    size: {x: 3.4171426, y: 0.16}
-    rotationDeg: 0
-  - position: {x: -0.00000017881393, y: -1.5818181}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: 2.1714282, y: -1.5818181}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: 1.0857141, y: -0.5272726}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: -2.1714287, y: 0.52727294}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: 2.1714282, y: 0.52727294}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: -3.2571428, y: 1.5818185}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: -0.5428573, y: 1.5818185}
+  - position: {x: 1.6285712, y: -2.32}
     size: {x: 2.3314285, y: 0.16}
     rotationDeg: 0
-  - position: {x: 2.1714282, y: 1.5818185}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: -1.0857143, y: 2.636364}
-    size: {x: 3.4171426, y: 0.16}
-    rotationDeg: 0
-  - position: {x: 3.2571425, y: 2.636364}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: -1.0857143, y: 3.6909094}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: 1.6285712, y: 3.6909094}
+  - position: {x: -0.5428573, y: -1.1599998}
     size: {x: 2.3314285, y: 0.16}
     rotationDeg: 0
-  - position: {x: -2.1714287, y: 4.745455}
+  - position: {x: 3.2571425, y: -1.1599998}
     size: {x: 1.2457142, y: 0.16}
     rotationDeg: 0
-  - position: {x: -0.00000017881393, y: 4.745455}
-    size: {x: 1.2457142, y: 0.16}
-    rotationDeg: 0
-  - position: {x: 2.7142854, y: 4.745455}
+  - position: {x: -1.6285715, y: 0.00000023841858}
     size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 2.1714282, y: 0.00000023841858}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -2.7142859, y: 1.1600003}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 1.6285712, y: 1.1600003}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: 1.6285712, y: 2.3200004}
+    size: {x: 4.5028567, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -1.6285715, y: 3.4800005}
+    size: {x: 2.3314285, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -2.1714287, y: 4.6400003}
+    size: {x: 1.2457142, y: 0.16}
+    rotationDeg: 0
+  - position: {x: -0.00000017881393, y: 4.6400003}
+    size: {x: 1.2457142, y: 0.16}
     rotationDeg: 0
   holes:
-  - position: {x: -3.42587, y: -4.218182}
-    radius: 0.23200001
-  - position: {x: -2.1714287, y: -2.2778182}
-    radius: 0.23200001
-  - position: {x: 0.9169868, y: -5.2727275}
-    radius: 0.23200001
-  obstacles:
-  - isSpinner: 1
-    startPosition: {x: -0.5428573, y: -0.5272726}
-    endPosition: {x: -0.5428573, y: -0.5272726}
-    size: {x: 1.6345456, y: 0.18399999}
-    speed: 62
-  - isSpinner: 0
-    startPosition: {x: -2.3017144, y: -3.1636364}
-    endPosition: {x: -0.9554286, y: -3.1636364}
-    size: {x: 0.62971425, y: 0.16799998}
-    speed: 1.55
+  - position: {x: -3.2571428, y: -3.0737143}
+    radius: 0.23885712
+  - position: {x: -2.3451428, y: -5.2200003}
+    radius: 0.23885712
+  obstacles: []
   bonusPins:
-  - {x: 1.0857141, y: 3.1636367}
-  - {x: 2.1714282, y: 1.0545456}
-  - {x: 3.2571425, y: 5.272728}
-  - {x: 2.1714282, y: -2.1090908}
+  - {x: -2.1714287, y: 4.0600004}
+  - {x: 3.2571425, y: -0.5799998}
+  - {x: 3.2571425, y: -5.2200003}
+  - {x: 3.2571425, y: 4.0600004}
   eraserBumpers:
-  - position: {x: -1.2333508, y: 2.1090913}
-    size: {x: 0.65381825, y: 0.23200001}
+  - position: {x: 1.0857141, y: -1.8919998}
+    size: {x: 0.67314285, y: 0.23200001}
     rotationDeg: -28
     bounceForce: 8.2
-  switchGates: []
-  magnets:
-  - position: {x: -0.00000017881393, y: -4.218182}
-    radius: 1.7914284
-    pullStrength: 15.5
+  switchGates:
+  - switchPosition: {x: -0.00000017881393, y: 5.2200007}
+    gatePosition: {x: 3.2571425, y: 4.6400003}
+    gateSize: {x: 1.0057142, y: 0.18399999}
+    gateRotationDeg: 0
+  magnets: []
   pendulums: []
-  surfaceZones:
-  - zoneType: 0
-    position: {x: -3.2571428, y: -2.6363635}
-    size: {x: 1.2127273, y: 0.5645714}
-    rotationDeg: -90
-    strength: 32
+  surfaceZones: []
   portalPairs: []
   breakableWalls: []
   rotatingBridges: []
