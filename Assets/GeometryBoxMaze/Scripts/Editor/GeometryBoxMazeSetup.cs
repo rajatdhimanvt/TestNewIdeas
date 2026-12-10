@@ -99,7 +99,14 @@ namespace GeometryBoxMaze.Editor
             if (!sceneMissingCore)
             {
                 string sceneRaw = File.ReadAllText(SCENE_PATH);
-                bool hasPerPanelScene = sceneRaw.Contains("topHudBar:")
+                bool hasPrefabBasedPanels = sceneRaw.Contains("m_SourcePrefab:")
+                    && sceneRaw.Contains("gameplayHudPanel:")
+                    && sceneRaw.Contains("workshopShopPanel:")
+                    && sceneRaw.Contains("zigzagMapView:")
+                    && sceneRaw.Contains("tutorialGuidePanel:")
+                    && sceneRaw.Contains("hintBannerPanel:")
+                    && sceneRaw.Contains("GameplayHUDPanel");
+                bool hasPerPanelScene = hasPrefabBasedPanels || (sceneRaw.Contains("topHudBar:")
                     && sceneRaw.Contains("workshopShopPanel:")
                     && sceneRaw.Contains("BrandStarsCapsule")
                     && sceneRaw.Contains("TopRedMarginLine1")
@@ -114,7 +121,7 @@ namespace GeometryBoxMaze.Editor
                     && sceneRaw.Contains("HandSwapBtn")
                     && sceneRaw.Contains("ShareResultBtn")
                     && sceneRaw.Contains("BrakeRadialRing")
-                    && sceneRaw.Contains("DragJoystickRing");
+                    && sceneRaw.Contains("DragJoystickRing"));
                 if (!hasPerPanelScene)
                 {
                     if (sceneRaw.Contains("GameplayHUDPanel"))
@@ -126,7 +133,7 @@ namespace GeometryBoxMaze.Editor
                         needsMazeUpgrade = true;
                     }
                 }
-                else
+                else if (!hasPrefabBasedPanels)
                 {
                     string hudPrefabPath = $"{UI_PANELS_PREFAB_FOLDER}/GameplayHUDPanel.prefab";
                     prefabsNeedInitialSync = !File.Exists(hudPrefabPath) || !File.ReadAllText(hudPrefabPath).Contains("topHudBar:");

@@ -35,7 +35,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -104, y: 0}
-  m_SizeDelta: {x: 36, y: 36}
+  m_SizeDelta: {x: 42, y: 42}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &296270290009539727
 CanvasRenderer:
@@ -58,14 +58,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.98, g: 0.78, b: 0.14, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 324e680b0652938479c275ce8e78e82a, type: 3}
+  m_Sprite: {fileID: 3682141101456939418, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -110,7 +110,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
   m_AnchoredPosition: {x: -80, y: -874}
-  m_SizeDelta: {x: 126, y: 126}
+  m_SizeDelta: {x: 163.5111, y: 198.5507}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7478373153043208421
 CanvasRenderer:
@@ -140,7 +140,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ea9f23bc8c2981d4d87556b37055fd6e, type: 3}
+  m_Sprite: {fileID: -8096975855349341494, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -472,8 +472,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 19}
-  m_SizeDelta: {x: 60, y: 60}
+  m_AnchoredPosition: {x: 0, y: 17.4}
+  m_SizeDelta: {x: 71.9397, y: 67.0554}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1988787774447661586
 CanvasRenderer:
@@ -503,7 +503,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 3a2b3b0a17ac2c540a089e158ecca6bf, type: 3}
+  m_Sprite: {fileID: 3608034109025196602, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -699,7 +699,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -600}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1285947679393961023
 CanvasRenderer:
@@ -722,7 +722,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -986,7 +986,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -2040}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1267789392519527056
 CanvasRenderer:
@@ -1009,7 +1009,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1061,7 +1061,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -360}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4654875860823142140
 CanvasRenderer:
@@ -1084,7 +1084,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1423,7 +1423,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -1440}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7854482860558844078
 CanvasRenderer:
@@ -1446,7 +1446,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1724,7 +1724,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -840}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2368734567325795079
 CanvasRenderer:
@@ -1747,7 +1747,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1826,14 +1826,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.98, b: 0.92, a: 0.9}
+  m_Color: {r: 1, g: 0.98, b: 0.92, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cde0b9025477107409d35234f586bc6b, type: 3}
+  m_Sprite: {fileID: -1418100109603113259, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1842,7 +1842,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 11.76
 --- !u!114 &5864493590221991418
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2363,7 +2363,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -346, y: 0}
-  m_SizeDelta: {x: 284, y: 62}
+  m_SizeDelta: {x: 243.2565, y: 74}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &385847707462568634
 CanvasRenderer:
@@ -2393,7 +2393,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -3862410449498699782, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -2402,7 +2402,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2.0527859
+  m_PixelsPerUnitMultiplier: 15.3
 --- !u!114 &1527681492281639807
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2482,7 +2482,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -720}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6268706895408124678
 CanvasRenderer:
@@ -2505,7 +2505,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -2988,7 +2988,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 180, y: -2}
-  m_SizeDelta: {x: 272, y: 78}
+  m_SizeDelta: {x: 287.081, y: 78}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2334176869956150828
 CanvasRenderer:
@@ -3018,7 +3018,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -3862410449498699782, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3027,7 +3027,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.6317016
+  m_PixelsPerUnitMultiplier: 11.15
 --- !u!114 &4444315053174618977
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3244,7 +3244,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -1200}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4743994655657095080
 CanvasRenderer:
@@ -3267,7 +3267,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -3345,6 +3345,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -3401,8 +3402,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 109.69}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 64, y: -314}
-  m_SizeDelta: {x: 116.0254, y: 84.539}
+  m_AnchoredPosition: {x: 131.65509, y: -285.815}
+  m_SizeDelta: {x: 137.216, y: 129.6791}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2073135495632666732
 CanvasRenderer:
@@ -3476,8 +3477,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -62, y: 344}
-  m_SizeDelta: {x: 340, y: 54}
+  m_AnchoredPosition: {x: -134.81744, y: 452.8039}
+  m_SizeDelta: {x: 393.929, y: 75.7113}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1659937221239307155
 CanvasRenderer:
@@ -3507,7 +3508,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 6db56ca32292aa04c9995abdc7629bc4, type: 3}
+  m_Sprite: {fileID: 1368309134689209550, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -3780,7 +3781,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -960}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6059525067099131296
 CanvasRenderer:
@@ -3803,7 +3804,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -3920,17 +3921,17 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2810954531423540560}
-  m_LocalRotation: {x: 0, y: 0, z: 0.15643448, w: 0.98768836}
+  m_LocalRotation: {x: 0, y: 0, z: -0.5884909, w: 0.8085038}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 5929596325368237454}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -72.1}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 64, y: -322}
-  m_SizeDelta: {x: 98, y: 66}
+  m_AnchoredPosition: {x: 136.2, y: -293.9}
+  m_SizeDelta: {x: 181.4299, y: 138.4371}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1088606336042711511
 CanvasRenderer:
@@ -3960,7 +3961,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: fb347e34dc67b704584f769fb842b83c, type: 3}
+  m_Sprite: {fileID: 4696473544856852454, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -4801,7 +4802,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: e9712308e5580044984753168c7fccfe, type: 3}
+  m_Sprite: {fileID: -1048431505207105952, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -5062,7 +5063,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -296, y: -2}
-  m_SizeDelta: {x: 360, y: 78}
+  m_SizeDelta: {x: 398.1027, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6565391057574901756
 CanvasRenderer:
@@ -5092,7 +5093,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -1418100109603113259, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5101,7 +5102,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.6317016
+  m_PixelsPerUnitMultiplier: 9.33
 --- !u!1 &3274481329977408763
 GameObject:
   m_ObjectHideFlags: 0
@@ -5175,9 +5176,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
-  m_Type: 1
-  m_PreserveAspect: 0
+  m_Sprite: {fileID: -8082752116687039596, guid: 9ff3f052c23cefe4ebecae793bd258ed, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -5264,7 +5265,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -240}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2849230560353972238
 CanvasRenderer:
@@ -5287,7 +5288,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -5897,7 +5898,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -3862410449498699782, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5906,7 +5907,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2.892562
+  m_PixelsPerUnitMultiplier: 28.13
 --- !u!1 &3661788668746626436
 GameObject:
   m_ObjectHideFlags: 0
@@ -6382,7 +6383,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -36, y: 0}
-  m_SizeDelta: {x: 292, y: 62}
+  m_SizeDelta: {x: 264.0615, y: 74}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &519855800585602776
 CanvasRenderer:
@@ -6412,7 +6413,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -3862410449498699782, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -6421,7 +6422,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2.0527859
+  m_PixelsPerUnitMultiplier: 15.3
 --- !u!114 &4154855155818651947
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6533,7 +6534,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -3862410449498699782, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -6542,7 +6543,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.6746413
+  m_PixelsPerUnitMultiplier: 12.1
 --- !u!114 &3860671424783200144
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6622,7 +6623,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -2400}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6230309999055615786
 CanvasRenderer:
@@ -6645,7 +6646,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -7045,7 +7046,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -1560}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4881513901955421486
 CanvasRenderer:
@@ -7068,7 +7069,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -7120,7 +7121,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -2280}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2702212552849283434
 CanvasRenderer:
@@ -7143,7 +7144,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -7270,7 +7271,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -1800}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7279176703977781770
 CanvasRenderer:
@@ -7293,7 +7294,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -7708,7 +7709,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -2160}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2320416901437849822
 CanvasRenderer:
@@ -7731,7 +7732,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -7940,7 +7941,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cde0b9025477107409d35234f586bc6b, type: 3}
+  m_Sprite: {fileID: -1418100109603113259, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -7949,7 +7950,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 11.76
 --- !u!114 &8630541963500905683
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8051,6 +8052,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 0
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -8091,7 +8093,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -1080}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2307127914608828866
 CanvasRenderer:
@@ -8114,7 +8116,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -8475,7 +8477,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2716948430518773666
 RectTransform:
   m_ObjectHideFlags: 0
@@ -8739,6 +8741,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -8889,6 +8892,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -9045,7 +9049,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -3862410449498699782, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -9054,7 +9058,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 3.5353537
+  m_PixelsPerUnitMultiplier: 22.88
 --- !u!1 &5984262609607556137
 GameObject:
   m_ObjectHideFlags: 0
@@ -9246,7 +9250,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 302, y: 0}
-  m_SizeDelta: {x: 342, y: 66}
+  m_SizeDelta: {x: 342, y: 84.7448}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2853749272726063691
 CanvasRenderer:
@@ -9276,7 +9280,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -3862410449498699782, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -9285,7 +9289,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.9283745
+  m_PixelsPerUnitMultiplier: 12.5
 --- !u!114 &6323615814366718005
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9369,8 +9373,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 168}
+  m_AnchoredPosition: {x: -8.578125, y: -12.655884}
+  m_SizeDelta: {x: 33.7294, y: 224.4221}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!222 &209949109987615583
 CanvasRenderer:
@@ -9393,16 +9397,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.9137255}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5f99f0a7171badb45bbf781b0d8f4e24, type: 3}
+  m_Sprite: {fileID: -6807385740489845034, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -9428,6 +9432,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -9485,7 +9490,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -120}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4624851962360267626
 CanvasRenderer:
@@ -9508,7 +9513,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -9541,7 +9546,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &3078081356654245310
 RectTransform:
   m_ObjectHideFlags: 0
@@ -9932,7 +9937,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -1320}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &339815529179212487
 CanvasRenderer:
@@ -9955,7 +9960,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -10007,7 +10012,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -480}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6779568171856964091
 CanvasRenderer:
@@ -10030,7 +10035,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -10617,8 +10622,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 155, y: -266}
-  m_SizeDelta: {x: 92, y: 50}
+  m_AnchoredPosition: {x: 258, y: -267}
+  m_SizeDelta: {x: 161.1374, y: 90.4182}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &9158226699677189078
 CanvasRenderer:
@@ -10641,14 +10646,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.78}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.9098039}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: e0207105e5f5eaf458119d4c5c0cc06a, type: 3}
+  m_Sprite: {fileID: 6308970139485853162, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -10728,7 +10733,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cde0b9025477107409d35234f586bc6b, type: 3}
+  m_Sprite: {fileID: -1418100109603113259, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -10737,7 +10742,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 11.76
 --- !u!114 &8131042464960600051
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11054,6 +11059,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -11217,16 +11223,16 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4719bb657d33867428e6e68dbc375d8d, type: 3}
+  m_Sprite: {fileID: -3862410449498699782, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 1
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2.4475524
+  m_PixelsPerUnitMultiplier: 16.13
 --- !u!1 &7267992026837738020
 GameObject:
   m_ObjectHideFlags: 0
@@ -11686,7 +11692,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 114, y: 255}
-  m_SizeDelta: {x: 210, y: 210}
+  m_SizeDelta: {x: 284.2148, y: 206.0614}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4125069680371842874
 CanvasRenderer:
@@ -11716,7 +11722,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ea9f23bc8c2981d4d87556b37055fd6e, type: 3}
+  m_Sprite: {fileID: -7505101788637365304, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -12220,7 +12226,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -1680}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8130911067738177620
 CanvasRenderer:
@@ -12243,7 +12249,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -13074,7 +13080,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 44, y: -1920}
-  m_SizeDelta: {x: 18, y: 18}
+  m_SizeDelta: {x: 22, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7258078340379758266
 CanvasRenderer:
@@ -13097,7 +13103,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.52}
+  m_Color: {r: 0.16, g: 0.14, b: 0.12, a: 0.8392157}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -13600,8 +13606,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -56, y: 336}
-  m_SizeDelta: {x: 340, y: 56}
+  m_AnchoredPosition: {x: -126, y: 443}
+  m_SizeDelta: {x: 393.929, y: 78.5155}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &220850685114208156
 CanvasRenderer:
@@ -13631,7 +13637,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 6db56ca32292aa04c9995abdc7629bc4, type: 3}
+  m_Sprite: {fileID: 1368309134689209550, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -13727,6 +13733,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Cyan Corridor
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 20.55
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -13976,6 +13986,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: 'Boss: Sovereign Vault'
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -14740,6 +14754,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Set-Square Turn
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 17.45
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -14997,6 +15015,10 @@ PrefabInstance:
       propertyPath: m_text
       value: 'Boss: Quantum Relay'
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -15241,6 +15263,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Compass Dodge
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 18.5
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -15893,6 +15919,10 @@ PrefabInstance:
       propertyPath: m_text
       value: 'Boss: Catapult Arena'
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -16141,6 +16171,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Brass Pendulum
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 17.9
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -16399,6 +16433,10 @@ PrefabInstance:
       propertyPath: m_text
       value: 'Boss: Chalk Fortress'
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -16647,6 +16685,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Compass Blueprint
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15.2
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -16897,6 +16939,10 @@ PrefabInstance:
       propertyPath: m_text
       value: 'Boss: Mirror Blueprint'
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -17145,6 +17191,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Obsidian Gate
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 20.35
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -17403,6 +17453,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Chalk Diagonal
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 19.25
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -17660,6 +17714,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Master Gauntlet
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 17.45
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -17916,6 +17974,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: 'Boss: Compass Vault'
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -18311,6 +18373,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Blueprint Boost
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 18.3
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -18559,6 +18625,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Chalk & Valve
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 20.9
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -19307,6 +19377,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Prism Maze Blitz
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 17
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -19689,101 +19763,9 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2096018659206091531}
     m_Modifications:
-    - target: {fileID: 480935831956825484, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Sprite
-      value: 
-      objectReference: {fileID: 2438304765155957255, guid: 59ef3b104c489f4459c41b001b216927, type: 3}
-    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_text
-      value: Classic Box I
-      objectReference: {fileID: 0}
-    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_fontSize
-      value: 21
-      objectReference: {fileID: 0}
-    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_fontColor32.rgba
-      value: 4287261527
-      objectReference: {fileID: 0}
-    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_TextStyleHashCode
-      value: -1183493901
-      objectReference: {fileID: 0}
-    - target: {fileID: 2290299271554049955, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_fontColor32.rgba
-      value: 4282394906
-      objectReference: {fileID: 0}
-    - target: {fileID: 2290299271554049955, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_TextStyleHashCode
-      value: -1183493901
-      objectReference: {fileID: 0}
-    - target: {fileID: 3898000242857637973, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3944495385276002521, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_fontSize
-      value: 50
-      objectReference: {fileID: 0}
-    - target: {fileID: 3944495385276002521, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_fontSizeBase
-      value: 50
-      objectReference: {fileID: 0}
-    - target: {fileID: 4337019742259201424, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Color.g
-      value: 0.92
-      objectReference: {fileID: 0}
-    - target: {fileID: 4337019742259201424, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Color.r
-      value: 0.82
-      objectReference: {fileID: 0}
-    - target: {fileID: 5041191483598106811, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_TextStyleHashCode
-      value: -1183493901
-      objectReference: {fileID: 0}
-    - target: {fileID: 5100244931232628133, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Color.b
-      value: 0.78
-      objectReference: {fileID: 0}
-    - target: {fileID: 5100244931232628133, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Color.g
-      value: 0.45
-      objectReference: {fileID: 0}
-    - target: {fileID: 5100244931232628133, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Color.r
-      value: 0.16
-      objectReference: {fileID: 0}
-    - target: {fileID: 5343641682994115590, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 1.14
-      objectReference: {fileID: 0}
-    - target: {fileID: 5343641682994115590, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 1.14
-      objectReference: {fileID: 0}
-    - target: {fileID: 5343641682994115590, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 1.14
-      objectReference: {fileID: 0}
-    - target: {fileID: 6144937962406208974, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 6320675215673649524, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Name
       value: LevelNode_1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7032548736890465881, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Color.b
-      value: 0.78
-      objectReference: {fileID: 0}
-    - target: {fileID: 7032548736890465881, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Color.g
-      value: 0.45
-      objectReference: {fileID: 0}
-    - target: {fileID: 7032548736890465881, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_Color.r
-      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 7128174817325601058, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Pivot.x
@@ -19864,26 +19846,6 @@ PrefabInstance:
     - target: {fileID: 7128174817325601058, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7334597245453724828, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8230945515700772348, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_TextStyleHashCode
-      value: -1183493901
-      objectReference: {fileID: 0}
-    - target: {fileID: 8927546828087565194, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 1.18
-      objectReference: {fileID: 0}
-    - target: {fileID: 8927546828087565194, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 1.18
-      objectReference: {fileID: 0}
-    - target: {fileID: 8927546828087565194, guid: 66689a2f1409a784180295d703bef16d, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 1.18
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -20066,6 +20028,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Catapult Step
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 20.95
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -20311,6 +20277,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Valves & Glue
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 20.95
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -20565,6 +20535,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Chalk Shortcuts
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 18.3
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -20813,6 +20787,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Twin Magnet Box
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 16.6
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -21070,6 +21048,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: 'Boss: Diamond Funnel'
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -21569,6 +21551,10 @@ PrefabInstance:
       propertyPath: m_text
       value: 'Boss: Twin Ruler Trial'
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -21825,6 +21811,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Royal Compass
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 19.2
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -22335,6 +22325,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Angle Corridor
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 19.45
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -22995,6 +22989,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Rotating Glass
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 19.7
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -23630,6 +23628,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Eraser Bounce
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 20.35
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -23887,6 +23889,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Drafting Switch
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 18.4
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -24135,6 +24141,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: 'Boss: Mirror Sanctuary'
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -24392,6 +24402,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Spinner Arena
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 20.05
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -24895,6 +24909,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Timber Switch
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 20.45
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -25151,6 +25169,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: 'Boss: Pendulum Pinball'
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 15
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -25964,6 +25986,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Twin Relay Blitz
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 17.85
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -26221,6 +26247,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Sovereign Switch
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 16.7
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -26477,6 +26507,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Protractor Drift
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 18.15
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
@@ -26995,6 +27029,10 @@ PrefabInstance:
       propertyPath: m_text
       value: Woodshop Twins
       objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 17.15
+      objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b
       value: 0.92
@@ -27508,6 +27546,10 @@ PrefabInstance:
     - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_text
       value: Bank-Shot Lane
+      objectReference: {fileID: 0}
+    - target: {fileID: 745447077840542188, guid: 66689a2f1409a784180295d703bef16d, type: 3}
+      propertyPath: m_fontSize
+      value: 18.1
       objectReference: {fileID: 0}
     - target: {fileID: 1770841920159498072, guid: 66689a2f1409a784180295d703bef16d, type: 3}
       propertyPath: m_Color.b

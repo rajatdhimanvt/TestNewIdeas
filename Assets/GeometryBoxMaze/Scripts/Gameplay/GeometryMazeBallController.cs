@@ -81,6 +81,8 @@ namespace GeometryBoxMaze
         private const float DROP_INTRO_DURATION = 0.34f;
         private const int FX_POOL_SIZE = 72;
 
+        private static int s_nextFxPoolId;
+
         private static readonly int PropBaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int PropAccentColor = Shader.PropertyToID("_AccentColor");
         private static readonly int PropSkinMode = Shader.PropertyToID("_SkinMode");
@@ -1345,7 +1347,7 @@ namespace GeometryBoxMaze
             if ((fxPool != null && fxPoolRoot != null) || spr == null) return;
 
             fxPool = new PooledRippleFx[FX_POOL_SIZE];
-            fxPoolRoot = new GameObject($"BallFxPool_{GetInstanceID()}");
+            fxPoolRoot = new GameObject($"BallFxPool_{System.Threading.Interlocked.Increment(ref s_nextFxPoolId)}");
             if (transform.parent != null)
             {
                 fxPoolRoot.transform.SetParent(transform.parent, false);
